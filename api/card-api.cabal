@@ -37,7 +37,8 @@ library
     filepath,
     http-types >=0.12,
     text >=2.0,
-    wai >=3.2
+    wai >=3.2,
+    yaml
 
 executable card-api
   import:           shared

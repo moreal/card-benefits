@@ -3,7 +3,7 @@
 module CardApiSpec (spec) where
 
 import CardApi (app, appWithCatalog)
-import CardApi.Catalog (loadCatalog)
+import CardApi.Catalog (loadCatalog, loadScenarioCatalog)
 import Data.Aeson (Value (..), decode)
 import Data.Aeson.KeyMap qualified as KM
 import Data.ByteString.Lazy qualified as BL
@@ -22,7 +22,8 @@ catalogApp :: IO Application
 catalogApp = do
   dir <- fixturesDir
   (catalog, failures) <- loadCatalog (dir </> "cards")
-  if null failures then pure (appWithCatalog catalog) else fail (show failures)
+  (scenarios, sFailures) <- loadScenarioCatalog (dir </> "scenarios")
+  if null failures && null sFailures then pure (appWithCatalog catalog scenarios) else fail (show (failures, sFailures))
 
 fixturesDir :: IO FilePath
 fixturesDir = getCurrentDirectory >>= go (6 :: Int)
@@ -69,6 +70,17 @@ spec = do
         KM.lookup "status" o `shouldBe` Just (String "compared")
         case KM.lookup "comparison" o of
           Just (Object c) -> KM.lookup "winner" c `shouldBe` Just (String "shinhan-happy")
+          other -> expectationFailure (show other)
+    it "lists and serves scenario fixtures" $ do
+      get "/scenarios/motivating-ai-household" `shouldRespondWith` 200
+      get "/scenarios/nope" `shouldRespondWith` 404
+    it "compares cards on a catalog scenario with plan overrides" $ do
+      r <- postJson "/compare" "{\"cards\":[\"shinhan-happy\",\"shinhan-simple-plan\"],\"mode\":\"verified\",\"scenario_id\":\"motivating-ai-household\",\"plan_overrides\":[{\"demand\":\"chatgpt\",\"alternative\":\"chatgpt-usd\"}]}"
+      liftIO $ do
+        let Just (Object o) = decode (simpleBody r)
+        KM.lookup "status" o `shouldBe` Just (String "compared")
+        case KM.lookup "comparison" o of
+          Just (Object c) -> KM.lookup "winner" c `shouldBe` Just (String "shinhan-simple-plan")
           other -> expectationFailure (show other)
     it "refuses verified-mode evaluation of an unverified inline card" $ do
       r <- postJson "/evaluate" "{\"spec_yaml\":\"dsl_version: 1\\ncard:\\n  id: t\\n  display_name: T\\nbenefits:\\n  - id: b\\n    when: {merchant: x}\\n    reward: {percentage_off: 0.05}\\n\",\"mode\":\"verified\",\"environment\":{\"analysis_period\":{\"from\":\"2025-03\",\"to\":\"2025-03\"}},\"ledger\":{\"ledger_version\":1,\"events\":[]}}"

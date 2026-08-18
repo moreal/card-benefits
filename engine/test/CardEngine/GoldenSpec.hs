@@ -6,6 +6,7 @@
 -- contributed money must carry provenance.
 module CardEngine.GoldenSpec (spec) where
 
+import CardEngine.Compare
 import CardEngine.Compile
 import CardEngine.Core.Program
 import CardEngine.Eval.Environment
@@ -13,6 +14,8 @@ import CardEngine.Eval.Error (EvalError)
 import CardEngine.Eval.Evaluate
 import CardEngine.Eval.Result
 import CardEngine.Eval.Trace
+import CardEngine.Scenario.Generate
+import CardEngine.Scenario.Types
 import CardEngine.Types.Ids
 import CardEngine.Types.Ledger (Ledger)
 import CardEngine.Types.Money
@@ -23,8 +26,11 @@ import Data.Aeson.KeyMap qualified as KM
 import Data.ByteString qualified as BS
 import Data.List (isSuffixOf, sort)
 import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
+import Data.Maybe (isJust, isNothing)
 import Data.Text (Text)
 import Data.Text qualified as T
+import Data.Yaml qualified as Yaml
 import System.Directory (listDirectory)
 import System.FilePath ((</>))
 import Test.Hspec
@@ -33,14 +39,61 @@ import TestUtil
 data GoldenFile = GoldenFile
   { gfId :: Text
   , gfTitle :: Text
-  , gfCard :: FilePath
+  , gfCard :: Maybe FilePath
+  , gfScenario :: Maybe FilePath
+  , gfCards :: [FilePath]
   , gfExpectedStatus :: Maybe VerificationStatus
   , gfCases :: [GoldenCase]
+  , gfScenarioCases :: [ScenarioCase]
   }
 
 instance FromJSON GoldenFile where
-  parseJSON = withObject "GoldenFile" $ \o ->
-    GoldenFile <$> o .: "id" <*> o .: "title" <*> o .: "card" <*> o .:? "expected_program_status" <*> o .: "cases"
+  parseJSON = withObject "GoldenFile" $ \o -> do
+    scenario <- o .:? "scenario"
+    GoldenFile
+      <$> o .: "id"
+      <*> o .: "title"
+      <*> o .:? "card"
+      <*> pure scenario
+      <*> o .:? "cards" .!= []
+      <*> o .:? "expected_program_status"
+      <*> (if isNothing scenario then o .: "cases" else pure [])
+      <*> (if isJust scenario then o .: "cases" else pure [])
+
+data ScenarioCase = ScenarioCase
+  { scId :: Text
+  , scPlanOverrides :: [DemandChoice]
+  , scFeeMode :: Maybe FeeMode
+  , scExpected :: ExpectedComparison
+  }
+
+instance FromJSON ScenarioCase where
+  parseJSON = withObject "ScenarioCase" $ \o ->
+    ScenarioCase <$> o .: "id" <*> o .:? "plan_overrides" .!= [] <*> o .:? "fee_mode" <*> o .: "expected_comparison"
+
+data ExpectedCard = ExpectedCard
+  { ecCard :: CardId
+  , ecGross :: Maybe Money
+  , ecCardFees :: Maybe Money
+  , ecForeignFees :: Maybe Money
+  , ecNet :: Maybe Money
+  , ecMonthlyGross :: Maybe Money
+  }
+
+instance FromJSON ExpectedCard where
+  parseJSON = withObject "ExpectedCard" $ \o ->
+    ExpectedCard <$> o .: "card_id" <*> o .:? "gross_rewards" <*> o .:? "card_fees" <*> o .:? "foreign_fees" <*> o .:? "net_value" <*> o .:? "monthly_gross"
+
+data ExpectedComparison = ExpectedComparison
+  { ecmWinner :: Maybe CardId
+  , ecmAdvantage :: Maybe Money
+  , ecmMonths :: Maybe Int
+  , ecmCards :: [ExpectedCard]
+  }
+
+instance FromJSON ExpectedComparison where
+  parseJSON = withObject "ExpectedComparison" $ \o ->
+    ExpectedComparison <$> o .:? "winner" <*> o .:? "advantage" <*> o .:? "months" <*> o .:? "cards" .!= []
 
 data GoldenCase = GoldenCase
   { gcId :: Text
@@ -159,19 +212,67 @@ spec = describe "golden scenarios (fixtures/golden)" $ do
 goldenFileSpec :: FilePath -> Spec
 goldenFileSpec path = do
   g <- runIO (loadGolden path)
-  describe (T.unpack (gfId g) <> " — " <> T.unpack (gfTitle g)) $ do
-    card <- runIO (loadSurfaceFixture (gfCard g))
-    let compiled = compile defaultCompileOptions card
-    it "compiles the card fixture" $
-      either (expectationFailure . show) (const (pure ())) compiled
-    case compiled of
-      Left _ -> pure ()
-      Right program -> do
-        it "has the expected verification status" $
-          case gfExpectedStatus g of
-            Nothing -> pure ()
-            Just st -> cpStatus program `shouldBe` st
-        mapM_ (goldenCaseSpec program) (gfCases g)
+  describe (T.unpack (gfId g) <> " — " <> T.unpack (gfTitle g)) $
+    case (gfCard g, gfScenario g) of
+      (Just cardPath, _) -> ledgerGolden g cardPath
+      (Nothing, Just scenarioPath) -> scenarioGolden g scenarioPath
+      (Nothing, Nothing) -> it "names a card or a scenario" $ expectationFailure "golden file needs card or scenario"
+
+ledgerGolden :: GoldenFile -> FilePath -> Spec
+ledgerGolden g cardPath = do
+  card <- runIO (loadSurfaceFixture cardPath)
+  let compiled = compile defaultCompileOptions card
+  it "compiles the card fixture" $
+    either (expectationFailure . show) (const (pure ())) compiled
+  case compiled of
+    Left _ -> pure ()
+    Right program -> do
+      it "has the expected verification status" $
+        case gfExpectedStatus g of
+          Nothing -> pure ()
+          Just st -> cpStatus program `shouldBe` st
+      mapM_ (goldenCaseSpec program) (gfCases g)
+
+scenarioGolden :: GoldenFile -> FilePath -> Spec
+scenarioGolden g scenarioPath = do
+  scenario <- runIO $ do
+    bs <- fixturePath scenarioPath >>= BS.readFile
+    either (fail . show) pure (Yaml.decodeEither' bs)
+  cards <- runIO (mapM loadSurfaceFixture (gfCards g))
+  let programs = traverse (compile defaultCompileOptions) cards
+  it "compiles every card fixture" $ either (expectationFailure . show) (const (pure ())) programs
+  case programs of
+    Left _ -> pure ()
+    Right ps -> mapM_ (scenarioCaseSpec scenario ps) (gfScenarioCases g)
+
+scenarioCaseSpec :: Scenario -> [CoreProgram] -> ScenarioCase -> Spec
+scenarioCaseSpec scenario0 programs sc = describe ("case " <> T.unpack (scId sc)) $ do
+  let scenario = maybe scenario0 (\m -> scenario0{snFeeMode = m}) (scFeeMode sc)
+      overrides = Map.fromList [(dcDemand c, c) | c <- scPlanOverrides sc]
+      plan = Plan [Map.findWithDefault c (dcDemand c) overrides | c <- planChoices (baselinePlan scenario)]
+      result = do
+        ledger <- either (Left . show) Right (generateLedger scenario plan)
+        either (Left . show) Right (compareCards (ComparisonEnvironment (scenarioEnvironment scenario) CompareVerifiedOnly) programs ledger)
+  case result of
+    Left err -> it "compares" $ expectationFailure err
+    Right r -> do
+      let ex = scExpected sc
+      mapM_ (\w -> it "winner" $ crWinner r `shouldBe` Just w) (ecmWinner ex)
+      mapM_ (\a -> it "advantage" $ crAdvantage r `shouldBe` Just a) (ecmAdvantage ex)
+      mapM_ (\m -> it "months" $ crMonths r `shouldBe` m) (ecmMonths ex)
+      it "orders cards by net value" $ map cmpCardId (crCards r) `shouldBe` map ecCard (ecmCards ex)
+      mapM_ (cardExpectation r) (ecmCards ex)
+  where
+    cardExpectation r ec = describe (T.unpack (unCardId (ecCard ec))) $ do
+      let found = [c | c <- crCards r, cmpCardId c == ecCard ec]
+      case found of
+        [c] -> do
+          mapM_ (\v -> it "gross rewards" $ cmpGrossRewards c `shouldBe` v) (ecGross ec)
+          mapM_ (\v -> it "card fees" $ cmpCardFees c `shouldBe` v) (ecCardFees ec)
+          mapM_ (\v -> it "foreign fees" $ cmpForeignFees c `shouldBe` v) (ecForeignFees ec)
+          mapM_ (\v -> it "net value" $ cmpNetValue c `shouldBe` v) (ecNet ec)
+          mapM_ (\v -> it "gross rewards every month" $ map psGrossRewards (evPeriods (cmpEvaluation c)) `shouldSatisfy` all (== v)) (ecMonthlyGross ec)
+        _ -> it "is present exactly once" $ expectationFailure "card missing"
 
 goldenCaseSpec :: CoreProgram -> GoldenCase -> Spec
 goldenCaseSpec program gc = describe ("case " <> T.unpack (gcId gc)) $ do

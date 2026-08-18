@@ -1,0 +1,102 @@
+# The motivating use case (ARCHITECTURE.md §45). A named fixture, not a default.
+#
+# Monthly demand ≈ ₩895,000 at the 1,350 KRW/USD quote:
+#   living ₩150,000 · Claude $200 (overseas) · ChatGPT ₩300,000 (KRW by default,
+#   $200 overseas as an alternative) · hospital ₩20,000 × 2 · Netflix ₩7,000 ·
+#   Coupang Wow ₩7,890 · Coupang goods ₩120,000 (currently 4 orders; may be
+#   batched into 1–2 within a 20-day window and paid with either card).
+scenario_version: 1
+id: motivating-ai-household
+description: "AI-heavy household: two USD-billed AI subscriptions, hospital visits, Netflix, Coupang membership and goods; total monthly spend in the 60–100만원 tier."
+
+horizon:
+  start_month: 2025-03
+  months: 12
+warmup_months: 1
+posting_lag_days: 2
+
+fx_quotes:
+  - base: USD
+    quote: KRW
+    rate: 1350
+    source: user
+    snapshot_id: user-assumption-2025-03
+
+fee_mode: acquisition
+cards_owned: [shinhan-happy]
+cards_considered: [shinhan-simple-plan]
+
+fixed_demands:
+  - id: living
+    display_name: 생활비 (기타 국내)
+    day_of_month: 10
+    amount: { KRW: 150000 }
+    merchant: general-living
+    category: general
+
+  - id: claude
+    display_name: Claude (USD)
+    day_of_month: 3
+    geography: overseas
+    amount: { USD: 200 }
+    merchant: anthropic
+    attributes: [recurring]
+
+  - id: chatgpt
+    display_name: ChatGPT
+    day_of_month: 4
+    amount: { KRW: 300000 }
+    merchant: openai
+    attributes: [recurring]
+    alternatives:
+      - id: chatgpt-krw
+        geography: domestic
+        amount: { KRW: 300000 }
+        default: true
+      - id: chatgpt-usd
+        geography: overseas
+        amount: { USD: 200 }
+
+  - id: hospital-a
+    display_name: 병원 A
+    day_of_month: 6
+    amount: { KRW: 20000 }
+    merchant: seoul-clinic
+    category: hospital
+
+  - id: hospital-b
+    display_name: 병원 B
+    day_of_month: 20
+    amount: { KRW: 20000 }
+    merchant: seoul-clinic
+    category: hospital
+
+  - id: netflix
+    display_name: Netflix
+    day_of_month: 5
+    amount: { KRW: 7000 }
+    merchant: netflix
+    attributes: [recurring]
+
+  - id: coupang-wow
+    display_name: 쿠팡 로켓와우
+    day_of_month: 6
+    amount: { KRW: 7890 }
+    merchant: coupang-wow
+
+flexible_demands:
+  - id: online-goods
+    display_name: 쿠팡 생필품
+    day_of_month: 8
+    total_amount: { KRW: 120000 }
+    merchant: coupang
+    flexibility:
+      batching:
+        allowed: true
+        current_batches: 4
+        min_batches: 1
+        max_batches: 2
+      date_window:
+        days: 20
+      card_assignment:
+        allowed: true

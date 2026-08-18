@@ -20,6 +20,8 @@ import CardEngine.Compile.Error (CompileError, CompileErrorKind (..), SpecPath (
 import CardEngine.Core.Program (CoreProgram (..))
 import CardEngine.Eval.Environment (EvalEnvironment, defaultEnvironment)
 import CardEngine.Eval.Evaluate (evaluate, evaluateVerified)
+import CardEngine.Scenario.Generate (DemandChoice (..), Plan (..), baselinePlan, generateLedger, scenarioEnvironment, validateScenario)
+import CardEngine.Scenario.Types (Scenario (..))
 import CardEngine.Surface.Parse (parseSurfaceValue, parseSurfaceYaml)
 import CardEngine.Surface.Types (CardMeta (..), SurfaceCard (..))
 import CardEngine.Types.Ids (CardId (..))
@@ -30,6 +32,7 @@ import Data.Aeson.Types (typeMismatch)
 import Data.ByteString.Lazy qualified as BL
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
+import Data.Text qualified as T
 import Data.Text.Encoding (encodeUtf8)
 import Network.HTTP.Types (Method, Status, methodGet, methodPost, status200, status400, status404, status405, status422)
 import Network.Wai (Application, Response, pathInfo, requestMethod, responseLBS, strictRequestBody)
@@ -121,12 +124,16 @@ instance FromJSON CardRef where
     _ -> flip (withObject "CardRef") v $ \o ->
       CardRef <$> o .:? "card_id" <*> o .:? "spec" <*> o .:? "spec_yaml" <*> o .:? "assumptions" .!= []
 
--- | @POST /compare@ body: cards (ids or inline specs), a ledger, an optional
--- environment, and the mode.
+-- | @POST /compare@ body: cards (ids or inline specs), either a ledger (+
+-- optional environment) or a scenario (inline, or a catalog @scenario_id@,
+-- with optional @plan_overrides@), and the mode.
 data CompareRequest = CompareRequest
   { cpqCards :: [CardRef]
-  , cpqLedger :: Ledger
+  , cpqLedger :: Maybe Ledger
   , cpqEnvironment :: EvalEnvironment
+  , cpqScenario :: Maybe Scenario
+  , cpqScenarioId :: Maybe Text
+  , cpqPlanOverrides :: [DemandChoice]
   , cpqMode :: ComparisonMode
   }
 
@@ -134,21 +141,24 @@ instance FromJSON CompareRequest where
   parseJSON = withObject "CompareRequest" $ \o ->
     CompareRequest
       <$> o .: "cards"
-      <*> o .: "ledger"
+      <*> o .:? "ledger"
       <*> o .:? "environment" .!= defaultEnvironment
+      <*> o .:? "scenario"
+      <*> o .:? "scenario_id"
+      <*> o .:? "plan_overrides" .!= []
       <*> o .:? "mode" .!= CompareExploratory
 
--- | Application without a card catalog (inline specs only).
+-- | Application without catalogs (inline specs only).
 app :: Application
-app = appWithCatalog emptyCatalog
+app = appWithCatalog emptyCatalog emptyScenarioCatalog
 
-appWithCatalog :: Catalog -> Application
-appWithCatalog catalog req respond = do
+appWithCatalog :: Catalog -> ScenarioCatalog -> Application
+appWithCatalog catalog scenarios req respond = do
   body <- strictRequestBody req
-  respond $ route catalog (requestMethod req) (pathInfo req) body
+  respond $ route catalog scenarios (requestMethod req) (pathInfo req) body
 
-route :: Catalog -> Method -> [Text] -> BL.ByteString -> Response
-route catalog method path body
+route :: Catalog -> ScenarioCatalog -> Method -> [Text] -> BL.ByteString -> Response
+route catalog scenarios method path body
   | path == ["health"] = onlyGet (json status200 (object ["status" .= ("ok" :: Text)]))
   | path == ["version"] = onlyGet (json status200 versionInfo)
   | path == ["cards"] = onlyGet (json status200 (object ["cards" .= map cardSummary (Map.elems (catalogEntries catalog)), "engine" .= versionInfo]))
@@ -156,6 +166,13 @@ route catalog method path body
   | ["cards", cid] <- path = onlyGet (cardDetail (CardId cid))
   | path == ["evaluate"] = onlyPost evaluateHandler
   | path == ["compare"] = onlyPost compareHandler
+  | path == ["scenarios"] = onlyGet (json status200 (object ["scenarios" .= [scenarioSummary sid p s | (sid, (p, s)) <- Map.toList (scenarioEntries scenarios)], "engine" .= versionInfo]))
+  | ["scenarios", sid] <- path =
+      onlyGet
+        ( case lookupScenario sid scenarios of
+            Nothing -> json status404 (object ["error" .= ("unknown_scenario" :: Text), "scenario_id" .= sid])
+            Just (p, s) -> json status200 (object ["scenario_id" .= sid, "path" .= p, "scenario" .= s, "validation" .= validateScenario s, "engine" .= versionInfo])
+        )
   | otherwise = json status404 (object ["error" .= ("not_found" :: Text)])
   where
     onlyGet ok
@@ -227,12 +244,15 @@ route catalog method path body
                         ]
                     )
 
+    scenarioSummary sid p s = object ["scenario_id" .= sid, "path" .= p, "description" .= snDescription s, "horizon" .= snHorizon s]
+
     compareHandler = case eitherDecode' body of
       Left err -> badRequest err
       Right cq -> case traverse resolveRef (cpqCards cq) of
         Left errs -> compileFailure errs
-        Right programs ->
-          case compareCards (ComparisonEnvironment (cpqEnvironment cq) (cpqMode cq)) programs (cpqLedger cq) of
+        Right programs -> case inputsFor cq of
+          Left msg -> json status422 (object ["status" .= ("failed" :: Text), "error" .= object ["code" .= ("invalid_scenario" :: Text), "message" .= msg], "engine" .= versionInfo])
+          Right (env, ledger) -> case compareCards (ComparisonEnvironment env (cpqMode cq)) programs ledger of
             Left cmpErr -> json status422 (object ["status" .= ("failed" :: Text), "error" .= cmpErr, "engine" .= versionInfo])
             Right result ->
               json
@@ -244,6 +264,22 @@ route catalog method path body
                     , "engine" .= versionInfo
                     ]
                 )
+
+    -- ledger + environment, from an explicit ledger or a generated scenario
+    inputsFor :: CompareRequest -> Either Text (EvalEnvironment, Ledger)
+    inputsFor cq = case (cpqLedger cq, cpqScenario cq, cpqScenarioId cq) of
+      (Just l, Nothing, Nothing) -> Right (cpqEnvironment cq, l)
+      (Nothing, Just s, Nothing) -> fromScenario cq s
+      (Nothing, Nothing, Just sid) -> case lookupScenario sid scenarios of
+        Nothing -> Left ("unknown scenario " <> sid)
+        Just (_, s) -> fromScenario cq s
+      _ -> Left "provide exactly one of ledger, scenario, scenario_id"
+    fromScenario cq s =
+      let overrides = Map.fromList [(dcDemand c, c) | c <- cpqPlanOverrides cq]
+          plan = Plan [Map.findWithDefault c (dcDemand c) overrides | c <- planChoices (baselinePlan s)]
+       in case generateLedger s plan of
+            Left err -> Left (T.pack (show err))
+            Right l -> Right (scenarioEnvironment s, l)
 
     resolveRef ref = resolveProgramFrom (cfCardId ref) (cfSpec ref) (cfSpecYaml ref) (cfAssumptions ref)
 

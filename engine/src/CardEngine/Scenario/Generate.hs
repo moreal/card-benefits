@@ -1,0 +1,277 @@
+-- | Scenario → ledger generation (ARCHITECTURE.md §18, §31 Phase A).
+--
+-- A 'Plan' fixes every declared-flexible choice of a scenario (payment
+-- alternative, batch count, date shift, card). 'baselinePlan' is the user's
+-- current behaviour; the optimizer proposes other legal plans. Generation is
+-- pure and deterministic, and demand is conserved by construction: batches
+-- of a demand always sum to its baseline amount.
+module CardEngine.Scenario.Generate
+  ( ScenarioError (..)
+  , DemandChoice (..)
+  , Plan (..)
+  , validateScenario
+  , baselinePlan
+  , validatePlan
+  , generateLedger
+  , scenarioEnvironment
+  , scenarioMonths
+  , scenarioAnalysisPeriod
+  , compareScenario
+  , ScenarioComparisonError (..)
+  , demandTotals
+  ) where
+
+import CardEngine.Compare
+import CardEngine.Core.Program (CoreProgram)
+import CardEngine.Eval.Environment
+import CardEngine.Scenario.Types
+import CardEngine.Types.Ids
+import CardEngine.Types.Ledger
+import CardEngine.Types.Money
+import CardEngine.Types.Time
+import CardEngine.Types.Transaction
+import Data.Aeson (FromJSON (..), ToJSON (..), object, withObject, (.!=), (.:), (.:?), (.=))
+import Data.List (find, sortOn)
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
+import Data.Maybe (fromMaybe)
+import Data.Set qualified as Set
+import Data.Text (Text)
+import Data.Text qualified as T
+import Data.Time (Day, addDays, fromGregorian, gregorianMonthLength)
+
+data ScenarioError
+  = UnsupportedScenarioVersion Int
+  | EmptyHorizon
+  | DuplicateDemandId Text
+  | InvalidDayOfMonth Text Int
+  | InvalidBatching Text
+  | DuplicateAlternativeId Text Text
+  | SeveralDefaultAlternatives Text
+  | UnknownAlternative Text Text
+  | BatchCountNotAllowed Text Int
+  | DateShiftOutsideWindow Text Int
+  | CardNotOwned Text CardId
+  | UnknownDemand Text
+  deriving stock (Eq, Show)
+
+instance ToJSON ScenarioError where
+  toJSON e = object ["code" .= code, "message" .= msg]
+    where
+      (code, msg) = case e of
+        UnsupportedScenarioVersion v -> ("unsupported_scenario_version" :: Text, "scenario_version " <> tshow v <> " is not supported")
+        EmptyHorizon -> ("empty_horizon", "horizon.months must be positive")
+        DuplicateDemandId d -> ("duplicate_demand_id", d)
+        InvalidDayOfMonth d n -> ("invalid_day_of_month", d <> ": " <> tshow n)
+        InvalidBatching d -> ("invalid_batching", d <> ": batching counts must satisfy 1 <= min <= max and 1 <= current")
+        DuplicateAlternativeId d a -> ("duplicate_alternative_id", d <> ": " <> a)
+        SeveralDefaultAlternatives d -> ("several_default_alternatives", d)
+        UnknownAlternative d a -> ("unknown_alternative", d <> ": " <> a)
+        BatchCountNotAllowed d n -> ("batch_count_not_allowed", d <> ": " <> tshow n <> " batches are outside the declared range")
+        DateShiftOutsideWindow d n -> ("date_shift_outside_window", d <> ": shift of " <> tshow n <> " days exceeds the declared window")
+        CardNotOwned d c -> ("card_not_owned", d <> ": " <> unCardId c)
+        UnknownDemand d -> ("unknown_demand", d)
+      tshow :: Show a => a -> Text
+      tshow = T.pack . show
+
+-- | The choices made for one demand.
+data DemandChoice = DemandChoice
+  { dcDemand :: Text
+  , dcAlternative :: Maybe Text
+  , dcBatches :: Int
+  , dcDayShift :: Int
+  -- ^ Days added to the demand's day_of_month (0 = as planned).
+  , dcCard :: Maybe CardId
+  }
+  deriving stock (Eq, Ord, Show)
+
+instance ToJSON DemandChoice where
+  toJSON c = object ["demand" .= dcDemand c, "alternative" .= dcAlternative c, "batches" .= dcBatches c, "day_shift" .= dcDayShift c, "card" .= dcCard c]
+
+instance FromJSON DemandChoice where
+  parseJSON = withObject "DemandChoice" $ \o ->
+    DemandChoice <$> o .: "demand" <*> o .:? "alternative" <*> o .:? "batches" .!= 1 <*> o .:? "day_shift" .!= 0 <*> o .:? "card"
+
+newtype Plan = Plan {planChoices :: [DemandChoice]}
+  deriving stock (Eq, Show)
+
+instance ToJSON Plan where
+  toJSON (Plan cs) = toJSON cs
+
+instance FromJSON Plan where
+  parseJSON v = Plan <$> parseJSON v
+
+validateScenario :: Scenario -> [ScenarioError]
+validateScenario s =
+  [UnsupportedScenarioVersion (snVersion s) | snVersion s /= scenarioVersionSupported]
+    <> [EmptyHorizon | hzMonths (snHorizon s) <= 0]
+    <> dupes (map dmId (snDemands s))
+    <> concatMap demandErrors (snDemands s)
+  where
+    dupes ids = [DuplicateDemandId d | (d, n) <- Map.toList (Map.fromListWith (+) [(i, 1 :: Int) | i <- ids]), n > 1]
+    demandErrors d =
+      let b = flBatching (dmFlexibility d)
+       in [InvalidDayOfMonth (dmId d) (dmDayOfMonth d) | dmDayOfMonth d < 1 || dmDayOfMonth d > 31]
+            <> [InvalidBatching (dmId d) | btCurrent b < 1 || btMin b < 1 || btMin b > btMax b]
+            <> [DuplicateAlternativeId (dmId d) a | (a, n) <- Map.toList (Map.fromListWith (+) [(paId x, 1 :: Int) | x <- dmAlternatives d]), n > 1]
+            <> [SeveralDefaultAlternatives (dmId d) | length (filter paDefault (dmAlternatives d)) > 1]
+
+-- | The user's current behaviour: default (or first) alternative, current
+-- batch count, no date shift, the demand's fixed card if any.
+baselinePlan :: Scenario -> Plan
+baselinePlan s = Plan (map choice (snDemands s))
+  where
+    choice d =
+      DemandChoice
+        { dcDemand = dmId d
+        , dcAlternative = paId <$> defaultAlternative d
+        , dcBatches = btCurrent (flBatching (dmFlexibility d))
+        , dcDayShift = 0
+        , dcCard = dmCard d
+        }
+
+defaultAlternative :: Demand -> Maybe PaymentAlternative
+defaultAlternative d = case dmAlternatives d of
+  [] -> Nothing
+  alts -> Just (fromMaybe (head' alts) (find paDefault alts))
+  where
+    head' (x : _) = x
+    head' [] = error "unreachable"
+
+-- | A plan is legal only if every choice stays inside the declared
+-- flexibility of its demand and uses owned cards.
+validatePlan :: Scenario -> Plan -> [ScenarioError]
+validatePlan s (Plan choices) = concatMap check choices
+  where
+    demands = Map.fromList [(dmId d, d) | d <- snDemands s]
+    owned = Set.fromList (snCardsOwned s)
+    check c = case Map.lookup (dcDemand c) demands of
+      Nothing -> [UnknownDemand (dcDemand c)]
+      Just d ->
+        let flex = dmFlexibility d
+            b = flBatching flex
+            -- the current behaviour is always legal; other counts only when batching is allowed
+            legalBatches = dcBatches c == btCurrent b || (btAllowed b && dcBatches c >= btMin b && dcBatches c <= btMax b)
+         in [UnknownAlternative (dmId d) a | Just a <- [dcAlternative c], a `notElem` map paId (dmAlternatives d)]
+              <> [BatchCountNotAllowed (dmId d) (dcBatches c) | not legalBatches]
+              <> [DateShiftOutsideWindow (dmId d) (dcDayShift c) | dcDayShift c < 0 || dcDayShift c > flDateWindowDays flex]
+              <> [ CardNotOwned (dmId d) card
+                 | Just card <- [dcCard c]
+                 , not (Set.null owned)
+                 , not (Set.member card owned)
+                 ]
+
+-- | Months generated: warm-up months followed by the horizon.
+scenarioMonths :: Scenario -> [MonthKey]
+scenarioMonths s =
+  let start = hzStartMonth (snHorizon s)
+   in monthKeysBetween (addMonths (negate (snWarmupMonths s)) start) (addMonths (hzMonths (snHorizon s) - 1) start)
+
+scenarioAnalysisPeriod :: Scenario -> (MonthKey, MonthKey)
+scenarioAnalysisPeriod s =
+  let start = hzStartMonth (snHorizon s)
+   in (start, addMonths (hzMonths (snHorizon s) - 1) start)
+
+scenarioEnvironment :: Scenario -> EvalEnvironment
+scenarioEnvironment s =
+  EvalEnvironment
+    { envAnalysisPeriod = Just (scenarioAnalysisPeriod s)
+    , envFxQuotes = snFxQuotes s
+    , envMetricOverrides = snPriorMetrics s
+    , envFeeMode = snFeeMode s
+    , envCardAnniversary = snCardAnniversary s
+    }
+
+-- | Generate the ledger for a plan. Every purchase is stamped 12:00 KST on
+-- its day; posted dates lag by @posting_lag_days@. Batches split the amount
+-- evenly (remainder to the first batches) and are spread evenly across the
+-- date window.
+generateLedger :: Scenario -> Plan -> Either ScenarioError Ledger
+generateLedger s plan = do
+  case validateScenario s of
+    (e : _) -> Left e
+    [] -> Right ()
+  case validatePlan s plan of
+    (e : _) -> Left e
+    [] -> Right ()
+  let choices = Map.fromList [(dcDemand c, c) | c <- planChoices plan]
+      txs = concat [demandTxs (Map.lookup (dmId d) choices) d m | m <- scenarioMonths s, d <- snDemands s]
+  pure (Ledger 1 (map PurchasePosted (sortOn (\t -> (txOccurredAt t, txId t)) txs)))
+  where
+    demandTxs mchoice d month@(MonthKey y m)
+      | not (applies (dmRecurrence d) month) = []
+      | otherwise = case demandBaseline (dmAmount d) of
+          Nothing -> [] -- optional demand is never spent by the engine
+          Just baseAmount ->
+            let choice = fromMaybe (DemandChoice (dmId d) (paId <$> defaultAlternative d) (btCurrent (flBatching (dmFlexibility d))) 0 (dmCard d)) mchoice
+                alt = dcAlternative choice >>= \a -> find ((== a) . paId) (dmAlternatives d)
+                amount = maybe baseAmount paAmount alt
+                geography = maybe (dmGeography d) paGeography alt
+                merchant = maybe (dmMerchant d) id (alt >>= paMerchant)
+                channel = maybe (dmChannel d) id (alt >>= paChannel)
+                n = max 1 (dcBatches choice)
+                window = flDateWindowDays (dmFlexibility d)
+                monthLen = gregorianMonthLength y m
+                day0 = dmDayOfMonth d + dcDayShift choice
+                dayFor k = max 1 (min monthLen (day0 + (if n > 1 then (k * window) `div` (n - 1) else 0)))
+                amounts = splitEven amount n
+             in [ mkTx d month k (dayFor k) amt merchant channel geography
+                | (k, amt) <- zip [0 ..] amounts
+                ]
+
+    applies Monthly _ = True
+    applies (Once m) month = m == month
+
+    mkTx d month k day amt merchant channel geography =
+      let dayD = fromGregorian (mkYear month) (mkMonth month) day
+          occurred = instantAtNoon dayD
+          posted = instantAtNoon (addDays (fromIntegral (snPostingLagDays s)) dayD)
+       in Transaction
+            { txId = TransactionId (dmId d <> "-" <> renderMonthKey month <> "-" <> T.pack (show (k + 1 :: Int)))
+            , txOccurredAt = occurred
+            , txPostedAt = Just posted
+            , txSettledAt = Nothing
+            , txMerchant = Merchant merchant (dmDisplayName d)
+            , txCategory = dmCategory d
+            , txOriginalAmount = amt
+            , txBilledAmount = amt
+            , txChannel = channel
+            , txGeography = geography
+            , txAttributes = Set.fromList (dmAttributes d)
+            }
+
+instantAtNoon :: Day -> Instant
+instantAtNoon d = either (error . T.unpack) id (parseInstant (T.pack (show d) <> "T12:00:00+09:00"))
+
+-- | Split minor units into @n@ parts differing by at most one unit; the
+-- first parts carry the remainder. Sums to the original by construction.
+splitEven :: Money -> Int -> [Money]
+splitEven (Money cur total) n =
+  let (q, r) = total `divMod` fromIntegral n
+   in [Money cur (q + (if fromIntegral k < r then 1 else 0)) | k <- [0 .. n - 1]]
+
+-- | Total generated amount per demand id (demand-conservation checks).
+demandTotals :: Ledger -> Map Text Money
+demandTotals l =
+  Map.fromListWith add [(demandOf (txId t), txBilledAmount t) | t <- ledgerTransactions l]
+  where
+    add a b = Money (moneyCurrency a) (moneyMinorUnits a + moneyMinorUnits b)
+    -- ids are "<demand>-<YYYY>-<MM>-<k>": three trailing segments
+    demandOf (TransactionId t) = T.intercalate "-" (dropEnd 3 (T.splitOn "-" t))
+    dropEnd k xs = take (length xs - k) xs
+
+data ScenarioComparisonError
+  = ScenarioInvalid ScenarioError
+  | ScenarioComparisonFailed ComparisonError
+  deriving stock (Eq, Show)
+
+instance ToJSON ScenarioComparisonError where
+  toJSON = \case
+    ScenarioInvalid e -> toJSON e
+    ScenarioComparisonFailed e -> toJSON e
+
+-- | Compare cards on a scenario's baseline ledger.
+compareScenario :: ComparisonMode -> [CoreProgram] -> Scenario -> Either ScenarioComparisonError ComparisonResult
+compareScenario mode programs s = do
+  ledger <- either (Left . ScenarioInvalid) Right (generateLedger s (baselinePlan s))
+  either (Left . ScenarioComparisonFailed) Right (compareCards (ComparisonEnvironment (scenarioEnvironment s) mode) programs ledger)

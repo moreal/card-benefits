@@ -1,0 +1,139 @@
+{
+  "id": "G7",
+  "title": "mixed AI scenario: 국민행복 vs Simple Plan on the motivating fixture",
+  "description": "Domestic living spend, ChatGPT (KRW by default, USD alternative), Claude USD, Netflix, hospital ×2, Coupang Wow, four Coupang orders. Baseline: 국민행복 ₩11,500/month (2×1,000 hospital + 3,500 Netflix + 3,000 Wow + 2×1,500 online) vs Simple Plan ₩11,648/month (1% domestic 6,248 + 2% of ₩270,000 5,400); both pay ₩3,186/month foreign fees on Claude; Simple Plan pays ₩18,000 annual fee. Paying ChatGPT in USD flips the winner.",
+  "scenario": "scenarios/motivating-ai-household.yaml",
+  "cards": [
+    "cards/shinhan-happy.yaml",
+    "cards/shinhan-simple-plan.yaml"
+  ],
+  "cases": [
+    {
+      "id": "baseline-chatgpt-krw",
+      "expected_comparison": {
+        "winner": "shinhan-happy",
+        "advantage": {
+          "KRW": 16224
+        },
+        "months": 12,
+        "cards": [
+          {
+            "card_id": "shinhan-happy",
+            "gross_rewards": {
+              "KRW": 138000
+            },
+            "card_fees": {
+              "KRW": 0
+            },
+            "foreign_fees": {
+              "KRW": 38232
+            },
+            "net_value": {
+              "KRW": 99768
+            },
+            "monthly_gross": {
+              "KRW": 11500
+            }
+          },
+          {
+            "card_id": "shinhan-simple-plan",
+            "gross_rewards": {
+              "KRW": 139776
+            },
+            "card_fees": {
+              "KRW": 18000
+            },
+            "foreign_fees": {
+              "KRW": 38232
+            },
+            "net_value": {
+              "KRW": 83544
+            },
+            "monthly_gross": {
+              "KRW": 11648
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "chatgpt-usd-alternative",
+      "plan_overrides": [
+        {
+          "demand": "chatgpt",
+          "alternative": "chatgpt-usd"
+        }
+      ],
+      "expected_comparison": {
+        "winner": "shinhan-simple-plan",
+        "advantage": {
+          "KRW": 12576
+        },
+        "months": 12,
+        "cards": [
+          {
+            "card_id": "shinhan-simple-plan",
+            "gross_rewards": {
+              "KRW": 168576
+            },
+            "card_fees": {
+              "KRW": 18000
+            },
+            "foreign_fees": {
+              "KRW": 76464
+            },
+            "net_value": {
+              "KRW": 74112
+            },
+            "monthly_gross": {
+              "KRW": 14048
+            }
+          },
+          {
+            "card_id": "shinhan-happy",
+            "gross_rewards": {
+              "KRW": 138000
+            },
+            "card_fees": {
+              "KRW": 0
+            },
+            "foreign_fees": {
+              "KRW": 76464
+            },
+            "net_value": {
+              "KRW": 61536
+            },
+            "monthly_gross": {
+              "KRW": 11500
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "existing-portfolio-fee-mode",
+      "fee_mode": "existing_portfolio",
+      "expected_comparison": {
+        "winner": "shinhan-simple-plan",
+        "advantage": {
+          "KRW": 1776
+        },
+        "months": 12,
+        "cards": [
+          {
+            "card_id": "shinhan-simple-plan",
+            "net_value": {
+              "KRW": 101544
+            }
+          },
+          {
+            "card_id": "shinhan-happy",
+            "net_value": {
+              "KRW": 99768
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

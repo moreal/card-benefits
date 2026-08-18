@@ -6,11 +6,16 @@ module CardApi.Catalog
   , loadCatalog
   , emptyCatalog
   , lookupCard
+  , ScenarioCatalog (..)
+  , loadScenarioCatalog
+  , emptyScenarioCatalog
+  , lookupScenario
   ) where
 
 import CardEngine.Compile (CompileOptions (..), compile)
 import CardEngine.Compile.Error (CompileError)
 import CardEngine.Core.Program (CoreProgram (..))
+import CardEngine.Scenario.Types (Scenario (..))
 import CardEngine.Surface.Parse (parseSurfaceYaml)
 import CardEngine.Surface.Types (CardMeta (..), SurfaceCard (..))
 import CardEngine.Types.Ids (CardId (..))
@@ -18,8 +23,11 @@ import Data.ByteString qualified as BS
 import Data.List (isSuffixOf, sort)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
+import Data.Text (Text)
+import Data.Text qualified as T
+import Data.Yaml qualified as Yaml
 import System.Directory (doesDirectoryExist, listDirectory)
-import System.FilePath ((</>))
+import System.FilePath (takeBaseName, (</>))
 
 data CatalogEntry = CatalogEntry
   { cePath :: FilePath
@@ -57,3 +65,28 @@ loadCatalog dir = do
       pure $ case parseSurfaceYaml bs of
         Left err -> Left (path, err)
         Right surface -> Right (CatalogEntry path surface (compile (CompileOptions []) surface))
+
+-- | Scenario fixtures loaded from a directory (keyed by @id@ or file name).
+newtype ScenarioCatalog = ScenarioCatalog {scenarioEntries :: Map Text (FilePath, Scenario)}
+
+emptyScenarioCatalog :: ScenarioCatalog
+emptyScenarioCatalog = ScenarioCatalog Map.empty
+
+lookupScenario :: Text -> ScenarioCatalog -> Maybe (FilePath, Scenario)
+lookupScenario sid = Map.lookup sid . scenarioEntries
+
+loadScenarioCatalog :: FilePath -> IO (ScenarioCatalog, [(FilePath, Text)])
+loadScenarioCatalog dir = do
+  exists <- doesDirectoryExist dir
+  if not exists
+    then pure (emptyScenarioCatalog, [])
+    else do
+      files <- sort . filter (".yaml" `isSuffixOf`) <$> listDirectory dir
+      results <- mapM (load . (dir </>)) files
+      pure (ScenarioCatalog (Map.fromList [(k, v) | Right (k, v) <- results]), [f | Left f <- results])
+  where
+    load path = do
+      bs <- BS.readFile path
+      pure $ case Yaml.decodeEither' bs of
+        Left err -> Left (path, T.pack (Yaml.prettyPrintParseException err))
+        Right s -> Right (maybe (T.pack (takeBaseName path)) id (snId s), (path, s))

@@ -44,6 +44,8 @@ library
     CardEngine.Eval.Trace
     CardEngine.Explain
     CardEngine.Provenance.Verify
+    CardEngine.Scenario.Generate
+    CardEngine.Scenario.Types
     CardEngine.Surface.Json
     CardEngine.Surface.Parse
     CardEngine.Surface.Types
@@ -81,6 +83,7 @@ test-suite spec
     CardEngine.Eval.StatefulSpec
     CardEngine.GoldenSpec
     CardEngine.ProvenanceSpec
+    CardEngine.ScenarioSpec
     EvalTestUtil
     CardEngine.Surface.ParseSpec
     CardEngine.Types.LedgerSpec
@@ -100,7 +103,8 @@ test-suite spec
     filepath,
     hspec >=2.10,
     text,
-    time
+    time,
+    yaml
   build-tool-depends:
     hspec-discover:hspec-discover
   ghc-options:      -threaded -rtsopts -with-rtsopts=-N -Wno-incomplete-uni-patterns
