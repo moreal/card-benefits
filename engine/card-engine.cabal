@@ -30,6 +30,8 @@ library
   hs-source-dirs:   src
   exposed-modules:
     CardEngine
+    CardEngine.Analyze.Breakpoints
+    CardEngine.Analyze.Range
     CardEngine.Compare
     CardEngine.Compile
     CardEngine.Compile.Error
@@ -85,6 +87,7 @@ test-suite spec
     CardEngine.GoldenSpec
     CardEngine.OptimizeSpec
     CardEngine.ProvenanceSpec
+    CardEngine.RangeSpec
     CardEngine.ScenarioSpec
     EvalTestUtil
     CardEngine.Surface.ParseSpec

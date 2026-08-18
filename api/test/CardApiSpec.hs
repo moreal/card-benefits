@@ -90,6 +90,12 @@ spec = do
         case KM.lookup "optimization" o of
           Just (Object opt) -> KM.lookup "improvement" opt `shouldBe` Just (Object (KM.fromList [("KRW", Number 36000)]))
           other -> expectationFailure (show other)
+    it "analyzes a 1D break-even range on a catalog scenario" $ do
+      r <- postJson "/analyze/range" "{\"cards\":[\"shinhan-happy\",\"shinhan-simple-plan\"],\"scenario_id\":\"motivating-ai-household\",\"x\":{\"demand\":\"living\",\"from\":{\"KRW\":0},\"to\":{\"KRW\":400000}},\"options\":{\"resolution\":{\"KRW\":10000}}}"
+      liftIO $ do
+        let Just (Object o) = decode (simpleBody r)
+        KM.lookup "status" o `shouldBe` Just (String "analyzed")
+        KM.lookup "dimensions" o `shouldBe` Just (Number 1)
     it "refuses verified-mode evaluation of an unverified inline card" $ do
       r <- postJson "/evaluate" "{\"spec_yaml\":\"dsl_version: 1\\ncard:\\n  id: t\\n  display_name: T\\nbenefits:\\n  - id: b\\n    when: {merchant: x}\\n    reward: {percentage_off: 0.05}\\n\",\"mode\":\"verified\",\"environment\":{\"analysis_period\":{\"from\":\"2025-03\",\"to\":\"2025-03\"}},\"ledger\":{\"ledger_version\":1,\"events\":[]}}"
       liftIO $ do

@@ -12,9 +12,11 @@ module CardApi
   , EvaluateRequest (..)
   , CompareRequest (..)
   , OptimizeRequest (..)
+  , RangeRequest (..)
   ) where
 
 import CardApi.Catalog
+import CardEngine.Analyze.Range (RangeOptions (..), RangeParameter, analyzeRange1D, analyzeRange2D, defaultRangeOptions)
 import CardEngine.Compare (ComparisonEnvironment (..), ComparisonMode (..), compareCards)
 import CardEngine.Compile (Assumption, CompileOptions (..), compile)
 import CardEngine.Compile.Error (CompileError, CompileErrorKind (..), SpecPath (..), mkError)
@@ -170,6 +172,27 @@ instance FromJSON OptimizeRequest where
       <*> o .:? "verified_only" .!= True
       <*> o .:? "max_plans"
 
+-- | @POST /analyze/range@ body: cards, a scenario (inline or by id), the
+-- x parameter, an optional y parameter (2D), and options.
+data RangeRequest = RangeRequest
+  { rqCards :: [CardRef]
+  , rqScenario :: Maybe Scenario
+  , rqScenarioId :: Maybe Text
+  , rqX :: RangeParameter
+  , rqY :: Maybe RangeParameter
+  , rqOptions :: RangeOptions
+  }
+
+instance FromJSON RangeRequest where
+  parseJSON = withObject "RangeRequest" $ \o ->
+    RangeRequest
+      <$> o .: "cards"
+      <*> o .:? "scenario"
+      <*> o .:? "scenario_id"
+      <*> o .: "x"
+      <*> o .:? "y"
+      <*> o .:? "options" .!= defaultRangeOptions
+
 -- | Application without catalogs (inline specs only).
 app :: Application
 app = appWithCatalog emptyCatalog emptyScenarioCatalog
@@ -189,6 +212,7 @@ route catalog scenarios method path body
   | path == ["evaluate"] = onlyPost evaluateHandler
   | path == ["compare"] = onlyPost compareHandler
   | path == ["optimize"] = onlyPost optimizeHandler
+  | path == ["analyze", "range"] = onlyPost rangeHandler
   | path == ["scenarios"] = onlyGet (json status200 (object ["scenarios" .= [scenarioSummary sid p s | (sid, (p, s)) <- Map.toList (scenarioEntries scenarios)], "engine" .= versionInfo]))
   | ["scenarios", sid] <- path =
       onlyGet
@@ -308,6 +332,22 @@ route catalog scenarios method path body
                           , "engine" .= versionInfo
                           ]
                       )
+
+    rangeHandler = case eitherDecode' body of
+      Left err -> badRequest err
+      Right rq -> case traverse resolveRef (rqCards rq) of
+        Left errs -> compileFailure errs
+        Right programs -> case scenarioFor (rqScenario rq) (rqScenarioId rq) of
+          Left msg -> json status422 (object ["status" .= ("failed" :: Text), "error" .= object ["code" .= ("invalid_scenario" :: Text), "message" .= msg], "engine" .= versionInfo])
+          Right s ->
+            let versions = [object ["card_id" .= cpCardId p, "version" .= cpVersion p] | p <- programs]
+             in case rqY rq of
+                  Nothing -> case analyzeRange1D (rqOptions rq) programs s (rqX rq) of
+                    Left e -> json status422 (object ["status" .= ("failed" :: Text), "error" .= e, "engine" .= versionInfo])
+                    Right r -> json status200 (object ["status" .= ("analyzed" :: Text), "dimensions" .= (1 :: Int), "range" .= r, "card_program_versions" .= versions, "engine" .= versionInfo])
+                  Just py -> case analyzeRange2D (rqOptions rq) programs s (rqX rq) py of
+                    Left e -> json status422 (object ["status" .= ("failed" :: Text), "error" .= e, "engine" .= versionInfo])
+                    Right r -> json status200 (object ["status" .= ("analyzed" :: Text), "dimensions" .= (2 :: Int), "range" .= r, "card_program_versions" .= versions, "engine" .= versionInfo])
 
     scenarioFor :: Maybe Scenario -> Maybe Text -> Either Text Scenario
     scenarioFor inline sid = case (inline, sid) of

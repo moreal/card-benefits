@@ -1,0 +1,56 @@
+-- | Candidate breakpoints of a card program (ARCHITECTURE.md §32): the
+-- amounts at which a piecewise rule can change behaviour.
+module CardEngine.Analyze.Breakpoints
+  ( Breakpoints (..)
+  , programBreakpoints
+  ) where
+
+import CardEngine.Core.Program
+import CardEngine.Types.Ids (MetricId)
+import CardEngine.Types.Money
+import CardEngine.Types.Predicate (predicateMoney)
+import Data.List (nub, sortOn)
+import Data.Map.Strict qualified as Map
+import Data.Ratio (denominator, numerator)
+
+data Breakpoints = Breakpoints
+  { bkMetric :: [(MetricId, Money)]
+  -- ^ Metric-space thresholds (e.g. tier boundaries), per metric.
+  , bkTransaction :: [Money]
+  -- ^ Transaction-amount thresholds: where a per-transaction cap starts to
+  -- bind (cap / rate), where a fixed discount stops being limited by the
+  -- billed amount, and amount_at_least predicates.
+  , bkPeriod :: [Money]
+  -- ^ Per-rule period caps expressed as monthly eligible amounts (cap / rate).
+  }
+  deriving stock (Eq, Show)
+
+programBreakpoints :: CoreProgram -> Breakpoints
+programBreakpoints p =
+  Breakpoints
+    { bkMetric =
+        nub
+          ( [ (m, tierMinInclusive t)
+            | pool <- Map.elems (cpPools p)
+            , TieredCapacity m tiers <- [bpCapacity pool]
+            , t <- tiers
+            ]
+              <> [(m, amt) | r <- cpRules p, Just (MetricAtLeast m amt) <- [brGate r]]
+          )
+    , bkTransaction = sortMoney (nub (concatMap txPoints (cpRules p)))
+    , bkPeriod = sortMoney (nub (concatMap periodPoints (cpRules p)))
+    }
+  where
+    cur = cpBillingCurrency p
+    sortMoney = sortOn moneyMinorUnits
+    txPoints r =
+      [ceilDiv cap rate | PercentageOff rate <- [brReward r], Just cap <- [brPerTransactionCap r], unRate rate > 0]
+        <> [m | FixedDiscount m <- [brReward r]]
+        <> [m | FixedCashback m <- [brReward r]]
+        <> predicateMoney (brPredicate r)
+    periodPoints r =
+      [ceilDiv (pcMax pc) rate | PercentageOff rate <- [brReward r], Just pc <- [brPeriodCap r], unRate rate > 0]
+    -- smallest amount whose reward reaches the cap
+    ceilDiv (Money _ cap) (Rate r) =
+      let q = fromInteger cap / r :: Rational
+       in Money cur ((numerator q + denominator q - 1) `div` denominator q)
