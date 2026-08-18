@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { formatVersion } from "./version";
+import { formatVersion } from "./format-version";
 
 describe("formatVersion", () => {
   it("renders all version components", () => {

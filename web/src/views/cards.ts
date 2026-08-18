@@ -1,0 +1,82 @@
+import { api } from "../api";
+import { escapeHtml, formatMoney, statusLabel } from "../format";
+import type { CardDetail, SurfaceBenefit } from "../types";
+
+function statusBadge(status: string | null | undefined): string {
+  const cls =
+    status === "verified"
+      ? "verified"
+      : status === "assumption_based"
+        ? "assumption"
+        : "draft";
+  return `<span class="badge ${cls}">${escapeHtml(statusLabel(status))}</span>`;
+}
+
+function benefitSummary(b: SurfaceBenefit): string {
+  const reward =
+    "percentage_off" in b.reward
+      ? `${Number(b.reward.percentage_off) * 100}% off`
+      : "fixed_discount" in b.reward
+        ? `${formatMoney(b.reward.fixed_discount as never)} off`
+        : "fixed_cashback" in b.reward
+          ? `${formatMoney(b.reward.fixed_cashback as never)} cashback`
+          : "?";
+  const cap = b.limits?.per_transaction_reward
+    ? `, max ${formatMoney(b.limits.per_transaction_reward)}/tx`
+    : "";
+  const count = b.limits?.eligible_transactions
+    ? `, ${b.limits.eligible_transactions.max_count}×/month (${b.limits.eligible_transactions.selection})`
+    : "";
+  const pool = b.consumes_pool ? `, pool ${b.consumes_pool}` : "";
+  return `${reward}${cap}${count}${pool}`;
+}
+
+export async function renderCardList(): Promise<string> {
+  const cards = await api.cards();
+  return `
+    <h2>Cards</h2>
+    <p class="muted">Every card shows its verification status. Only <em>Verified</em> cards are evaluated in verified mode.</p>
+    <table><thead><tr><th>Card</th><th>Issuer</th><th>Status</th><th></th></tr></thead><tbody>
+      ${cards
+        .map(
+          (c) =>
+            `<tr><td><a href="#/cards/${encodeURIComponent(c.card_id)}">${escapeHtml(c.display_name)}</a></td><td>${escapeHtml(c.issuer ?? "")}</td><td>${statusBadge(c.verification_status)}</td><td class="muted">${escapeHtml(c.card_id)}</td></tr>`,
+        )
+        .join("")}
+    </tbody></table>`;
+}
+
+export async function renderCardDetail(id: string): Promise<string> {
+  const d: CardDetail = await api.card(id);
+  const s = d.surface;
+  const annual = s.fees.find((f) => f.kind === "annual_fee");
+  const foreign = s.fees.filter((f) => f.kind !== "annual_fee");
+  return `
+    <h2>${escapeHtml(s.card.display_name)} ${statusBadge(d.verification_status)}</h2>
+    <div class="kv">
+      <span class="muted">Issuer</span><span>${escapeHtml(s.card.issuer ?? "—")}</span>
+      <span class="muted">Annual fee</span><span>${annual ? formatMoney(annual.amount) : "—"}</span>
+      <span class="muted">Foreign fees</span><span>${foreign.map((f) => `${escapeHtml(f.display_name ?? f.id)} ${(Number(f.rate) * 100).toFixed(2)}%`).join(", ") || "—"}</span>
+      <span class="muted">Program version</span><span class="muted">${escapeHtml(d.program?.version.card_program_version ?? "not compiled")}</span>
+      <span class="muted">Source snapshots</span><span>${s.sources.map((src) => `<div><a href="${escapeHtml(src.url)}" target="_blank" rel="noopener">${escapeHtml(src.id)}</a> <span class="muted">${escapeHtml(src.fetched_at ?? "not snapshotted")} ${escapeHtml(src.content_hash ? src.content_hash.slice(0, 19) + "…" : "")}</span></div>`).join("")}</span>
+    </div>
+    <h3>Benefits</h3>
+    <table><thead><tr><th>Rule</th><th>Summary</th><th>Provenance</th></tr></thead><tbody>
+      ${s.benefits
+        .map(
+          (b) =>
+            `<tr><td>${escapeHtml(b.display_name ?? b.id)}<div class="muted">${escapeHtml(b.id)}</div></td><td>${escapeHtml(benefitSummary(b))}</td><td>${b.provenance
+              .map(
+                (p) =>
+                  `<details><summary>${escapeHtml(p.locator)} <span class="badge ${p.status === "verified" ? "verified" : "draft"}">${escapeHtml(p.status)}</span></summary><blockquote class="muted">${escapeHtml(p.excerpt ?? "")}</blockquote></details>`,
+              )
+              .join("")}</td></tr>`,
+        )
+        .join("")}
+    </tbody></table>
+    ${s.benefit_pools.length ? `<h3>Shared pools</h3><ul>${s.benefit_pools.map((p) => `<li>${escapeHtml(p.display_name ?? p.id)} <span class="muted">${escapeHtml(JSON.stringify(p.capacity))}</span></li>`).join("")}</ul>` : ""}
+    ${s.unmodeled_clauses.length ? `<h3>Not modelled (explicit)</h3><ul>${s.unmodeled_clauses.map((u) => `<li><strong>${escapeHtml(u.id)}</strong> — ${escapeHtml(u.summary)}</li>`).join("")}</ul>` : ""}
+    ${d.compile_errors.length ? `<h3>Compile errors</h3><pre class="error">${escapeHtml(JSON.stringify(d.compile_errors, null, 2))}</pre>` : ""}
+    <details><summary>Raw Surface DSL (JSON)</summary><pre>${escapeHtml(JSON.stringify(s, null, 2))}</pre></details>
+    <p><a href="#/cards">← all cards</a></p>`;
+}

@@ -9,3 +9,5 @@ export interface VersionInfo {
 export function formatVersion(v: VersionInfo): string {
   return `engine ${v.engine_version} · surface DSL v${v.surface_dsl_version} · core semantics v${v.core_semantics_version}`;
 }
+
+export { escapeHtml } from "./format";

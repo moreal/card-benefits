@@ -70,11 +70,22 @@ explainEvaluation p e =
       [ ExplanationLine "rule" ("- " <> ruleName rid <> ": " <> renderMoney m)
       | (rid, m) <- sortOn (negate . moneyMinorUnits . snd) ruleTotals
       ]
-    poolLines =
-      [ ExplanationLine "pool" ("- " <> poolName (puPool u) <> " used: " <> renderMoney (puUsed u) <> " / " <> renderMoney (puCapacity u) <> " (" <> renderMonthKey (psPeriod ps) <> ")")
-      | ps <- periods
-      , u <- psPools ps
-      ]
+    -- one line per pool when every month looks the same, else one per month
+    poolLines = concatMap poolLinesFor poolIds
+    poolIds = Map.keys (Map.fromList [(puPool u, ()) | ps <- periods, u <- psPools ps])
+    poolLinesFor pid =
+      let usages = [(psPeriod ps, u) | ps <- periods, u <- psPools ps, puPool u == pid]
+          same = case usages of
+            ((_, u0) : rest) -> all (\(_, u) -> puUsed u == puUsed u0 && puCapacity u == puCapacity u0) rest
+            [] -> True
+       in case usages of
+            ((_, u0) : _)
+              | same && length usages > 1 ->
+                  [ExplanationLine "pool" ("- " <> poolName pid <> " used: " <> renderMoney (puUsed u0) <> " / " <> renderMoney (puCapacity u0) <> " every month (" <> T.pack (show (length usages)) <> " months)")]
+            _ ->
+              [ ExplanationLine "pool" ("- " <> poolName pid <> " used: " <> renderMoney (puUsed u) <> " / " <> renderMoney (puCapacity u) <> " (" <> renderMonthKey m <> ")")
+              | (m, u) <- usages
+              ]
     poolName pid = maybe (unPoolId pid) (\pool -> maybe (unPoolId pid) id (bpDisplayName pool)) (Map.lookup pid (cpPools p))
     feeLines =
       [ExplanationLine "fees" ("- Card fees: " <> renderMoney (evCardFees e)) | not (isZeroMoney (evCardFees e))]

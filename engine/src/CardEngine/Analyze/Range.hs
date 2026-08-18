@@ -15,6 +15,7 @@ module CardEngine.Analyze.Range
   , Sample (..)
   , Interval (..)
   , RangeResult (..)
+  , mergeIntervals
   , analyzeRange1D
   , Cell (..)
   , Range2DResult (..)
@@ -337,7 +338,7 @@ analyzeRange1D opts programs scenario param = do
   pure
     RangeResult
       { rrParameter = param
-      , rrIntervals = intervals
+      , rrIntervals = mergeIntervals intervals
       , rrBreakpoints = map (Money cur) inner
       , rrOtherMonthlySpend = others
       , rrShapeAssumption = shapeNote opts d
@@ -386,6 +387,26 @@ otherMonthlySpend cur s did =
       | otherwise = case [q | q <- snFxQuotes s, fxBase q == moneyCurrency m, fxQuote q == cur] of
           (q : _) -> Just (moneyMinorUnits (convertWithQuote q m))
           [] -> Nothing
+
+-- | Merge adjacent intervals with the same winner (advantage range widened,
+-- samples concatenated) so the result reads as regions: "between X and Y,
+-- card A is better". Breakpoints are still reported separately.
+mergeIntervals :: [Interval] -> [Interval]
+mergeIntervals = foldr step []
+  where
+    step i (j : rest)
+      | ivWinner i == ivWinner j && ivTo i == ivFrom j =
+          j
+            { ivFrom = ivFrom i
+            , ivMinAdvantage = minM (ivMinAdvantage i) (ivMinAdvantage j)
+            , ivMaxAdvantage = maxM (ivMaxAdvantage i) (ivMaxAdvantage j)
+            , ivSamples = ivSamples i <> ivSamples j
+            , ivNote = if ivNote i == ivNote j then ivNote i else ivNote i <> "; " <> ivNote j
+            }
+            : rest
+    step i acc = i : acc
+    minM a b = if moneyMinorUnits a <= moneyMinorUnits b then a else b
+    maxM a b = if moneyMinorUnits a >= moneyMinorUnits b then a else b
 
 -- | Refine seed intervals until the winner is stable across the interval's
 -- sample points or the interval is at the resolution.
