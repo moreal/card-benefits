@@ -1,5 +1,5 @@
-import type { Demand, Money, Scenario } from "./types";
 import { moneyAmount } from "./format";
+import type { Demand, Money, Scenario } from "./types";
 
 /** Pure scenario transformations used by the editor (unit-tested). */
 
@@ -27,7 +27,7 @@ export function setDemandAmount(
 ): Scenario {
   const patch = (d: Demand): Demand => {
     if (d.id !== id) return d;
-    const currency = Object.keys(d.amount as Money)[0] ?? "KRW";
+    const currency = Object.keys(d.amount)[0] ?? "KRW";
     if (currency !== "KRW" && !("required_range" in (d.amount as object)))
       return { ...d, amount: { [currency]: amount } };
     return { ...d, amount: { KRW: amount } };

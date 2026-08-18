@@ -8,10 +8,10 @@ import type { CardRef, Demand, Money, Scenario } from "../types";
 import {
   CARD_META,
   DEFAULT_CARDS,
-  PRESETS,
-  TEMPLATE_BY_KIND,
   type ItemTemplate,
   type Preset,
+  PRESETS,
+  TEMPLATE_BY_KIND,
   type Toggle,
 } from "./catalog";
 
@@ -327,9 +327,9 @@ export function normalizePattern(
           (i): i is PatternItem =>
             !!i &&
             typeof i === "object" &&
-            typeof (i as PatternItem).id === "string" &&
-            typeof (i as PatternItem).kind === "string" &&
-            !!TEMPLATE_BY_KIND[(i as PatternItem).kind],
+            typeof i.id === "string" &&
+            typeof i.kind === "string" &&
+            !!TEMPLATE_BY_KIND[i.kind],
         )
         .map((i) => ({
           id: i.id,

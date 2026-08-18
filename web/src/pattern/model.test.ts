@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { PRESETS, TEMPLATES } from "./catalog";
 import {
   addItem,
@@ -10,13 +11,13 @@ import {
   newItem,
   nextMonthKey,
   normalizePattern,
+  type Pattern,
   patternCardRefs,
   patternFromPreset,
   removeItem,
   setToggle,
   toScenario,
   updateItem,
-  type Pattern,
 } from "./model";
 
 const NOW = new Date(2026, 7, 18); // 2026-08-18

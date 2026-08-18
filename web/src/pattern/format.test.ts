@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+
 import { josa, nativeLabel, shapeNote, unitLabel, won } from "./format";
 
 describe("pattern formatting", () => {

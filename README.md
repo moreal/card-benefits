@@ -15,7 +15,7 @@ The design is specified in [`ARCHITECTURE.md`](ARCHITECTURE.md). Read it first.
 ```text
 engine/     Haskell: typed DSL, compiler, evaluator, optimizer, analysis (source of truth)
 api/        Haskell: thin JSON boundary around the engine
-web/        TypeScript: web application (a projection of the engine)
+web/        TypeScript + SolidJS 2: web application (a projection of the engine)
 extractor/  snapshot tool + LLM-assisted source -> Surface DSL draft pipeline (Python)
 fixtures/   source snapshots, card programs, ledgers, scenarios, golden traces
 docs/       design decisions and experiment log
@@ -43,7 +43,16 @@ Individual pieces:
 cabal test card-engine --test-show-details=direct
 cabal run card-api                 # http://127.0.0.1:8080/version
 cd web && yarn install && yarn dev   # Yarn 4, nodeLinker: pnpm
+cd web && yarn lint && yarn test     # tsc + eslint (solid, import-sort) + prettier; vitest
 ```
+
+The web app is a SolidJS 2 (release candidate) single-page app: `@solidjs/web`
+renders it, `@solidjs/router` (hash history) routes it, `@solidjs/vite-plugin`
+builds it, and components are tested with `@solidjs/testing-library` under
+jsdom. Layout follows the conventions of
+[developers.portone.io](https://github.com/portone-io/developers.portone.io):
+`src/components`, `src/pages`, `src/state` (stores/contexts), `~/*` imports,
+ESLint + Prettier as the style authority.
 
 ## Status
 
