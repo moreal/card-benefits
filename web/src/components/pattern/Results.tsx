@@ -6,6 +6,7 @@ import { Ranking } from "~/components/pattern/Ranking";
 import { Sensitivity } from "~/components/pattern/Sensitivity";
 import { Verdict } from "~/components/pattern/Verdict";
 import type { CardResult, MatrixRow } from "~/pattern/analyze";
+import { won } from "~/pattern/format";
 import type { RangeResult } from "~/types";
 
 /** Engine comparison projected for display (see `~/pattern/analyze`). */
@@ -73,6 +74,40 @@ export function Results(props: {
             cards={r().cards}
             onSendToScenario={props.onSendToScenario}
           />
+          <MobileVerdictBar cards={r().cards} pending={props.pending} />
+        </div>
+      )}
+    </Show>
+  );
+}
+
+/**
+ * On single-column layouts the results live below the editor, so a fixed bar
+ * keeps the answer next to the controls and jumps to the details on tap.
+ */
+function MobileVerdictBar(props: { cards: CardResult[]; pending: boolean }) {
+  const top = () => props.cards[0];
+  const jump = () => {
+    const reduce = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    document.querySelector(".pattern-results")?.scrollIntoView({
+      behavior: reduce ? "auto" : "smooth",
+      block: "start",
+    });
+  };
+  return (
+    <Show when={top()}>
+      {(t) => (
+        <div class="mobile-verdict" aria-hidden="true">
+          <i class="swatch" style={{ background: t().color }} />
+          <span class="mv-text num">
+            <b>{t().short}</b> 월 {won(t().monthly, { sign: true })}
+            <Show when={props.pending}> · 계산 중…</Show>
+          </span>
+          <button class="primary" onClick={jump}>
+            결과 보기
+          </button>
         </div>
       )}
     </Show>

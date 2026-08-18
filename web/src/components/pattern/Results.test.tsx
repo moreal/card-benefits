@@ -48,11 +48,17 @@ describe("Results", () => {
   afterEach(cleanup);
   it("renders the verdict, ranking, matrix and a close-race caveat", () => {
     const { container } = mount();
-    expect(container.querySelector(".verdict-head")?.textContent).toContain(
+    expect(container.querySelector(".verdict-name")?.textContent).toBe(
       "국민행복",
     );
-    expect(container.querySelector(".verdict-head")?.textContent).toContain(
-      "가장 유리합니다",
+    expect(container.querySelector(".verdict-eyebrow")?.textContent).toContain(
+      "가장 유리한 카드",
+    );
+    expect(container.querySelector(".verdict-monthly")?.textContent).toContain(
+      "월 +10,000원",
+    );
+    expect(container.querySelector(".verdict-compare")?.textContent).toContain(
+      "2위 Mr.Life보다 월 +83원",
     );
     expect(container.textContent).toContain("120,000원");
     expect(container.textContent).toContain("월 1,000원 이내");

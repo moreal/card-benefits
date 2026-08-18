@@ -1,4 +1,4 @@
-import { For, Show } from "solid-js";
+import { createSignal, For, Show } from "solid-js";
 
 import { TOGGLE_LABELS } from "~/pattern/catalog";
 import { amountLabel, won } from "~/pattern/format";
@@ -23,6 +23,7 @@ export function PatternItemRow(props: { item: PatternItem }) {
   const pct = () =>
     `${Math.min(100, Math.max(0, (props.item.amount / t().max) * 100)).toFixed(2)}%`;
   const amountId = () => `amount-${props.item.id}`;
+  const [hintOpen, setHintOpen] = createSignal(false);
   return (
     <div
       class={["pitem", "enter-fast", { disabled: !props.item.enabled }]}
@@ -136,9 +137,16 @@ export function PatternItemRow(props: { item: PatternItem }) {
           </span>
         </Show>
       </div>
-      <p class="pitem-hint" title={t().hint}>
-        {t().hint}
-      </p>
+      <div class={["pitem-hint", { open: hintOpen() }]}>
+        <p title={t().hint}>{t().hint}</p>
+        <button
+          class="link-btn"
+          aria-expanded={hintOpen() ? "true" : "false"}
+          onClick={() => setHintOpen((v) => !v)}
+        >
+          {hintOpen() ? "접기" : "관련 혜택"}
+        </button>
+      </div>
     </div>
   );
 }

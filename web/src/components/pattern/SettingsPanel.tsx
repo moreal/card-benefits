@@ -20,14 +20,13 @@ export function SettingsPanel(props: { cards: CardSummary[] }) {
     });
   };
   return (
-    <details class="card settings" open>
+    <details class="card settings">
       <summary>
         <b>조건</b>{" "}
         <span class="sum">
-          — {s().months}개월 · {s().startMonth}부터 · 연회비{" "}
-          {s().feeMode === "acquisition" ? "신규 발급 기준" : "이미 보유(매몰)"}{" "}
-          · 1달러 {s().fxRate.toLocaleString("ko-KR")}원 · 1마일 {s().mileValue}
-          원
+          카드 {s().cards.length}장 · {s().months}개월 · 연회비{" "}
+          {s().feeMode === "acquisition" ? "신규 발급 기준" : "보유 중(매몰)"} ·
+          $1={s().fxRate.toLocaleString("ko-KR")}원 · 1마일={s().mileValue}원
         </span>
       </summary>
       <div class="settings-grid">

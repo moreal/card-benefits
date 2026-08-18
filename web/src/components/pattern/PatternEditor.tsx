@@ -19,10 +19,9 @@ export function PatternEditor(props: { cards: CardSummary[] }) {
   const firstPreset = PRESETS[0];
   return (
     <>
-      <SettingsPanel cards={props.cards} />
       <div class="pitems">
         <div class="pitems-head">
-          <h3>소비 항목</h3>
+          <h3>내 월 지출</h3>
           <span class="total num">
             월 합계 ≈ <b>{won(monthlyTotalKrw(ps.pattern))}</b>
           </span>
@@ -83,6 +82,7 @@ export function PatternEditor(props: { cards: CardSummary[] }) {
           <button onClick={() => ps.addItem(kindToAdd())}>+ 항목 추가</button>
         </div>
       </div>
+      <SettingsPanel cards={props.cards} />
     </>
   );
 }
