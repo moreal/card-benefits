@@ -1,0 +1,12 @@
+{
+  "source_id": "shinhan-simple-plan-page",
+  "url": "https://www.shinhancard.com/pconts/html/card/apply/credit/1237253_2207.html",
+  "fetched_at": "2026-08-18T09:49:23Z",
+  "http_status": 200,
+  "content_type": "text/html",
+  "content_hash": "sha256:aa82b02ce0b3eefa3287afa38d056a89bc74ae9610063078d83ad999f42d2b6e",
+  "bytes": 28661,
+  "snapshot_path": "fixtures/sources/shinhan-simple-plan-page/snapshot.html",
+  "user_agent": "card-benefits-snapshot/0.1 (+https://github.com/moreal/card-benefits)",
+  "note": "Official product page for 신한카드 Simple Plan."
+}

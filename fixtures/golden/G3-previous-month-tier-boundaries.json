@@ -3,7 +3,7 @@
   "title": "previous-month tier boundaries",
   "description": "Previous-month spend of 299,999 / 300,000 / 599,999 / 600,000 / 999,999 / 1,000,000 won selects pool capacity 0 / 10k / 10k / 20k / 20k / 40k. The March basket could earn 25,000 in total (five capped rewards); the pool decides how much is granted, in transaction order.",
   "card": "cards/shinhan-happy.yaml",
-  "expected_program_status": "unverified_provenance",
+  "expected_program_status": "verified",
   "cases": [
     {
       "id": "prev-month-299999",

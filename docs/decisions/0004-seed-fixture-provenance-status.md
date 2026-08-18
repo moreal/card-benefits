@@ -1,6 +1,6 @@
 # 0004 — Seed fixture provenance status before source snapshots
 
-Status: accepted (Phase 5), to be superseded when Phase 7 snapshots the sources
+Status: superseded by 0005 (Phase 7 snapshotted the sources and verified the fixtures)
 
 ## Context
 

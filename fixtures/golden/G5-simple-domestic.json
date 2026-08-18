@@ -3,7 +3,7 @@
   "title": "Simple Plan domestic 1% reward",
   "description": "1% of a domestic purchase with no spend requirement or cap; pharmacy purchases are excluded by the source. Acquisition mode charges the 18,000 annual fee once.",
   "card": "cards/shinhan-simple-plan.yaml",
-  "expected_program_status": "unverified_provenance",
+  "expected_program_status": "verified",
   "cases": [
     {
       "id": "domestic-and-excluded-pharmacy",

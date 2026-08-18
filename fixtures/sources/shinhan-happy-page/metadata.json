@@ -1,0 +1,12 @@
+{
+  "source_id": "shinhan-happy-page",
+  "url": "https://www.shinhancard.com/pconts/html/card/apply/credit/1200235_2207.html",
+  "fetched_at": "2026-08-18T09:49:22Z",
+  "http_status": 200,
+  "content_type": "text/html",
+  "content_hash": "sha256:02a359445943182e2501d1789db7740b20e0752f28745c643185ec4ade40f12c",
+  "bytes": 47414,
+  "snapshot_path": "fixtures/sources/shinhan-happy-page/snapshot.html",
+  "user_agent": "card-benefits-snapshot/0.1 (+https://github.com/moreal/card-benefits)",
+  "note": "Official product page for 신한카드 국민행복 (server-rendered benefit text; annual fee is loaded by JS from the product API)."
+}

@@ -1,0 +1,160 @@
+{
+  "status": 200,
+  "message": "정상처리 되었습니다.",
+  "payload": {
+    "cardProduct": {
+      "cardProductCode": "POGDXC",
+      "cardType": "0",
+      "entryLoc": "4486",
+      "cardBrandList": [
+        "0",
+        "1"
+      ],
+      "groupEntryLoc": [
+        ""
+      ],
+      "cardProductList": [
+        "POGDXC"
+      ],
+      "bankList": [
+        "ALL"
+      ],
+      "cardProductEntryId": "202512230004",
+      "cardProductEntryName": "신한카드 Simple Plan",
+      "cardProductSummary": "실적 없이 한도 없이 Simple하게",
+      "cardProductUrl": "/pconts/html/card/apply/credit/1237253_2207.html",
+      "aflCardFlag": false,
+      "imdIssFlag": false,
+      "mobOnlyFlag": false,
+      "contentEnableFlag": true,
+      "applyEnableFlag": true,
+      "search1EnableFlag": true,
+      "search2EnableFlag": true,
+      "pcFullApplyFlag": true,
+      "pcSimpleApplyFlag": false,
+      "mobFullApplyFlag": true,
+      "mobSimpleApplyFlag": false,
+      "mobPhoneApplyFlag": false,
+      "hpgPopularFlag": true,
+      "hpgBestFlag": true,
+      "hpgCashBackFlag": true,
+      "hpgPdOnlyFlag": true,
+      "popularFlag": true,
+      "bestFlag": true,
+      "cashBackFlag": true,
+      "afeAmount": "15,000",
+      "afeInfoList": [
+        {
+          "cardBrandCode": "0",
+          "afeCode": "1",
+          "afeName": "기본",
+          "basicAmount": "7,000",
+          "aflAmount": "8,000",
+          "allAmount": "15,000",
+          "basicAmountOrigin": 7000,
+          "aflAmountOrigin": 8000,
+          "allAmountOrigin": 15000
+        },
+        {
+          "cardBrandCode": "1",
+          "afeCode": "1",
+          "afeName": "기본",
+          "basicAmount": "7,000",
+          "aflAmount": "11,000",
+          "allAmount": "18,000",
+          "basicAmountOrigin": 7000,
+          "aflAmountOrigin": 11000,
+          "allAmountOrigin": 18000
+        }
+      ],
+      "benefitCode_1": "01",
+      "benefitCategory_1": "실적·한도 없이",
+      "benefit_1": "국내 1% 할인",
+      "benefitCode_2": "20",
+      "benefitCategory_2": "실적·한도 없이",
+      "benefit_2": "해외 2% 할인",
+      "benefitCode_3": "20",
+      "benefitCategory_3": "국내 2~3개월",
+      "benefit_3": "무이자 할부",
+      "cardTagOld": [
+        "1",
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "10",
+        "11",
+        "12",
+        "13",
+        "14",
+        "17",
+        "18",
+        "19",
+        "20",
+        "22"
+      ],
+      "thumbnailImgUrl": "/pconts/static/images/card/plate/POGDXC_G7_v_f_s.webp",
+      "cardPdStartDate": "2025-12-17T00:00:00",
+      "modifyDate": "2026-07-31T09:48:12",
+      "serviceList": [
+        {
+          "cardServiceCode": "M0113550",
+          "cardServiceInfo": "Simple Plan 국내 1% 결제일 할인",
+          "affiliationCodeList": [
+            ""
+          ],
+          "affiliationStoreNameList": [
+            ""
+          ]
+        },
+        {
+          "cardServiceCode": "M0200079",
+          "cardServiceInfo": "Simple Plan 해외 2% 결제일 할인",
+          "affiliationCodeList": [
+            ""
+          ],
+          "affiliationStoreNameList": [
+            ""
+          ]
+        },
+        {
+          "cardServiceCode": "A0109159",
+          "cardServiceInfo": "Simple Plan 해외 2% 캐시백",
+          "affiliationCodeList": [
+            ""
+          ],
+          "affiliationStoreNameList": [
+            ""
+          ]
+        },
+        {
+          "cardServiceCode": "A0200886",
+          "cardServiceInfo": "Simple Plan 국내 1% 캐시백",
+          "affiliationCodeList": [
+            ""
+          ],
+          "affiliationStoreNameList": [
+            ""
+          ]
+        },
+        {
+          "cardServiceCode": "D0127707",
+          "cardServiceInfo": "Simple Plan 국내 2~3개월 무이자할부",
+          "affiliationCodeList": [
+            ""
+          ],
+          "affiliationStoreNameList": [
+            ""
+          ]
+        }
+      ],
+      "highLight": null,
+      "afeAmountOrigin": 15000,
+      "mainImgUrl": "/pconts/static/images/card/plate/POGDXC_G7_v_f_d.webp"
+    }
+  },
+  "responseTime": "2026-08-18 18:49:23.446"
+}

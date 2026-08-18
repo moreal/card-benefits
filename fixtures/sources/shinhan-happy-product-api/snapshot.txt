@@ -1,0 +1,356 @@
+{
+  "status": 200,
+  "message": "정상처리 되었습니다.",
+  "payload": {
+    "cardProduct": {
+      "cardProductCode": "CBSCEY",
+      "cardType": "0",
+      "entryLoc": "3040",
+      "cardBrandList": [
+        "0",
+        "2"
+      ],
+      "groupEntryLoc": [
+        ""
+      ],
+      "cardProductList": [
+        "CBSCEY"
+      ],
+      "bankList": [
+        "ALL"
+      ],
+      "cardProductEntryId": "202101270001",
+      "cardProductEntryName": "신한카드 국민행복",
+      "cardProductSummary": "정부에서 지원하는 국가바우처를 한장의 카드로 이용하세요!",
+      "cardProductUrl": "/pconts/html/card/apply/credit/1200235_2207.html",
+      "aflCardFlag": false,
+      "imdIssFlag": true,
+      "mobOnlyFlag": false,
+      "contentEnableFlag": true,
+      "applyEnableFlag": true,
+      "search1EnableFlag": true,
+      "search2EnableFlag": true,
+      "pcFullApplyFlag": true,
+      "pcSimpleApplyFlag": true,
+      "mobFullApplyFlag": true,
+      "mobSimpleApplyFlag": true,
+      "mobPhoneApplyFlag": true,
+      "hpgPopularFlag": false,
+      "hpgBestFlag": false,
+      "hpgCashBackFlag": false,
+      "hpgPdOnlyFlag": false,
+      "popularFlag": false,
+      "bestFlag": false,
+      "cashBackFlag": false,
+      "afeAmount": "0",
+      "afeInfoList": [
+        {
+          "cardBrandCode": "0",
+          "afeCode": "1",
+          "afeName": "기본",
+          "basicAmount": "0",
+          "aflAmount": "0",
+          "allAmount": "0",
+          "basicAmountOrigin": 0,
+          "aflAmountOrigin": 0,
+          "allAmountOrigin": 0
+        },
+        {
+          "cardBrandCode": "2",
+          "afeCode": "1",
+          "afeName": "기본",
+          "basicAmount": "0",
+          "aflAmount": "0",
+          "allAmount": "0",
+          "basicAmountOrigin": 0,
+          "aflAmountOrigin": 0,
+          "allAmountOrigin": 0
+        }
+      ],
+      "benefitCode_1": "13",
+      "benefitCategory_1": "학원/인터넷서점",
+      "benefit_1": "10% 할인",
+      "benefitCode_2": "19",
+      "benefitCategory_2": "밀딜리버리",
+      "benefit_2": "10% 할인",
+      "benefitCode_3": "05",
+      "benefitCategory_3": "OTT",
+      "benefit_3": "50% 할인",
+      "cardTagOld": [
+        "5",
+        "10",
+        "13",
+        "22"
+      ],
+      "thumbnailImgUrl": "/pconts/static/images/card/plate/CBSCEY_00_h_f_s.webp",
+      "cardPdStartDate": "2020-12-28T00:00:00",
+      "modifyDate": "2026-07-30T14:22:23",
+      "serviceList": [
+        {
+          "cardServiceCode": "A0302924",
+          "cardServiceInfo": "서울시 임산부 교통비 포인트 사용",
+          "affiliationCodeList": [
+            ""
+          ],
+          "affiliationStoreNameList": [
+            ""
+          ]
+        },
+        {
+          "cardServiceCode": "A0302944",
+          "cardServiceInfo": "서울시 산모건강관리 포인트 사용",
+          "affiliationCodeList": [
+            ""
+          ],
+          "affiliationStoreNameList": [
+            ""
+          ]
+        },
+        {
+          "cardServiceCode": "A0302945",
+          "cardServiceInfo": "서울시 산후조리경비 포인트 사용",
+          "affiliationCodeList": [
+            ""
+          ],
+          "affiliationStoreNameList": [
+            ""
+          ]
+        },
+        {
+          "cardServiceCode": "A0302971",
+          "cardServiceInfo": "서울시 가사서비스 바우처",
+          "affiliationCodeList": [
+            ""
+          ],
+          "affiliationStoreNameList": [
+            ""
+          ]
+        },
+        {
+          "cardServiceCode": "A0302974",
+          "cardServiceInfo": "국민행복카드 경기도 임산부 교통비 100% 사용",
+          "affiliationCodeList": [
+            ""
+          ],
+          "affiliationStoreNameList": [
+            ""
+          ]
+        },
+        {
+          "cardServiceCode": "L0100461",
+          "cardServiceInfo": "국민행복카드 통합할인한도",
+          "affiliationCodeList": [
+            ""
+          ],
+          "affiliationStoreNameList": [
+            ""
+          ]
+        },
+        {
+          "cardServiceCode": "M0110148",
+          "cardServiceInfo": "병원/약국 5% 할인",
+          "affiliationCodeList": [
+            ""
+          ],
+          "affiliationStoreNameList": [
+            ""
+          ]
+        },
+        {
+          "cardServiceCode": "M0110149",
+          "cardServiceInfo": "온라인몰 5% 할인",
+          "affiliationCodeList": [
+            "0002",
+            "0034",
+            "0084",
+            "0199",
+            "0483"
+          ],
+          "affiliationStoreNameList": [
+            "11번가",
+            "G마켓",
+            "SSG.COM",
+            "롯데ON",
+            "쿠팡"
+          ]
+        },
+        {
+          "cardServiceCode": "M0110150",
+          "cardServiceInfo": "교육 10% 할인",
+          "affiliationCodeList": [
+            "0098",
+            "0120",
+            "0347"
+          ],
+          "affiliationStoreNameList": [
+            "YES24",
+            "교보문고",
+            "알라딘"
+          ]
+        },
+        {
+          "cardServiceCode": "M0110151",
+          "cardServiceInfo": "밀딜리버리 10% 할인",
+          "affiliationCodeList": [
+            "0264",
+            "0398"
+          ],
+          "affiliationStoreNameList": [
+            "배달의민족",
+            "요기요"
+          ]
+        },
+        {
+          "cardServiceCode": "M0110152",
+          "cardServiceInfo": "OTT 50% 할인",
+          "affiliationCodeList": [
+            "0145",
+            "0415"
+          ],
+          "affiliationStoreNameList": [
+            "넷플릭스",
+            "유튜브프리미엄"
+          ]
+        },
+        {
+          "cardServiceCode": "M0110153",
+          "cardServiceInfo": "온라인 월회비 3천원 할인",
+          "affiliationCodeList": [
+            "0140",
+            "0196",
+            "0217"
+          ],
+          "affiliationStoreNameList": [
+            "네이버 플러스멤버십",
+            "롯데오너스",
+            "쿠팡 와우멤버십"
+          ]
+        },
+        {
+          "cardServiceCode": "N0200004",
+          "cardServiceInfo": "국민/아이행복카드 (보육료 지원)",
+          "affiliationCodeList": [
+            ""
+          ],
+          "affiliationStoreNameList": [
+            ""
+          ]
+        },
+        {
+          "cardServiceCode": "N0200012",
+          "cardServiceInfo": "국민행복 임신출산지원금 정산",
+          "affiliationCodeList": [
+            ""
+          ],
+          "affiliationStoreNameList": [
+            ""
+          ]
+        },
+        {
+          "cardServiceCode": "N0200018",
+          "cardServiceInfo": "청소년산모",
+          "affiliationCodeList": [
+            ""
+          ],
+          "affiliationStoreNameList": [
+            ""
+          ]
+        },
+        {
+          "cardServiceCode": "N0200019",
+          "cardServiceInfo": "기저귀조제분유",
+          "affiliationCodeList": [
+            ""
+          ],
+          "affiliationStoreNameList": [
+            ""
+          ]
+        },
+        {
+          "cardServiceCode": "N0200020",
+          "cardServiceInfo": "여성청소년위생용품",
+          "affiliationCodeList": [
+            ""
+          ],
+          "affiliationStoreNameList": [
+            ""
+          ]
+        },
+        {
+          "cardServiceCode": "N0200021",
+          "cardServiceInfo": "국민행복 에너지바우처",
+          "affiliationCodeList": [
+            ""
+          ],
+          "affiliationStoreNameList": [
+            ""
+          ]
+        },
+        {
+          "cardServiceCode": "N0200022",
+          "cardServiceInfo": "국민행복 첫만남이용권 공공복지할인",
+          "affiliationCodeList": [
+            ""
+          ],
+          "affiliationStoreNameList": [
+            ""
+          ]
+        },
+        {
+          "cardServiceCode": "R0101191",
+          "cardServiceInfo": "국민행복 가맹점수수료(일괄)할인",
+          "affiliationCodeList": [
+            ""
+          ],
+          "affiliationStoreNameList": [
+            ""
+          ]
+        },
+        {
+          "cardServiceCode": "N0200024",
+          "cardServiceInfo": "국민행복카드 영천시 여성청소년위생용품",
+          "affiliationCodeList": [
+            ""
+          ],
+          "affiliationStoreNameList": [
+            ""
+          ]
+        },
+        {
+          "cardServiceCode": "N0200025",
+          "cardServiceInfo": "국민행복카드 부안군 기저귀조제분유",
+          "affiliationCodeList": [
+            ""
+          ],
+          "affiliationStoreNameList": [
+            ""
+          ]
+        },
+        {
+          "cardServiceCode": "A0302990",
+          "cardServiceInfo": "국민행복카드 서울시 26년 가사서비스 포인트사용",
+          "affiliationCodeList": [
+            ""
+          ],
+          "affiliationStoreNameList": [
+            ""
+          ]
+        },
+        {
+          "cardServiceCode": "A0302994",
+          "cardServiceInfo": "국민행복카드 서울시 더아름다운결혼식 비용 100% 사용",
+          "affiliationCodeList": [
+            ""
+          ],
+          "affiliationStoreNameList": [
+            ""
+          ]
+        }
+      ],
+      "highLight": null,
+      "afeAmountOrigin": 0,
+      "mainImgUrl": "/pconts/static/images/card/plate/CBSCEY_00_h_f_d.webp"
+    }
+  },
+  "responseTime": "2026-08-18 18:49:23.226"
+}

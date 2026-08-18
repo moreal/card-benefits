@@ -3,7 +3,7 @@
   "title": "Simple Plan clawback on cancellation",
   "description": "The granted 1% stands in March; the April cancellation books -1,000 in April (later-month clawback). A same-month cancellation nets to zero within March.",
   "card": "cards/shinhan-simple-plan.yaml",
-  "expected_program_status": "unverified_provenance",
+  "expected_program_status": "verified",
   "cases": [
     {
       "id": "later-month-clawback",

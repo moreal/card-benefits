@@ -1,9 +1,11 @@
-# 신한카드 국민행복 — hand-authored Surface DSL.
+# 신한카드 국민행복 (해외겸용 VISA variant; annual fee is 0 for both variants) —
+# hand-authored Surface DSL.
 #
-# STATUS: provenance placeholders are UNVERIFIED (status: unverified) until the
-# official page is snapshotted with a content hash (ARCHITECTURE.md §37, Phase 7).
-# Values below were read from the official page on 2026-08-18; each rule cites
-# the sentence it was derived from so the Phase 7 review can confirm it.
+# STATUS: verified against source snapshots (fixtures/sources/*, content hashes
+# below) on 2026-08-18. Every material element carries a verbatim `excerpt` that
+# is checked against the snapshot by CardEngine.Provenance.Verify (test suite).
+# Interpretations that go beyond the literal text are recorded in
+# docs/decisions/0004 and 0005.
 dsl_version: 1
 
 card:
@@ -26,15 +28,39 @@ card:
   provenance:
     - source_id: shinhan-happy-page
       locator: "혜택 안내 > 통합할인한도 > 서비스(할인) 적용기준"
-      status: unverified
+      excerpt: "통합할인한도 적용대상 할인 서비스는 서비스 영역별 고객님이 이용하신 거래 순서대로 결제일 할인이 적용됩니다."
+      status: verified
+    - source_id: shinhan-happy-page
+      locator: "혜택 안내 > 통합할인한도 > 서비스(할인) 적용기준 (cancellation)"
+      excerpt: "할인 서비스 이용 후 할인 적용된 거래 건이 해당월에 취소된 경우 할인 서비스 횟수 및 한도가 복원됩니다."
+      status: verified
+    - source_id: shinhan-happy-page
+      locator: "혜택 안내 > 통합할인한도 > 할인 제외 대상 (no double discount)"
+      excerpt: "신한카드 국민행복 할인서비스(이벤트 포함)를 적용 받은 모든 거래(해당 거래금액 전체)"
+      status: verified
 
 sources:
   - id: shinhan-happy-page
     url: https://www.shinhancard.com/pconts/html/card/apply/credit/1200235_2207.html
-    note: "Official product page (HTML). Snapshot pending: no content_hash yet."
+    fetched_at: 2026-08-18T09:49:22Z
+    content_hash: sha256:02a359445943182e2501d1789db7740b20e0752f28745c643185ec4ade40f12c
+    snapshot_path: fixtures/sources/shinhan-happy-page/snapshot.html
+    content_type: text/html
+    note: "Official product page (server-rendered benefit text; annual fee is loaded by JS from the product API)."
   - id: shinhan-happy-product-api
     url: https://shapi.shinhancard.com/card-apply/search/v1.0/getCardProductsInformation?entryId=202101270001
-    note: "Product information JSON used by the page for annual fee. Snapshot pending."
+    fetched_at: 2026-08-18T09:49:23Z
+    content_hash: sha256:e48495d21dcd2c621837f18f9435f8e6f13192ddab029f086fe82558e2cccea1
+    snapshot_path: fixtures/sources/shinhan-happy-product-api/snapshot.json
+    content_type: application/json
+    note: "Product information JSON the page loads; afeInfoList[].allAmountOrigin is the annual fee per brand (cardBrandCode 0 = 국내전용, 2 = VISA per the site's card-default-2024.js)."
+  - id: shinhan-overseas-fees
+    url: https://www.shinhancard.com/cconts/html/benefit/CRP46000/2204036_101715.html
+    fetched_at: 2026-08-18T09:49:23Z
+    content_hash: sha256:1cd8e58d97d8744323185171858a0e29c37ba2008ecfbd7022280dcda6224d89
+    snapshot_path: fixtures/sources/shinhan-overseas-fees/snapshot.html
+    content_type: text/html
+    note: "Shinhan Card overseas usage guide (corporate-site page stating the issuer-wide fee formula; the personal-site guide renders only via JavaScript)."
 
 merchant_groups:
   - id: major-online-malls
@@ -42,32 +68,37 @@ merchant_groups:
     members: [coupang, ssg, lotteon, elevenst, gmarket]
     provenance:
       - source_id: shinhan-happy-page
-        locator: "혜택 안내 > 온라인몰 할인: 쿠팡, SSG닷컴, 롯데ON, 11번가, G마켓 5% 결제일 할인"
-        status: unverified
+        locator: "혜택 안내 > 온라인몰 할인"
+        excerpt: "쿠팡, SSG닷컴, 롯데ON,11번가, G마켓 5% 결제일 할인"
+        status: verified
   - id: internet-bookstores
     members: [yes24, aladin, kyobobook]
     provenance:
       - source_id: shinhan-happy-page
-        locator: "혜택 안내 > 교육 할인: 인터넷서점(YES24, 알라딘, 교보문고)"
-        status: unverified
+        locator: "혜택 안내 > 교육 할인"
+        excerpt: "인터넷서점(YES24, 알라딘, 교보문고) 10% 결제일 할인"
+        status: verified
   - id: meal-delivery-apps
     members: [baemin, yogiyo]
     provenance:
       - source_id: shinhan-happy-page
-        locator: "혜택 안내 > 밀딜리버리 할인: 배달의민족, 요기요"
-        status: unverified
+        locator: "혜택 안내 > 밀딜리버리 할인"
+        excerpt: "배달의민족, 요기요 10% 결제일 할인"
+        status: verified
   - id: ott-services
     members: [netflix, youtube-premium]
     provenance:
       - source_id: shinhan-happy-page
-        locator: "혜택 안내 > OTT 할인: 넷플릭스, 유튜브프리미엄"
-        status: unverified
+        locator: "혜택 안내 > OTT 할인"
+        excerpt: "넷플릭스, 유튜브프리미엄 50% 할인"
+        status: verified
   - id: online-memberships
     members: [naver-plus-membership, coupang-wow, lotte-oners]
     provenance:
       - source_id: shinhan-happy-page
-        locator: "혜택 안내 > 온라인몰 월회비: 네이버-플러스멤버십, 쿠팡-로켓와우, 롯데ON-롯데오너스"
-        status: unverified
+        locator: "혜택 안내 > 온라인몰 월회비"
+        excerpt: "네이버-플러스멤버십, 쿠팡-로켓와우, 롯데ON-롯데오너스 3천원 할인"
+        status: verified
 
 spend_metrics:
   - id: previous-month-eligible-spend
@@ -93,8 +124,17 @@ spend_metrics:
     # later month affects the earlier month's 실적: left unspecified.
     provenance:
       - source_id: shinhan-happy-page
-        locator: "혜택 안내 > 통합할인한도 > 전월 이용금액 기준 / 전월 이용금액 제외 대상"
-        status: unverified
+        locator: "혜택 안내 > 통합할인한도 > 전월 이용금액 기준"
+        excerpt: "해외 이용 금액은 매입일자 기준으로, 교통카드 이용금액은 전전월 이용금액 기준으로 전월 실적에 반영됩니다."
+        status: verified
+      - source_id: shinhan-happy-page
+        locator: "혜택 안내 > 통합할인한도 > 전월 이용금액 제외 대상"
+        excerpt: "지방세/수도요금/국세/4대보험(국민연금/고용보험/건강보험/산재보험)"
+        status: verified
+      - source_id: shinhan-happy-page
+        locator: "혜택 안내 > 통합할인한도 > 전월 이용금액 제외 대상 (childcare)"
+        excerpt: "어린이집/유치원 결제금액(정부지원금 및 부모부담금), 아이돌봄지원 결제금액"
+        status: verified
 
 benefit_pools:
   - id: integrated-discount
@@ -116,8 +156,25 @@ benefit_pools:
     allocation: by_transaction_chronology
     provenance:
       - source_id: shinhan-happy-page
-        locator: "혜택 안내 > 통합할인한도 표: 30만원 이상 60만원 미만 1만원 / 60만원 이상 100만원 미만 2만원 / 100만원 이상 4만원"
-        status: unverified
+        locator: "혜택 안내 > 통합할인한도 표 (row 1)"
+        excerpt: "30만원 이상 60만원 미만 1만원"
+        status: verified
+      - source_id: shinhan-happy-page
+        locator: "혜택 안내 > 통합할인한도 표 (row 2)"
+        excerpt: "60만원 이상 100만원 미만 2만원"
+        status: verified
+      - source_id: shinhan-happy-page
+        locator: "혜택 안내 > 통합할인한도 표 (row 3)"
+        excerpt: "100만원 이상 4만원"
+        status: verified
+      - source_id: shinhan-happy-page
+        locator: "혜택 안내 > 통합할인한도 > 서비스(할인) 적용기준 (allocation order)"
+        excerpt: "서비스 영역별 고객님이 이용하신 거래 순서대로 결제일 할인이 적용됩니다."
+        status: verified
+      - source_id: shinhan-happy-page
+        locator: "혜택 안내 > 통합할인한도 > 서비스(할인) 적용기준 (period)"
+        excerpt: "전월(1일~말일) 이용금액에 따른 월간 통합할인 한도 내에서 당월(1일~말일) 기준으로 적용됩니다."
+        status: verified
 
 benefits:
   - id: hospital-pharmacy
@@ -138,8 +195,13 @@ benefits:
     consumes_pool: integrated-discount
     provenance:
       - source_id: shinhan-happy-page
-        locator: "혜택 안내 > 병원/약국 할인: 병원/약국/산후조리원 5% 결제일 할인, 통합 월 2회, 건당 최대 5천원 할인 (치과, 한의원 포함/동물병원 제외)"
-        status: unverified
+        locator: "혜택 안내 > 병원/약국 할인"
+        excerpt: "병원/약국/산후조리원 5% 결제일 할인 통합 월 2회, 건당 최대 5천원 할인"
+        status: verified
+      - source_id: shinhan-happy-page
+        locator: "혜택 안내 > 병원/약국 할인 (scope)"
+        excerpt: "(치과, 한의원 포함/동물병원 제외)"
+        status: verified
 
   - id: online-shopping
     display_name: 온라인몰 5% 할인
@@ -160,8 +222,17 @@ benefits:
     consumes_pool: integrated-discount
     provenance:
       - source_id: shinhan-happy-page
-        locator: "혜택 안내 > 온라인몰 할인: 5% 결제일 할인, 통합 월 2회, 건당 최대 5천원 할인; 공식 사이트(앱)에 직접 접속하여 이용하는 경우에 한하여; 상품권/항공권 제외; 간편결제명으로 매출 시 제외"
-        status: unverified
+        locator: "혜택 안내 > 온라인몰 할인"
+        excerpt: "쿠팡, SSG닷컴, 롯데ON,11번가, G마켓 5% 결제일 할인 통합 월 2회, 건당 최대 5천원 할인"
+        status: verified
+      - source_id: shinhan-happy-page
+        locator: "혜택 안내 > 온라인몰 할인 (channel)"
+        excerpt: "서비스 대상 공식 사이트(앱)에 직접 접속하여 이용하는 경우에 한하여 할인 적용됩니다."
+        status: verified
+      - source_id: shinhan-happy-page
+        locator: "혜택 안내 > 온라인몰 할인 (exclusions)"
+        excerpt: "(상품권(선불전자지급수단 포함), 항공권 구매 제외/별도 팝업 사이트는 제외)"
+        status: verified
 
   - id: education
     display_name: 교육 10% 할인
@@ -181,8 +252,9 @@ benefits:
     consumes_pool: integrated-discount
     provenance:
       - source_id: shinhan-happy-page
-        locator: "혜택 안내 > 교육 할인: 어린이집/유치원 중 부모부담금, 학원, 인터넷서점 10% 결제일 할인, 통합 월 2회, 건당 최대 5천원 할인"
-        status: unverified
+        locator: "혜택 안내 > 교육 할인"
+        excerpt: "어린이집/유치원 중 부모부담금, 학원, 인터넷서점(YES24, 알라딘, 교보문고) 10% 결제일 할인 통합 월 2회, 건당 최대 5천원 할인"
+        status: verified
 
   - id: meal-delivery
     display_name: 밀딜리버리 10% 할인
@@ -202,8 +274,13 @@ benefits:
     consumes_pool: integrated-discount
     provenance:
       - source_id: shinhan-happy-page
-        locator: "혜택 안내 > 밀딜리버리 할인: 배달의민족, 요기요 10% 결제일 할인, 통합 월 2회, 건당 최대 5천원 할인; '앱 내 카드 결제'에 한하여 적용"
-        status: unverified
+        locator: "혜택 안내 > 밀딜리버리 할인"
+        excerpt: "배달의민족, 요기요 10% 결제일 할인 통합 월 2회, 건당 최대 5천원 할인"
+        status: verified
+      - source_id: shinhan-happy-page
+        locator: "혜택 안내 > 밀딜리버리 할인 (channel)"
+        excerpt: "서비스 대상 공식 배달앱에서 ‘앱 내 카드 결제’에 한하여 적용"
+        status: verified
 
   - id: ott
     display_name: OTT 50% 할인
@@ -223,8 +300,13 @@ benefits:
     consumes_pool: integrated-discount
     provenance:
       - source_id: shinhan-happy-page
-        locator: "혜택 안내 > OTT 할인: 넷플릭스, 유튜브프리미엄 50% 할인, 통합 월 1회, 건당 최대 5천원 할인; 공식 사이트에 직접 접속하여 신청한 정기결제 건에 한하여 (앱마켓 결제 등 제외)"
-        status: unverified
+        locator: "혜택 안내 > OTT 할인"
+        excerpt: "넷플릭스, 유튜브프리미엄 50% 할인 통합 월 1회, 건당 최대 5천원 할인"
+        status: verified
+      - source_id: shinhan-happy-page
+        locator: "혜택 안내 > OTT 할인 (recurring, direct)"
+        excerpt: "서비스 대상 가맹점 공식 사이트에 직접 접속하여 신청한 정기결제(자동이체) 이용 건에 한하여 서비스 적용됩니다."
+        status: verified
 
   - id: online-membership
     display_name: 온라인 월회비 3천원 할인
@@ -243,8 +325,13 @@ benefits:
     consumes_pool: integrated-discount
     provenance:
       - source_id: shinhan-happy-page
-        locator: "혜택 안내 > 온라인몰 월회비: 3천원 할인, 월 1회, 건당 최대 3천원 할인; 공식사이트(앱)에 직접 접속하여 결제하는 경우에 한하여"
-        status: unverified
+        locator: "혜택 안내 > 온라인몰 월회비"
+        excerpt: "네이버-플러스멤버십, 쿠팡-로켓와우, 롯데ON-롯데오너스 3천원 할인 월 1회, 건당 최대 3천원 할인"
+        status: verified
+      - source_id: shinhan-happy-page
+        locator: "혜택 안내 > 온라인몰 월회비 (channel)"
+        excerpt: "서비스 대상 공식사이트(앱)에 직접 접속하여 결제하는 경우에 한하여 서비스가 적용됩니다."
+        status: verified
 
 fees:
   - id: annual-fee
@@ -253,8 +340,31 @@ fees:
     amount: { KRW: 0 }
     provenance:
       - source_id: shinhan-happy-product-api
-        locator: "payload.cardProduct.afeInfoList[*].allAmountOrigin == 0 (국내전용, 해외겸용 모두 0)"
-        status: unverified
+        locator: "payload.cardProduct.afeInfoList[cardBrandCode=2 (VISA)].allAmountOrigin"
+        excerpt: '"cardBrandCode":"2","afeCode":"1","afeName":"기본","basicAmount":"0","aflAmount":"0","allAmount":"0","basicAmountOrigin":0,"aflAmountOrigin":0,"allAmountOrigin":0'
+        status: verified
+  - id: foreign-brand-fee
+    display_name: 국제브랜드수수료 (VISA)
+    kind: foreign_brand_fee
+    rate: 0.01
+    provenance:
+      - source_id: shinhan-overseas-fees
+        locator: "해외이용안내 > 원화청구금액 산출 > 국제브랜드수수료율"
+        excerpt: "국제브랜드수수료율 (VISA/MASTER/URS 1%, AMEX/S& 1.4%, JCB/UPI 없음)"
+        status: verified
+      - source_id: shinhan-happy-product-api
+        locator: "payload.cardProduct.afeInfoList[].cardBrandCode (2 = VISA)"
+        excerpt: '"cardBrandCode":"2"'
+        status: verified
+  - id: issuer-foreign-service-fee
+    display_name: 신한카드 해외서비스수수료
+    kind: issuer_foreign_service_fee
+    rate: 0.0018
+    provenance:
+      - source_id: shinhan-overseas-fees
+        locator: "해외이용안내 > 원화청구금액 산출 > ② 해외서비스수수료"
+        excerpt: "② 해외서비스수수료=거래미화금액(국제브랜드수수료가 포함안된 달러금액)X신용0.18%/체크0.2%X전신환매도율"
+        status: verified
 
 unmodeled_clauses:
   - id: national-vouchers
@@ -262,23 +372,33 @@ unmodeled_clauses:
     provenance:
       - source_id: shinhan-happy-page
         locator: "혜택 안내 > 국가바우처"
+        excerpt: "국민행복 카드는 정부에서 지원하는 각종 국가바우처를 한장의 카드로 이용할 수 있는 카드입니다."
+        status: verified
   - id: new-member-grace
     summary: "신규 발급 회원은 사용 등록월+1개월까지 전월 실적과 무관하게 신용카드 1만원 한도 제공 — not modelled (needs card registration month in ownership state)."
     provenance:
       - source_id: shinhan-happy-page
-        locator: "혜택 안내 > 통합할인한도 > 전월 이용금액 기준"
+        locator: "혜택 안내 > 통합할인한도 > 전월 이용금액 기준 (new members)"
+        excerpt: "카드 사용 등록월의 다음달 말(등록월+1개월)까지는 전월 이용금액 충족여부와 무관하게 신용카드 1만원, 체크카드 0.5만원 할인한도가 제공됩니다."
+        status: verified
   - id: transit-lag
     summary: "교통카드 이용금액은 전전월 기준으로 전월 실적에 반영 (모바일 후불교통은 전월) — transit spend lag not modelled; no transit transactions in seed scenarios."
     provenance:
       - source_id: shinhan-happy-page
-        locator: "혜택 안내 > 통합할인한도 > 전월 이용금액 기준"
+        locator: "혜택 안내 > 통합할인한도 > 전월 이용금액 기준 (transit)"
+        excerpt: "교통카드 이용금액은 전전월 이용금액 기준으로 전월 실적에 반영됩니다."
+        status: verified
   - id: financial-group-services
     summary: "신한금융그룹 금융서비스 (CMA 수수료 면제, 어린이보험 보험료 우대) — non-monetary/uncapped services out of scope."
     provenance:
       - source_id: shinhan-happy-page
         locator: "혜택 안내 > 신한금융그룹 금융서비스"
-  - id: overseas-fees
-    summary: "Overseas usage fees (brand / issuer service fee) are not yet encoded for this card; seed scenarios use it domestically. To be added with the issuer's overseas-fee source."
+  - id: overseas-billing-base
+    summary: "The issuer bills 해외이용금액 = USD amount (which already includes the 1% brand fee) × 전신환매도율, plus 0.18% × USD × rate. This model treats billed_amount as the pre-fee KRW amount and both fees as separate costs on that base; the two views differ only in whether the 1% brand fee is inside or outside 'billed_amount'."
+    provenance:
+      - source_id: shinhan-overseas-fees
+        locator: "해외이용안내 > 원화청구금액 산출"
+        excerpt: "원화청구금액 = ① 해외이용금액(원화) + ② 해외서비스수수료"
   - id: discount-exclusions-detail
     summary: "Discount exclusions (현금서비스, 카드론, 연회비/수수료, 기프트카드/선불, 포인트 사용분, 무이자할부, 지방세/국세/4대보험, 스쿨뱅킹/관리비/도시가스/전기, 상품권, 거래취소) are enforced only insofar as the ledger carries matching categories/attributes."
     provenance:

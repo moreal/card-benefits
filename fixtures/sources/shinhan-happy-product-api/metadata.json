@@ -1,0 +1,12 @@
+{
+  "source_id": "shinhan-happy-product-api",
+  "url": "https://shapi.shinhancard.com/card-apply/search/v1.0/getCardProductsInformation?entryId=202101270001",
+  "fetched_at": "2026-08-18T09:49:23Z",
+  "http_status": 200,
+  "content_type": "application/json",
+  "content_hash": "sha256:e48495d21dcd2c621837f18f9435f8e6f13192ddab029f086fe82558e2cccea1",
+  "bytes": 5774,
+  "snapshot_path": "fixtures/sources/shinhan-happy-product-api/snapshot.json",
+  "user_agent": "card-benefits-snapshot/0.1 (+https://github.com/moreal/card-benefits)",
+  "note": "Product information JSON the page loads (annual fee: afeInfoList[].allAmountOrigin)."
+}

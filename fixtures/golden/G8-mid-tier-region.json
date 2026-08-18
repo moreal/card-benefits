@@ -3,7 +3,7 @@
   "title": "60–100만원 spend region: all modelled benefits fit the pool",
   "description": "With previous-month spend of 800,000 the pool is 20,000. Hospital 2×1,000 + Netflix 3,500 + membership 3,000 + online 2×3,000 = 14,500 < 20,000, so every benefit is fully granted (this is the §46 explanation example).",
   "card": "cards/shinhan-happy.yaml",
-  "expected_program_status": "unverified_provenance",
+  "expected_program_status": "verified",
   "cases": [
     {
       "id": "prev-month-800k",

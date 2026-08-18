@@ -3,38 +3,129 @@
   "title": "chronological online-count exhaustion",
   "description": "A chronological two-transaction rule rewards only the first two eligible online purchases; the third is explained as count-exhausted even though it is the largest.",
   "card": "cards/shinhan-happy.yaml",
-  "expected_program_status": "unverified_provenance",
+  "expected_program_status": "verified",
   "cases": [
     {
       "id": "three-online-purchases",
       "environment": {
-        "analysis_period": {"from": "2025-03", "to": "2025-03"},
-        "metric_overrides": {"previous-month-eligible-spend": {"2025-02": {"KRW": 650000}}}
+        "analysis_period": {
+          "from": "2025-03",
+          "to": "2025-03"
+        },
+        "metric_overrides": {
+          "previous-month-eligible-spend": {
+            "2025-02": {
+              "KRW": 650000
+            }
+          }
+        }
       },
       "ledger": {
         "ledger_version": 1,
         "events": [
-          {"type": "purchase", "transaction": {"id": "t1", "occurred_at": "2025-03-01T10:00:00+09:00", "merchant": "coupang", "billed_amount": {"KRW": 3000}}},
-          {"type": "purchase", "transaction": {"id": "t2", "occurred_at": "2025-03-02T10:00:00+09:00", "merchant": "coupang", "billed_amount": {"KRW": 8000}}},
-          {"type": "purchase", "transaction": {"id": "t3", "occurred_at": "2025-03-03T10:00:00+09:00", "merchant": "coupang", "billed_amount": {"KRW": 100000}}}
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t1",
+              "occurred_at": "2025-03-01T10:00:00+09:00",
+              "merchant": "coupang",
+              "billed_amount": {
+                "KRW": 3000
+              }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t2",
+              "occurred_at": "2025-03-02T10:00:00+09:00",
+              "merchant": "coupang",
+              "billed_amount": {
+                "KRW": 8000
+              }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t3",
+              "occurred_at": "2025-03-03T10:00:00+09:00",
+              "merchant": "coupang",
+              "billed_amount": {
+                "KRW": 100000
+              }
+            }
+          }
         ]
       },
       "expected": {
-        "gross_rewards": {"KRW": 550},
-        "card_fees": {"KRW": 0},
-        "foreign_fees": {"KRW": 0},
-        "net_card_value": {"KRW": 550},
+        "gross_rewards": {
+          "KRW": 550
+        },
+        "card_fees": {
+          "KRW": 0
+        },
+        "foreign_fees": {
+          "KRW": 0
+        },
+        "net_card_value": {
+          "KRW": 550
+        },
         "rewards": [
-          {"transaction_id": "t1", "rule_id": "online-shopping", "amount": {"KRW": 150}, "position": 1},
-          {"transaction_id": "t2", "rule_id": "online-shopping", "amount": {"KRW": 400}, "position": 2}
+          {
+            "transaction_id": "t1",
+            "rule_id": "online-shopping",
+            "amount": {
+              "KRW": 150
+            },
+            "position": 1
+          },
+          {
+            "transaction_id": "t2",
+            "rule_id": "online-shopping",
+            "amount": {
+              "KRW": 400
+            },
+            "position": 2
+          }
         ],
         "outcomes": [
-          {"transaction_id": "t3", "rule_id": "online-shopping", "reason": "eligible_transaction_count_exhausted", "position": 3, "limit": 2}
+          {
+            "transaction_id": "t3",
+            "rule_id": "online-shopping",
+            "reason": "eligible_transaction_count_exhausted",
+            "position": 3,
+            "limit": 2
+          }
         ],
         "periods": [
-          {"period": "2025-03", "gross_rewards": {"KRW": 550},
-           "pools": [{"pool_id": "integrated-discount", "used": {"KRW": 550}, "capacity": {"KRW": 20000}}],
-           "metrics": [{"metric_id": "previous-month-eligible-spend", "measured_month": "2025-02", "value": {"KRW": 650000}, "source": "from_environment"}]}
+          {
+            "period": "2025-03",
+            "gross_rewards": {
+              "KRW": 550
+            },
+            "pools": [
+              {
+                "pool_id": "integrated-discount",
+                "used": {
+                  "KRW": 550
+                },
+                "capacity": {
+                  "KRW": 20000
+                }
+              }
+            ],
+            "metrics": [
+              {
+                "metric_id": "previous-month-eligible-spend",
+                "measured_month": "2025-02",
+                "value": {
+                  "KRW": 650000
+                },
+                "source": "from_environment"
+              }
+            ]
+          }
         ]
       }
     }

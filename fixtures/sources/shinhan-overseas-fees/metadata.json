@@ -1,0 +1,12 @@
+{
+  "source_id": "shinhan-overseas-fees",
+  "url": "https://www.shinhancard.com/cconts/html/benefit/CRP46000/2204036_101715.html",
+  "fetched_at": "2026-08-18T09:49:23Z",
+  "http_status": 200,
+  "content_type": "text/html",
+  "content_hash": "sha256:1cd8e58d97d8744323185171858a0e29c37ba2008ecfbd7022280dcda6224d89",
+  "bytes": 10939,
+  "snapshot_path": "fixtures/sources/shinhan-overseas-fees/snapshot.html",
+  "user_agent": "card-benefits-snapshot/0.1 (+https://github.com/moreal/card-benefits)",
+  "note": "Shinhan Card overseas usage guide (corporate-site page; states the issuer-wide formula: 국제브랜드수수료율 VISA/MASTER/URS 1%, AMEX/S& 1.4%, JCB/UPI none; 해외서비스수수료 = 거래미화금액 × 신용 0.18% × 전신환매도율). The personal-site guide page renders only via JavaScript."
+}

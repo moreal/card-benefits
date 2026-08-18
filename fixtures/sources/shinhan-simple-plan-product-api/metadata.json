@@ -1,0 +1,12 @@
+{
+  "source_id": "shinhan-simple-plan-product-api",
+  "url": "https://shapi.shinhancard.com/card-apply/search/v1.0/getCardProductsInformation?entryId=202512230004",
+  "fetched_at": "2026-08-18T09:49:23Z",
+  "http_status": 200,
+  "content_type": "application/json",
+  "content_hash": "sha256:8a9c4c0459c09f676602338e201bf9346c484f45c3fcd161c7a429f2e7be40ce",
+  "bytes": 2732,
+  "snapshot_path": "fixtures/sources/shinhan-simple-plan-product-api/snapshot.json",
+  "user_agent": "card-benefits-snapshot/0.1 (+https://github.com/moreal/card-benefits)",
+  "note": "Product information JSON the page loads (annual fee per brand)."
+}

@@ -46,7 +46,7 @@ spec = do
       r <- get "/cards/shinhan-happy"
       liftIO $ do
         let Just (Object o) = decode (simpleBody r)
-        KM.lookup "verification_status" o `shouldBe` Just (String "unverified_provenance")
+        KM.lookup "verification_status" o `shouldBe` Just (String "verified")
     it "404s on unknown cards" $
       get "/cards/nope" `shouldRespondWith` 404
     it "evaluates a ledger against a catalog card" $ do
@@ -57,8 +57,13 @@ spec = do
         case KM.lookup "evaluation" o of
           Just (Object ev) -> KM.lookup "gross_rewards" ev `shouldBe` Just (Object (KM.fromList [("KRW", Number 1000)]))
           other -> expectationFailure (show other)
-    it "refuses verified-mode evaluation of an unverified card" $ do
-      r <- postJson "/evaluate" "{\"card_id\":\"shinhan-simple-plan\",\"mode\":\"verified\",\"ledger\":{\"ledger_version\":1,\"events\":[]}}"
+    it "evaluates verified seed cards in verified mode" $ do
+      r <- postJson "/evaluate" "{\"card_id\":\"shinhan-simple-plan\",\"mode\":\"verified\",\"environment\":{\"analysis_period\":{\"from\":\"2025-03\",\"to\":\"2025-03\"}},\"ledger\":{\"ledger_version\":1,\"events\":[]}}"
+      liftIO $ do
+        let Just (Object o) = decode (simpleBody r)
+        KM.lookup "status" o `shouldBe` Just (String "evaluated")
+    it "refuses verified-mode evaluation of an unverified inline card" $ do
+      r <- postJson "/evaluate" "{\"spec_yaml\":\"dsl_version: 1\\ncard:\\n  id: t\\n  display_name: T\\nbenefits:\\n  - id: b\\n    when: {merchant: x}\\n    reward: {percentage_off: 0.05}\\n\",\"mode\":\"verified\",\"environment\":{\"analysis_period\":{\"from\":\"2025-03\",\"to\":\"2025-03\"}},\"ledger\":{\"ledger_version\":1,\"events\":[]}}"
       liftIO $ do
         let Just (Object o) = decode (simpleBody r)
         KM.lookup "status" o `shouldBe` Just (String "failed")

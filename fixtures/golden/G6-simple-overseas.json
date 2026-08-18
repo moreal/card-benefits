@@ -3,7 +3,7 @@
   "title": "Simple Plan overseas 2% reward with explicit foreign fees",
   "description": "2% of the billed KRW amount of an overseas purchase, minus brand (1%) and issuer (0.18%) fees on the same base. Shown with and without the annual fee (acquisition vs existing-portfolio mode). The USD case converts $200 at an explicit 1,350 KRW/USD quote (₩270,000) before applying the 2% reward and both fees.",
   "card": "cards/shinhan-simple-plan.yaml",
-  "expected_program_status": "unverified_provenance",
+  "expected_program_status": "verified",
   "cases": [
     {
       "id": "acquisition-mode",

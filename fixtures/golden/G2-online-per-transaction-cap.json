@@ -3,34 +3,116 @@
   "title": "online per-transaction cap and monthly count",
   "description": "5% with a ₩5,000 per-transaction cap: ₩100,000 and ₩200,000 both yield ₩5,000; a third eligible purchase is count-exhausted.",
   "card": "cards/shinhan-happy.yaml",
-  "expected_program_status": "unverified_provenance",
+  "expected_program_status": "verified",
   "cases": [
     {
       "id": "cap-then-count",
       "environment": {
-        "analysis_period": {"from": "2025-03", "to": "2025-03"},
-        "metric_overrides": {"previous-month-eligible-spend": {"2025-02": {"KRW": 650000}}}
+        "analysis_period": {
+          "from": "2025-03",
+          "to": "2025-03"
+        },
+        "metric_overrides": {
+          "previous-month-eligible-spend": {
+            "2025-02": {
+              "KRW": 650000
+            }
+          }
+        }
       },
       "ledger": {
         "ledger_version": 1,
         "events": [
-          {"type": "purchase", "transaction": {"id": "t1", "occurred_at": "2025-03-01T10:00:00+09:00", "merchant": "coupang", "billed_amount": {"KRW": 100000}}},
-          {"type": "purchase", "transaction": {"id": "t2", "occurred_at": "2025-03-02T10:00:00+09:00", "merchant": "coupang", "billed_amount": {"KRW": 200000}}},
-          {"type": "purchase", "transaction": {"id": "t3", "occurred_at": "2025-03-03T10:00:00+09:00", "merchant": "coupang", "billed_amount": {"KRW": 50000}}}
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t1",
+              "occurred_at": "2025-03-01T10:00:00+09:00",
+              "merchant": "coupang",
+              "billed_amount": {
+                "KRW": 100000
+              }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t2",
+              "occurred_at": "2025-03-02T10:00:00+09:00",
+              "merchant": "coupang",
+              "billed_amount": {
+                "KRW": 200000
+              }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t3",
+              "occurred_at": "2025-03-03T10:00:00+09:00",
+              "merchant": "coupang",
+              "billed_amount": {
+                "KRW": 50000
+              }
+            }
+          }
         ]
       },
       "expected": {
-        "gross_rewards": {"KRW": 10000},
+        "gross_rewards": {
+          "KRW": 10000
+        },
         "rewards": [
-          {"transaction_id": "t1", "rule_id": "online-shopping", "amount": {"KRW": 5000}, "raw_reward": {"KRW": 5000}, "position": 1},
-          {"transaction_id": "t2", "rule_id": "online-shopping", "amount": {"KRW": 5000}, "raw_reward": {"KRW": 10000}, "position": 2}
+          {
+            "transaction_id": "t1",
+            "rule_id": "online-shopping",
+            "amount": {
+              "KRW": 5000
+            },
+            "raw_reward": {
+              "KRW": 5000
+            },
+            "position": 1
+          },
+          {
+            "transaction_id": "t2",
+            "rule_id": "online-shopping",
+            "amount": {
+              "KRW": 5000
+            },
+            "raw_reward": {
+              "KRW": 10000
+            },
+            "position": 2
+          }
         ],
         "outcomes": [
-          {"transaction_id": "t3", "rule_id": "online-shopping", "reason": "eligible_transaction_count_exhausted", "position": 3, "limit": 2}
+          {
+            "transaction_id": "t3",
+            "rule_id": "online-shopping",
+            "reason": "eligible_transaction_count_exhausted",
+            "position": 3,
+            "limit": 2
+          }
         ],
         "periods": [
-          {"period": "2025-03", "gross_rewards": {"KRW": 10000},
-           "pools": [{"pool_id": "integrated-discount", "used": {"KRW": 10000}, "capacity": {"KRW": 20000}}]}
+          {
+            "period": "2025-03",
+            "gross_rewards": {
+              "KRW": 10000
+            },
+            "pools": [
+              {
+                "pool_id": "integrated-discount",
+                "used": {
+                  "KRW": 10000
+                },
+                "capacity": {
+                  "KRW": 20000
+                }
+              }
+            ]
+          }
         ]
       }
     }

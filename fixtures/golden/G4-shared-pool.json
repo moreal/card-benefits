@@ -3,7 +3,7 @@
   "title": "shared monthly pool exhaustion",
   "description": "Six rules compete for the 20,000 won pool (previous-month spend 650,000). Allocation is by transaction chronology: the OTT purchase on 03-01 is served first even though it is declared after hospital/online; the fifth and sixth claims find the pool exhausted.",
   "card": "cards/shinhan-happy.yaml",
-  "expected_program_status": "unverified_provenance",
+  "expected_program_status": "verified",
   "cases": [
     {
       "id": "pool-exhausted-in-transaction-order",

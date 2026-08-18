@@ -41,6 +41,7 @@ library
     CardEngine.Eval.Normalize
     CardEngine.Eval.Result
     CardEngine.Eval.Trace
+    CardEngine.Provenance.Verify
     CardEngine.Surface.Json
     CardEngine.Surface.Parse
     CardEngine.Surface.Types
@@ -76,6 +77,7 @@ test-suite spec
     CardEngine.Eval.PropertiesSpec
     CardEngine.Eval.StatefulSpec
     CardEngine.GoldenSpec
+    CardEngine.ProvenanceSpec
     EvalTestUtil
     CardEngine.Surface.ParseSpec
     CardEngine.Types.LedgerSpec

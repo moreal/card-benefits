@@ -3,7 +3,7 @@
   "title": "reversal restores counts and pools / clawback deducts later",
   "description": "국민행복: a same-month cancellation of a rewarded online purchase restores the count so the next eligible purchase is rewarded (source: 횟수 및 한도 복원). A later-month cancellation is refused because the source does not specify it. Simple Plan: cancellations claw back the granted reward in the reversal's month.",
   "card": "cards/shinhan-happy.yaml",
-  "expected_program_status": "unverified_provenance",
+  "expected_program_status": "verified",
   "cases": [
     {
       "id": "same-month-restore",
