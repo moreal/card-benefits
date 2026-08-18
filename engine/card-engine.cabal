@@ -26,9 +26,20 @@ library
   hs-source-dirs:   src
   exposed-modules:
     CardEngine
+    CardEngine.Types.Ids
+    CardEngine.Types.Ledger
+    CardEngine.Types.Money
+    CardEngine.Types.Predicate
+    CardEngine.Types.Provenance
+    CardEngine.Types.Time
+    CardEngine.Types.Transaction
     CardEngine.Version
   build-depends:
-    text >=2.0
+    aeson >=2.1,
+    containers >=0.6,
+    scientific >=0.3,
+    text >=2.0,
+    time >=1.12
 
 test-suite spec
   import:           shared
@@ -36,10 +47,19 @@ test-suite spec
   hs-source-dirs:   test
   main-is:          Spec.hs
   other-modules:
+    CardEngine.Types.LedgerSpec
+    CardEngine.Types.MoneySpec
+    CardEngine.Types.PredicateSpec
+    CardEngine.Types.TimeSpec
+    CardEngine.Types.TransactionSpec
     CardEngine.VersionSpec
   build-depends:
+    aeson,
+    bytestring,
     card-engine,
-    hspec >=2.10
+    containers,
+    hspec >=2.10,
+    time
   build-tool-depends:
     hspec-discover:hspec-discover
   ghc-options:      -threaded -rtsopts -with-rtsopts=-N
