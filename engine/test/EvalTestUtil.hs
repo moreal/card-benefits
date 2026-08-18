@@ -34,18 +34,18 @@ import CardEngine.Types.Ledger
 import CardEngine.Types.Money
 import CardEngine.Types.Time
 import CardEngine.Types.Transaction
-import Data.ByteString.Char8 qualified as BS8
 import Data.Set qualified as Set
 import Data.Text qualified as T
+import Data.Text.Encoding (encodeUtf8)
 import TestUtil (inst)
 
 programFromYaml :: [String] -> CoreProgram
-programFromYaml ls = case compileYaml defaultCompileOptions (BS8.pack (unlines ls)) of
+programFromYaml ls = case compileYaml defaultCompileOptions (encodeUtf8 (T.pack (unlines ls))) of
   Left errs -> error ("test program failed to compile: " <> show errs)
   Right p -> p
 
 programWith :: [Assumption] -> [String] -> CoreProgram
-programWith as ls = case compileYaml (CompileOptions as) (BS8.pack (unlines ls)) of
+programWith as ls = case compileYaml (CompileOptions as) (encodeUtf8 (T.pack (unlines ls))) of
   Left errs -> error ("test program failed to compile: " <> show errs)
   Right p -> p
 

@@ -11,9 +11,13 @@ module CardEngine.Core.Program
   , capacityExpr
   , PoolAllocationPolicy (..)
   , BenefitPool (..)
+  , poolCurrency
   , Reward (..)
+  , PointsPerUnit (..)
   , RewardKind (..)
   , rewardKind
+  , rewardCurrency
+  , PointsDefinition (..)
   , CountLimit (..)
   , PeriodCap (..)
   , Gate (..)
@@ -29,7 +33,8 @@ import CardEngine.Compile.Error (SpecPath)
 import CardEngine.Core.Expr
 import CardEngine.Surface.Json (UnresolvedReason)
 import CardEngine.Surface.Types
-  ( BenefitStacking
+  ( Accrual (..)
+  , BenefitStacking
   , RefundPolicy
   , ReversalHandling
   , SelectionPolicy
@@ -147,6 +152,13 @@ capacityExpr cur = \case
         Nothing -> MoneyLiteral (tierValue t)
         Just hi -> IfThenElse (GreaterEqual (MetricValue metric) (MoneyLiteral hi)) rest (MoneyLiteral (tierValue t))
 
+-- | Currency a pool's capacity is denominated in (billing currency or points).
+poolCurrency :: BenefitPool -> Currency
+poolCurrency pool = case bpCapacity pool of
+  FixedCapacity m -> moneyCurrency m
+  TieredCapacity _ (t : _) -> moneyCurrency (tierValue t)
+  TieredCapacity _ [] -> KRW
+
 data PoolAllocationPolicy
   = ByTransactionChronology
   | ByRulePriority [RuleId]
@@ -178,10 +190,25 @@ instance ToJSON BenefitPool where
       , "provenance" .= bpProvenance p
       ]
 
+data PointsPerUnit = PointsPerUnit
+  { ppuPoints :: PointsId
+  , ppuUnit :: Money
+  , ppuPointsPerUnit :: Integer
+  , ppuAccrual :: Accrual
+  , ppuRounding :: Rounding
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON PointsPerUnit where
+  toJSON p = object ["points" .= ppuPoints p, "unit" .= ppuUnit p, "points_per_unit" .= ppuPointsPerUnit p, "accrual" .= ppuAccrual p, "rounding" .= ppuRounding p]
+
 data Reward
   = PercentageOff Rate
   | FixedDiscount Money
   | FixedCashback Money
+  | PointsRate PointsId Rate
+  | FixedPoints PointsId Integer
+  | PointsPerUnitReward PointsPerUnit
   deriving stock (Eq, Show)
 
 instance ToJSON Reward where
@@ -189,20 +216,46 @@ instance ToJSON Reward where
     PercentageOff r -> object ["percentage_off" .= r]
     FixedDiscount m -> object ["fixed_discount" .= m]
     FixedCashback m -> object ["fixed_cashback" .= m]
+    PointsRate pid r -> object ["points_rate" .= object ["points" .= pid, "rate" .= r]]
+    FixedPoints pid n -> object ["fixed_points" .= object ["points" .= pid, "amount" .= n]]
+    PointsPerUnitReward p -> object ["points_per_unit" .= p]
 
-data RewardKind = Discount | Cashback
-  deriving stock (Eq, Ord, Show, Enum, Bounded)
+data RewardKind = Discount | Cashback | PointsKind PointsId
+  deriving stock (Eq, Ord, Show)
 
 instance ToJSON RewardKind where
   toJSON = \case
     Discount -> "discount"
     Cashback -> "cashback"
+    PointsKind pid -> object ["points" .= pid]
 
 rewardKind :: Reward -> RewardKind
 rewardKind = \case
   PercentageOff _ -> Discount
   FixedDiscount _ -> Discount
   FixedCashback _ -> Cashback
+  PointsRate pid _ -> PointsKind pid
+  FixedPoints pid _ -> PointsKind pid
+  PointsPerUnitReward p -> PointsKind (ppuPoints p)
+
+-- | Currency the reward is paid in: the billing currency for money rewards,
+-- the programme's points currency otherwise.
+rewardCurrency :: Currency -> Reward -> Currency
+rewardCurrency billing r = case rewardKind r of
+  PointsKind pid -> Points pid
+  _ -> billing
+
+-- | A points programme with the value of one point in the billing currency.
+data PointsDefinition = PointsDefinition
+  { pdId :: PointsId
+  , pdDisplayName :: Maybe Text
+  , pdValuePerPoint :: Money
+  , pdProvenance :: [Provenance]
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON PointsDefinition where
+  toJSON p = object ["id" .= pdId p, "display_name" .= pdDisplayName p, "value_per_point" .= pdValuePerPoint p, "provenance" .= pdProvenance p]
 
 data CountLimit = CountLimit
   { clPeriod :: Period
@@ -314,6 +367,7 @@ data CoreProgram = CoreProgram
   -- engine default was used. Chronological rules require 'True'.
   , cpStacking :: BenefitStacking
   , cpReversalPolicy :: ReversalPolicy
+  , cpPoints :: Map PointsId PointsDefinition
   , cpMerchantGroups :: MerchantGroups
   , cpMetrics :: Map MetricId SpendMetric
   , cpPools :: Map PoolId BenefitPool
@@ -340,6 +394,7 @@ instance ToJSON CoreProgram where
       , "date_basis_explicit" .= cpDateBasisExplicit p
       , "benefit_stacking" .= cpStacking p
       , "reversal_policy" .= cpReversalPolicy p
+      , "points" .= Map.elems (cpPoints p)
       , "merchant_groups" .= [object ["id" .= g, "members" .= members] | (g, members) <- Map.toList (unMerchantGroups (cpMerchantGroups p))]
       , "spend_metrics" .= Map.elems (cpMetrics p)
       , "benefit_pools" .= Map.elems (cpPools p)

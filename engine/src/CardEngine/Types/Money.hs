@@ -15,6 +15,7 @@ module CardEngine.Types.Money
   , CurrencyMismatch (..)
   , krw
   , usdCents
+  , points
   , zeroMoney
   , mkMoney
   , addMoney
@@ -39,6 +40,7 @@ module CardEngine.Types.Money
   , rateToScientific
   ) where
 
+import CardEngine.Types.Ids (PointsId (..))
 import Data.Aeson (FromJSON (..), ToJSON (..), Value (..), object, withObject, withScientific, (.=))
 import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KM
@@ -52,13 +54,15 @@ import Data.Text qualified as T
 -- ---------------------------------------------------------------------------
 -- Currency
 
--- | ISO-4217 currency. Well-known currencies are constructors so that pattern
--- matching stays exhaustive for the common cases; anything else is carried
--- as its upper-case code.
+-- | ISO-4217 currency, or a card's points programme. Points behave exactly
+-- like a currency for the type system: point amounts never mix with won or
+-- with another programme's points without an explicit conversion (the
+-- programme's declared value per point). Rendered as @POINTS:<id>@.
 data Currency
   = KRW
   | USD
   | CurrencyCode Text
+  | Points PointsId
   deriving stock (Eq, Ord, Show)
 
 currencyCode :: Currency -> Text
@@ -66,11 +70,13 @@ currencyCode = \case
   KRW -> "KRW"
   USD -> "USD"
   CurrencyCode c -> c
+  Points (PointsId p) -> "POINTS:" <> p
 
--- | Parse an ISO-4217 code. Normalises the well-known constructors so that
--- @parseCurrency "KRW" == Right KRW@ (never @CurrencyCode "KRW"@).
+-- | Parse an ISO-4217 code or @POINTS:<id>@. Normalises the well-known
+-- constructors so that @parseCurrency "KRW" == Right KRW@.
 parseCurrency :: Text -> Either Text Currency
 parseCurrency raw
+  | Just pid <- T.stripPrefix "POINTS:" (T.strip raw), not (T.null pid) = Right (Points (PointsId pid))
   | code == "KRW" = Right KRW
   | code == "USD" = Right USD
   | T.length code == 3 && T.all isAsciiUpper code = Right (CurrencyCode code)
@@ -84,6 +90,7 @@ currencyMinorDigits :: Currency -> Int
 currencyMinorDigits = \case
   KRW -> 0
   USD -> 2
+  Points _ -> 0
   CurrencyCode "JPY" -> 0
   CurrencyCode "VND" -> 0
   CurrencyCode "KWD" -> 3
@@ -115,6 +122,9 @@ krw = Money KRW
 
 usdCents :: Integer -> Money
 usdCents = Money USD
+
+points :: PointsId -> Integer -> Money
+points pid = Money (Points pid)
 
 zeroMoney :: Currency -> Money
 zeroMoney c = Money c 0

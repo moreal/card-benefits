@@ -72,6 +72,7 @@ data CompileErrorKind
   | UnknownMerchantGroupReference MerchantGroupId
   | UnknownRuleReference RuleId
   | UnknownSourceReference SourceId
+  | UnknownPointsReference PointsId
   | -- semantics
     CurrencyMismatchError Currency Currency
   | InvalidPercentage Rate
@@ -84,6 +85,7 @@ data CompileErrorKind
   | MissingMetricDateBasis
   | ConflictingMetricDateBasis
   | AmbiguousPoolAllocation PoolId [RuleId]
+  | PoolCurrencyMismatch PoolId Currency Currency
   | MissingFeeValue
   | ConflictingFeeValue
   | UnsupportedRefundSemantics Text
@@ -130,6 +132,7 @@ errorMessage = \case
   UnknownMerchantGroupReference g -> "unknown merchant group " <> unMerchantGroupId g
   UnknownRuleReference r -> "unknown rule " <> unRuleId r
   UnknownSourceReference s -> "unknown source " <> unSourceId s
+  UnknownPointsReference p -> "unknown points programme " <> unPointsId p
   CurrencyMismatchError ex ac -> "expected " <> tshow ex <> " but found " <> tshow ac
   InvalidPercentage r -> "percentage must be between 0 and 1, got " <> tshow r
   NegativeLimit m -> "limit must not be negative: " <> tshow m
@@ -140,6 +143,7 @@ errorMessage = \case
   MissingDateBasisForChronologicalRule -> "chronological selection requires the card's date_basis to be known"
   MissingMetricDateBasis -> "spend metric needs date_basis or both domestic_date_basis and overseas_date_basis"
   ConflictingMetricDateBasis -> "spend metric must use either date_basis or the domestic/overseas pair, not both"
+  PoolCurrencyMismatch p pc rc -> "pool " <> unPoolId p <> " is in " <> tshow pc <> " but a consuming rule pays in " <> tshow rc
   AmbiguousPoolAllocation p rs -> "pool " <> unPoolId p <> " is consumed by several rules (" <> T.intercalate ", " (map unRuleId rs) <> ") but has no allocation policy"
   MissingFeeValue -> "fee needs an amount (annual_fee, fixed_fee) or a rate (foreign fees)"
   ConflictingFeeValue -> "fee must not specify both amount and rate"

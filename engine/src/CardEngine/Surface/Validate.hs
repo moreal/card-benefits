@@ -40,6 +40,7 @@ validateSurface c =
         <> dupes (SpecPath ["benefits"]) (map (unRuleId . sbId) (scBenefits c))
         <> dupes (SpecPath ["fees"]) (map (unFeeId . sfId) (scFees c))
         <> dupes (SpecPath ["unmodeled_clauses"]) (map ucId (scUnmodeledClauses c))
+        <> dupes (SpecPath ["card", "points"]) (map (unPointsId . spoId) (cmPoints (scCard c)))
 
     groupIds = Set.fromList (map smgId (scMerchantGroups c))
     metricIds = Set.fromList (map smId (scSpendMetrics c))
@@ -55,6 +56,7 @@ validateSurface c =
         <> concatMap groupProv (scMerchantGroups c)
         <> concatMap clauseProv (scUnmodeledClauses c)
         <> provRefs (SpecPath ["card"]) (cmProvenance (scCard c))
+        <> concat [provRefs (SpecPath ["card", "points", unPointsId (spoId pt)]) (spoProvenance pt) | pt <- cmPoints (scCard c)]
 
     metricRefs m =
       let p = SpecPath ["spend_metrics", unMetricId (smId m)]
@@ -126,6 +128,7 @@ collectUnresolved c =
             <> u (p /. "benefit_stacking") (cmBenefitStacking (scCard c))
             <> u (p /. "reversal_policy" /. "same_period") (srpSamePeriod =<< rp)
             <> u (p /. "reversal_policy" /. "later_period") (srpLaterPeriod =<< rp)
+            <> concat [u (p /. "points" /. unPointsId (spoId pt) /. "value_per_point") (Just (spoValuePerPoint pt)) | pt <- cmPoints (scCard c)]
     metricLevel m =
       let p = SpecPath ["spend_metrics", unMetricId (smId m)]
        in u (p /. "window") (Just (smWindow m))

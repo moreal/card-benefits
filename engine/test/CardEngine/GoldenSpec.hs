@@ -340,8 +340,11 @@ goldenCaseSpec program gc = describe ("case " <> T.unpack (gcId gc)) $ do
     (Nothing, Right e) -> do
       it "is deterministic (re-evaluation is byte-identical)" $
         fmap encode (evaluate (gcEnvironment gc) program (gcLedger gc)) `shouldBe` Right (encode e)
-      it "keeps trace reward deltas consistent with gross rewards" $
-        sum [moneyMinorUnits m | Just m <- map traceRewardDelta (evTrace e)] `shouldBe` moneyMinorUnits (evGrossRewards e)
+      it "keeps trace reward deltas consistent with the money rewards (per currency)" $ do
+        let deltas = [m | Just m <- map traceRewardDelta (evTrace e)]
+            billing = moneyCurrency (evGrossRewards e)
+        sum [moneyMinorUnits m | m <- deltas, moneyCurrency m == billing] `shouldBe` moneyMinorUnits (evDiscounts e) + moneyMinorUnits (evCashback e)
+        Map.fromListWith (+) [(pid, moneyMinorUnits m) | m <- deltas, Points pid <- [moneyCurrency m]] `shouldBe` Map.filter (/= 0) (evPointsEarned e)
       it "G12: every rule that contributed money has provenance" $ do
         let paidRules = [r | (_, r, m) <- rewarded e, moneyMinorUnits m > 0]
         mapM_ (\r -> maybe (expectationFailure ("unknown rule " <> show r)) (\rule -> brProvenance rule `shouldNotBe` []) (lookupRule r program)) paidRules

@@ -44,12 +44,16 @@ programBreakpoints p =
     cur = cpBillingCurrency p
     sortMoney = sortOn moneyMinorUnits
     txPoints r =
-      [ceilDiv cap rate | PercentageOff rate <- [brReward r], Just cap <- [brPerTransactionCap r], unRate rate > 0]
+      [ceilDiv cap rate | Just rate <- [rateOf (brReward r)], Just cap <- [brPerTransactionCap r], unRate rate > 0]
         <> [m | FixedDiscount m <- [brReward r]]
         <> [m | FixedCashback m <- [brReward r]]
         <> predicateMoney (brPredicate r)
     periodPoints r =
-      [ceilDiv (pcMax pc) rate | PercentageOff rate <- [brReward r], Just pc <- [brPeriodCap r], unRate rate > 0]
+      [ceilDiv (pcMax pc) rate | Just rate <- [rateOf (brReward r)], Just pc <- [brPeriodCap r], unRate rate > 0]
+    rateOf = \case
+      PercentageOff rate -> Just rate
+      PointsRate _ rate -> Just rate
+      _ -> Nothing
     -- smallest amount whose reward reaches the cap
     ceilDiv (Money _ cap) (Rate r) =
       let q = fromInteger cap / r :: Rational

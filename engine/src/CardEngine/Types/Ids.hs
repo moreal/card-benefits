@@ -13,6 +13,7 @@ module CardEngine.Types.Ids
   , ReversalId (..)
   , SourceId (..)
   , FeeId (..)
+  , PointsId (..)
   ) where
 
 import Data.Aeson (FromJSON, FromJSONKey, ToJSON, ToJSONKey)
@@ -66,5 +67,10 @@ newtype SourceId = SourceId {unSourceId :: Text}
   deriving newtype (Eq, Ord, FromJSON, ToJSON, FromJSONKey, ToJSONKey)
 
 newtype FeeId = FeeId {unFeeId :: Text}
+  deriving stock (Show)
+  deriving newtype (Eq, Ord, FromJSON, ToJSON, FromJSONKey, ToJSONKey)
+
+-- | A card's point / mileage programme (e.g. 마이신한포인트, 대한항공 마일리지).
+newtype PointsId = PointsId {unPointsId :: Text}
   deriving stock (Show)
   deriving newtype (Eq, Ord, FromJSON, ToJSON, FromJSONKey, ToJSONKey)

@@ -32,9 +32,13 @@ instance FromJSON PoolUsage where
 data PeriodSummary = PeriodSummary
   { psPeriod :: MonthKey
   , psGrossRewards :: Money
+  -- ^ Discounts + cashback + points valued at the programme's declared value.
   , psDiscounts :: Money
   , psCashback :: Money
+  , psPoints :: Map PointsId Integer
+  -- ^ Points earned per programme (in points, not won).
   , psRuleTotals :: Map RuleId Money
+  -- ^ Per-rule totals in the rule's own currency (won or points).
   , psPools :: [PoolUsage]
   }
   deriving stock (Eq, Show)
@@ -46,6 +50,7 @@ instance ToJSON PeriodSummary where
       , "gross_rewards" .= psGrossRewards p
       , "discounts" .= psDiscounts p
       , "cashback" .= psCashback p
+      , "points" .= psPoints p
       , "rule_totals" .= psRuleTotals p
       , "pools" .= psPools p
       ]
@@ -83,8 +88,12 @@ instance ToJSON EvalMeta where
 
 data Evaluation = Evaluation
   { evGrossRewards :: Money
+  -- ^ Discounts + cashback + points valued at each programme's declared
+  -- value per point (an explicit card fact or assumption, never a guess).
   , evDiscounts :: Money
   , evCashback :: Money
+  , evPointsEarned :: Map PointsId Integer
+  , evPointsValue :: Money
   , evCardFees :: Money
   , evForeignFees :: Money
   , evNetCardValue :: Money
@@ -100,6 +109,8 @@ instance ToJSON Evaluation where
       [ "gross_rewards" .= evGrossRewards e
       , "discounts" .= evDiscounts e
       , "cashback" .= evCashback e
+      , "points_earned" .= evPointsEarned e
+      , "points_value" .= evPointsValue e
       , "card_fees" .= evCardFees e
       , "foreign_fees" .= evForeignFees e
       , "net_card_value" .= evNetCardValue e

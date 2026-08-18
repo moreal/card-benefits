@@ -83,6 +83,7 @@ test-suite spec
     CardEngine.DraftSpec
     CardEngine.Eval.BasicSpec
     CardEngine.Eval.FxSpec
+    CardEngine.Eval.PointsSpec
     CardEngine.Eval.PropertiesSpec
     CardEngine.Eval.StatefulSpec
     CardEngine.GoldenSpec

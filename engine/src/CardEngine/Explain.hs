@@ -41,6 +41,7 @@ renderMoney (Money cur n) = sign <> symbol <> major' <> minorPart
       KRW -> "₩"
       USD -> "$"
       CurrencyCode c -> c <> " "
+      Points (PointsId pid) -> pid <> " "
     major' = T.pack (group (show majorN))
     minorPart = if digits == 0 then "" else "." <> T.justifyRight digits '0' (T.pack (show minorN))
     group s = reverse (T.unpack (T.intercalate "," (T.chunksOf 3 (T.pack (reverse s)))))
@@ -53,6 +54,7 @@ explainEvaluation :: CoreProgram -> Evaluation -> [ExplanationLine]
 explainEvaluation p e =
   [ExplanationLine "headline" (cpDisplayName p <> " received " <> renderMoney (evGrossRewards e) <> " over " <> months <> ".")]
     <> ruleLines
+    <> pointsLines
     <> poolLines
     <> feeLines
     <> [ExplanationLine "net" ("Net card value: " <> renderMoney (evNetCardValue e) <> ".")]
@@ -66,6 +68,13 @@ explainEvaluation p e =
     head' [] = error "unreachable: months == 1"
     ruleTotals = Map.toList (Map.unionsWith (\a b -> Money (moneyCurrency a) (moneyMinorUnits a + moneyMinorUnits b)) (map psRuleTotals periods))
     ruleName rid = maybe (unRuleId rid) (\r -> maybe (unRuleId rid) id (brDisplayName r)) (lookupRule rid p)
+    pointsLines =
+      [ ExplanationLine "points" ("- " <> pointsName pid <> ": " <> T.pack (show n) <> " points, valued at " <> renderMoney (Money cur (n * moneyMinorUnits (pdValuePerPoint d))) <> " (" <> renderMoney (pdValuePerPoint d) <> " per point)")
+      | (pid, n) <- Map.toList (evPointsEarned e)
+      , Just d <- [Map.lookup pid (cpPoints p)]
+      ]
+    cur = cpBillingCurrency p
+    pointsName pid = maybe (unPointsId pid) (\d -> maybe (unPointsId pid) id (pdDisplayName d)) (Map.lookup pid (cpPoints p))
     ruleLines =
       [ ExplanationLine "rule" ("- " <> ruleName rid <> ": " <> renderMoney m)
       | (rid, m) <- sortOn (negate . moneyMinorUnits . snd) ruleTotals

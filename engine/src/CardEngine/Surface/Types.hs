@@ -18,6 +18,9 @@ module CardEngine.Surface.Types
   , SurfaceAllocation (..)
   , SurfaceBenefit (..)
   , SurfaceReward (..)
+  , SurfacePointsPerUnit (..)
+  , Accrual (..)
+  , SurfacePoints (..)
   , SurfaceLimits (..)
   , SurfacePeriodCap (..)
   , SurfaceCountLimit (..)
@@ -30,7 +33,7 @@ module CardEngine.Surface.Types
 
 import CardEngine.Surface.Json
 import CardEngine.Types.Ids
-import CardEngine.Types.Money (Currency (..), Money, Rate, Rounding)
+import CardEngine.Types.Money (Currency (..), Money, Rate, Rounding (..))
 import CardEngine.Types.Predicate (TxPredicate)
 import CardEngine.Types.Provenance (Provenance, SourceRef)
 import CardEngine.Types.Time (DateBasis, Period, TimeZoneOffset, Window, kstOffset)
@@ -156,6 +159,8 @@ data CardMeta = CardMeta
   -- benefit rules. Optional; chronological rules require it to be known.
   , cmBenefitStacking :: Maybe (Resolved BenefitStacking)
   , cmReversalPolicy :: Maybe SurfaceReversalPolicy
+  , cmPoints :: [SurfacePoints]
+  -- ^ Point / mileage programmes the card can earn into.
   , cmProvenance :: [Provenance]
   }
   deriving stock (Eq, Show)
@@ -164,7 +169,7 @@ instance FromJSON CardMeta where
   parseJSON =
     strictObject
       "card"
-      ["id", "display_name", "issuer", "billing_currency", "timezone", "date_basis", "benefit_stacking", "reversal_policy", "provenance"]
+      ["id", "display_name", "issuer", "billing_currency", "timezone", "date_basis", "benefit_stacking", "reversal_policy", "points", "provenance"]
       $ \o ->
         CardMeta
           <$> field o "id"
@@ -175,6 +180,7 @@ instance FromJSON CardMeta where
           <*> optResolvedField o "date_basis"
           <*> optResolvedField o "benefit_stacking"
           <*> optField o "reversal_policy"
+          <*> listField o "points"
           <*> listField o "provenance"
 
 instance ToJSON CardMeta where
@@ -188,8 +194,28 @@ instance ToJSON CardMeta where
       , "date_basis" .= cmDateBasis m
       , "benefit_stacking" .= cmBenefitStacking m
       , "reversal_policy" .= cmReversalPolicy m
+      , "points" .= cmPoints m
       , "provenance" .= cmProvenance m
       ]
+
+-- | A points programme: its id (used as currency @POINTS:<id>@) and the value
+-- of one point in the billing currency — a card fact when the issuer states
+-- it (1 마이신한포인트 = ₩1), otherwise unresolved and supplied as an
+-- assumption (e.g. the value the user attaches to an airline mile).
+data SurfacePoints = SurfacePoints
+  { spoId :: PointsId
+  , spoDisplayName :: Maybe Text
+  , spoValuePerPoint :: Resolved Money
+  , spoProvenance :: [Provenance]
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON SurfacePoints where
+  parseJSON = strictObject "points" ["id", "display_name", "value_per_point", "provenance"] $ \o ->
+    SurfacePoints <$> field o "id" <*> optField o "display_name" <*> resolvedField o "value_per_point" <*> listField o "provenance"
+
+instance ToJSON SurfacePoints where
+  toJSON p = object ["id" .= spoId p, "display_name" .= spoDisplayName p, "value_per_point" .= spoValuePerPoint p, "provenance" .= spoProvenance p]
 
 -- ---------------------------------------------------------------------------
 -- Merchant groups
@@ -368,22 +394,76 @@ instance ToJSON SurfacePool where
 -- ---------------------------------------------------------------------------
 -- Benefits
 
+-- | How unit-based point accrual is computed: per transaction, or on the
+-- period's running total of eligible amounts (Air One: "결제월 총 청구금액을
+-- 1천원으로 나눈 후 반올림").
+data Accrual = PerTransaction | PeriodTotal
+  deriving stock (Eq, Ord, Show, Enum, Bounded)
+
+instance ToJSON Accrual where
+  toJSON = \case
+    PerTransaction -> "per_transaction"
+    PeriodTotal -> "period_total"
+
+instance FromJSON Accrual where
+  parseJSON = \case
+    String "per_transaction" -> pure PerTransaction
+    String "period_total" -> pure PeriodTotal
+    v -> typeMismatch "accrual (per_transaction | period_total)" v
+
+-- | @N points per unit of billed amount@ (1천원당 1마일, 2만원당 1천P).
+data SurfacePointsPerUnit = SurfacePointsPerUnit
+  { sppPoints :: PointsId
+  , sppUnit :: Money
+  , sppPointsPerUnit :: Integer
+  , sppAccrual :: Accrual
+  , sppRounding :: Rounding
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON SurfacePointsPerUnit where
+  parseJSON = strictObject "points_per_unit" ["points", "unit", "points_per_unit", "accrual", "rounding"] $ \o ->
+    SurfacePointsPerUnit
+      <$> field o "points"
+      <*> field o "unit"
+      <*> field o "points_per_unit"
+      <*> optFieldDefault o "accrual" PerTransaction
+      <*> optFieldDefault o "rounding" RoundDown
+
+instance ToJSON SurfacePointsPerUnit where
+  toJSON p = object ["points" .= sppPoints p, "unit" .= sppUnit p, "points_per_unit" .= sppPointsPerUnit p, "accrual" .= sppAccrual p, "rounding" .= sppRounding p]
+
 data SurfaceReward
   = RewardPercentageOff Rate
   | RewardFixedDiscount Money
   | RewardFixedCashback Money
+  | -- | Points at a rate of the billed amount (0.5% 마이신한포인트).
+    RewardPointsRate PointsId Rate
+  | -- | A fixed number of points per rewarded transaction.
+    RewardFixedPoints PointsId Integer
+  | RewardPointsPerUnit SurfacePointsPerUnit
   deriving stock (Eq, Show)
+
+rewardKeys :: [KM.Key]
+rewardKeys = ["percentage_off", "fixed_discount", "fixed_cashback", "points_rate", "fixed_points", "points_per_unit"]
 
 -- | Exactly one reward kind. (Rounding is a sibling key handled by the
 -- benefit parser, so an assumption value can be just the reward.)
 instance FromJSON SurfaceReward where
-  parseJSON = strictObject "reward" ["percentage_off", "fixed_discount", "fixed_cashback"] $ \ro -> do
-    let kinds = [k | k <- ["percentage_off", "fixed_discount", "fixed_cashback"], KM.member k ro]
+  parseJSON = strictObject "reward" rewardKeys $ \ro -> do
+    let kinds = [k | k <- rewardKeys, KM.member k ro]
     case kinds of
       ["percentage_off"] -> RewardPercentageOff <$> field ro "percentage_off"
       ["fixed_discount"] -> RewardFixedDiscount <$> field ro "fixed_discount"
       ["fixed_cashback"] -> RewardFixedCashback <$> field ro "fixed_cashback"
-      [] -> fail "reward must specify one of: percentage_off, fixed_discount, fixed_cashback"
+      ["points_rate"] -> do
+        v <- field ro "points_rate"
+        flip (strictObject "points_rate" ["points", "rate"]) v $ \po -> RewardPointsRate <$> field po "points" <*> field po "rate"
+      ["fixed_points"] -> do
+        v <- field ro "fixed_points"
+        flip (strictObject "fixed_points" ["points", "amount"]) v $ \po -> RewardFixedPoints <$> field po "points" <*> field po "amount"
+      ["points_per_unit"] -> RewardPointsPerUnit <$> field ro "points_per_unit"
+      [] -> fail ("reward must specify one of: " <> show (map Key.toText rewardKeys))
       _ -> fail ("reward must specify exactly one kind, got " <> show (map Key.toText kinds))
 
 instance ToJSON SurfaceReward where
@@ -391,6 +471,9 @@ instance ToJSON SurfaceReward where
     RewardPercentageOff rate -> object ["percentage_off" .= rate]
     RewardFixedDiscount m -> object ["fixed_discount" .= m]
     RewardFixedCashback m -> object ["fixed_cashback" .= m]
+    RewardPointsRate pid rate -> object ["points_rate" .= object ["points" .= pid, "rate" .= rate]]
+    RewardFixedPoints pid n -> object ["fixed_points" .= object ["points" .= pid, "amount" .= n]]
+    RewardPointsPerUnit ppu -> object ["points_per_unit" .= ppu]
 
 data SelectionPolicy
   = Chronological
@@ -542,16 +625,12 @@ instance ToJSON SurfaceBenefit where
       , "provenance" .= sbProvenance b
       ]
     where
-      rewardJson = case sbReward b of
-        Unresolved u -> toJSON u
-        Resolved r ->
-          object $
-            ( case r of
-                RewardPercentageOff rate -> ["percentage_off" .= rate]
-                RewardFixedDiscount m -> ["fixed_discount" .= m]
-                RewardFixedCashback m -> ["fixed_cashback" .= m]
-            )
-              <> maybe [] (\rd -> ["rounding" .= rd]) (sbRounding b)
+      rewardJson = case (sbReward b, sbRounding b) of
+        (Unresolved u, _) -> toJSON u
+        (Resolved r, Nothing) -> toJSON r
+        (Resolved r, Just rd) -> case toJSON r of
+          Object o -> Object (KM.insert "rounding" (toJSON rd) o)
+          other -> other
 
 -- ---------------------------------------------------------------------------
 -- Fees

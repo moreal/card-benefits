@@ -104,6 +104,7 @@ runV (V e) = e
 data Ctx = Ctx
   { ctxAssumptions :: Map SpecPath Assumption
   , ctxCurrency :: Currency
+  , ctxPoints :: Set.Set PointsId
   }
 
 type Applied = [AppliedAssumption]
@@ -141,6 +142,7 @@ compile opts card = do
         Ctx
           { ctxAssumptions = Map.fromList [(asPath a, a) | a <- coAssumptions opts]
           , ctxCurrency = cmBillingCurrency (scCard card)
+          , ctxPoints = Set.fromList (map spoId (cmPoints (scCard card)))
           }
   (program, applied) <- runV (compileWith ctx card)
   let usedPaths = Set.fromList (map aaPath applied)
@@ -160,6 +162,7 @@ data MetaC = MetaC
   { mcDateBasis :: (DateBasis, Bool)
   , mcStacking :: BenefitStacking
   , mcReversal :: ReversalPolicy
+  , mcPoints :: [PointsDefinition]
   }
 
 compileWith :: Ctx -> SurfaceCard -> V (CoreProgram, Applied)
@@ -167,12 +170,16 @@ compileWith ctx card =
   build
     <$> compileMeta ctx meta
     <*> traverse (compileMetric ctx) (scSpendMetrics card)
-    <*> traverse (compilePool ctx consumersOf) (scBenefitPools card)
+    <*> traverse (compilePool ctx consumersOf consumerCurrency) (scBenefitPools card)
     <*> traverse (compileRule ctx card) (scBenefits card)
     <*> traverse (compileFee ctx) (scFees card)
   where
     meta = scCard card
     consumersOf pid = [sbId b | b <- scBenefits card, sbConsumesPool b == Just pid]
+    -- currency a rule pays in, when its reward is resolved (points → POINTS:<id>)
+    consumerCurrency rid = case [sbReward b | b <- scBenefits card, sbId b == rid] of
+      (Resolved r : _) -> Just (surfaceRewardCurrency (ctxCurrency ctx) r)
+      _ -> Nothing
 
     build (metaC, metaAs) metrics pools rules fees =
       let applied = metaAs <> concatMap snd metrics <> concatMap snd pools <> concatMap snd rules <> concatMap snd fees
@@ -187,6 +194,7 @@ compileWith ctx card =
               , cpDateBasisExplicit = snd (mcDateBasis metaC)
               , cpStacking = mcStacking metaC
               , cpReversalPolicy = mcReversal metaC
+              , cpPoints = Map.fromList [(pdId d, d) | d <- mcPoints metaC]
               , cpMerchantGroups = MerchantGroups (Map.fromList [(smgId g, Set.fromList (smgMembers g)) | g <- scMerchantGroups card])
               , cpMetrics = Map.fromList [(metricId m, m) | (m, _) <- metrics]
               , cpPools = Map.fromList [(bpId p, p) | (p, _) <- pools]
@@ -216,17 +224,23 @@ compileMeta ctx meta =
     <*> resolveMaybe ctx (p /. "benefit_stacking") (cmBenefitStacking meta)
     <*> resolveMaybe ctx (p /. "reversal_policy" /. "same_period") (srpSamePeriod =<< cmReversalPolicy meta)
     <*> resolveMaybe ctx (p /. "reversal_policy" /. "later_period") (srpLaterPeriod =<< cmReversalPolicy meta)
+    <*> traverse pointsDef (cmPoints meta)
   where
     p = SpecPath ["card"]
-    build (db, a1) (st, a2) (same, a3) (later, a4) =
+    pointsDef pt =
+      let path = p /. "points" /. unPointsId (spoId pt) /. "value_per_point"
+       in resolve ctx path (spoValuePerPoint pt) `andThen` \v ->
+            checks (currencyErrors ctx path [v] <> negativeErrors path [v]) (pure (PointsDefinition (spoId pt) (spoDisplayName pt) v (spoProvenance pt)))
+    build (db, a1) (st, a2) (same, a3) (later, a4) pts =
       ( MetaC
           { -- engine default: occurred date; only chronological rules need
             -- the source to have stated it (checked in compileRule).
             mcDateBasis = maybe (OccurredDate, False) (,True) db
           , mcStacking = maybe Stackable id st
           , mcReversal = ReversalPolicy same later
+          , mcPoints = map fst pts
           }
-      , a1 <> a2 <> a3 <> a4
+      , a1 <> a2 <> a3 <> a4 <> concatMap snd pts
       )
 
 -- Spend metrics --------------------------------------------------------------
@@ -274,14 +288,21 @@ normalisePredicate inc exc = case (inc, exc) of
 
 -- Pools -----------------------------------------------------------------------
 
-compilePool :: Ctx -> (PoolId -> [RuleId]) -> SurfacePool -> V (BenefitPool, Applied)
-compilePool ctx consumersOf pool =
+compilePool :: Ctx -> (PoolId -> [RuleId]) -> (RuleId -> Maybe Currency) -> SurfacePool -> V (BenefitPool, Applied)
+compilePool ctx consumersOf consumerCurrency pool =
   build
-    <$> (resolve ctx (p /. "capacity") (spCapacity pool) `andThen` compileCapacity ctx (p /. "capacity"))
+    <$> (resolve ctx (p /. "capacity") (spCapacity pool) `andThen` compileCapacity ctx (p /. "capacity") poolCurrencyErrors)
     <*> allocation
   where
     p = SpecPath ["benefit_pools", unPoolId (spId pool)]
     consumers = consumersOf (spId pool)
+    -- every consumer must pay in the pool's currency
+    poolCurrencyErrors poolCur =
+      [ mkError (p /. "capacity") (PoolCurrencyMismatch (spId pool) poolCur rc)
+      | rid <- consumers
+      , Just rc <- [consumerCurrency rid]
+      , rc /= poolCur
+      ]
     allocation :: V (PoolAllocationPolicy, Applied)
     allocation = case spAllocation pool of
       Nothing
@@ -310,15 +331,25 @@ andThen :: V (a, Applied) -> (a -> V b) -> V (b, Applied)
 andThen (V (Left e)) _ = V (Left e)
 andThen (V (Right (a, as))) k = (\b -> (b, as)) <$> k a
 
-compileCapacity :: Ctx -> SpecPath -> SurfaceCapacity -> V PoolCapacity
-compileCapacity ctx p = \case
-  CapacityFixed m -> checks (currencyErrors ctx (p /. "fixed") [m] <> negativeErrors (p /. "fixed") [m]) (pure (FixedCapacity m))
+-- | Capacity is in the billing currency or in a points currency; tier bounds
+-- are always metric-space (billing currency).
+compileCapacity :: Ctx -> SpecPath -> (Currency -> [CompileError]) -> SurfaceCapacity -> V PoolCapacity
+compileCapacity ctx p consumerChecks = \case
+  CapacityFixed m -> checks (capacityCurrencyErrors (p /. "fixed") [m] <> negativeErrors (p /. "fixed") [m] <> consumerChecks (moneyCurrency m)) (pure (FixedCapacity m))
   CapacityTiered metric tiers ->
-    checks (currencyErrors ctx tp (concatMap tierMoney tiers) <> tierErrors tp tiers) $
+    checks (currencyErrors ctx tp (concatMap tierBounds tiers) <> capacityCurrencyErrors tp (map stValue tiers) <> tierErrors tp tiers <> concatMap (consumerChecks . moneyCurrency . stValue) (take 1 tiers)) $
       pure (TieredCapacity metric [Tier (stMinInclusive t) (stMaxExclusive t) (stValue t) | t <- tiers])
     where
       tp = p /. "tiered" /. "tiers"
-      tierMoney t = [stMinInclusive t, stValue t] <> maybe [] pure (stMaxExclusive t)
+      tierBounds t = stMinInclusive t : maybe [] pure (stMaxExclusive t)
+  where
+    -- billing currency or any points currency, but all values in one currency
+    capacityCurrencyErrors path ms = case ms of
+      [] -> []
+      (m0 : _) ->
+        [mkError path (CurrencyMismatchError (moneyCurrency m0) (moneyCurrency m)) | m <- ms, moneyCurrency m /= moneyCurrency m0]
+          <> [mkError path (CurrencyMismatchError (ctxCurrency ctx) (moneyCurrency m0)) | not (isBillingOrPoints (moneyCurrency m0))]
+    isBillingOrPoints c = c == ctxCurrency ctx || isPointsCurrency c
 
 -- | Tiers must be non-empty, ascending, contiguous, open-ended, with
 -- non-negative values.
@@ -355,9 +386,15 @@ compileRule ctx card b =
     lim = sbLimits b
     lp1 = p /. "limits" /. "per_transaction_reward"
 
+    -- caps are in the currency the rule pays in (billing, or the points programme)
+    payCurrency = case sbReward b of
+      Resolved r -> surfaceRewardCurrency (ctxCurrency ctx) r
+      Unresolved _ -> ctxCurrency ctx
+    capCurrencyErrors path ms = [mkError path (CurrencyMismatchError payCurrency (moneyCurrency m)) | m <- ms, moneyCurrency m /= payCurrency]
+
     checkCap path = \case
       Nothing -> pure Nothing
-      Just m -> checks (currencyErrors ctx path [m] <> negativeErrors path [m]) (pure (Just m))
+      Just m -> checks (capCurrencyErrors path [m] <> negativeErrors path [m]) (pure (Just m))
 
     periodCap :: V (Maybe PeriodCap, Applied)
     periodCap = case slPerPeriodReward =<< lim of
@@ -365,7 +402,7 @@ compileRule ctx card b =
       Just c ->
         let path = p /. "limits" /. "per_period_reward" /. "max"
          in resolve ctx path (spcMax c) `andThen` \m ->
-              checks (currencyErrors ctx path [m] <> negativeErrors path [m]) (pure (Just (PeriodCap (spcPeriod c) m)))
+              checks (capCurrencyErrors path [m] <> negativeErrors path [m]) (pure (Just (PeriodCap (spcPeriod c) m)))
 
     countLimits :: V ([CountLimit], Applied)
     countLimits =
@@ -420,6 +457,33 @@ compileReward ctx p = \case
     | otherwise -> pure (PercentageOff r)
   RewardFixedDiscount m -> checks (currencyErrors ctx (p /. "fixed_discount") [m] <> negativeErrors (p /. "fixed_discount") [m]) (pure (FixedDiscount m))
   RewardFixedCashback m -> checks (currencyErrors ctx (p /. "fixed_cashback") [m] <> negativeErrors (p /. "fixed_cashback") [m]) (pure (FixedCashback m))
+  RewardPointsRate pid r ->
+    checks (pointsErrors (p /. "points_rate") pid <> [mkError (p /. "points_rate") (InvalidPercentage r) | unRate r < 0 || unRate r > 1]) (pure (PointsRate pid r))
+  RewardFixedPoints pid n ->
+    checks (pointsErrors (p /. "fixed_points") pid <> [mkError (p /. "fixed_points") (NegativeLimit (Money (Points pid) n)) | n < 0]) (pure (FixedPoints pid n))
+  RewardPointsPerUnit ppu ->
+    checks
+      ( pointsErrors (p /. "points_per_unit") (sppPoints ppu)
+          <> currencyErrors ctx (p /. "points_per_unit" /. "unit") [sppUnit ppu]
+          <> [mkError (p /. "points_per_unit" /. "unit") (NegativeLimit (sppUnit ppu)) | moneyMinorUnits (sppUnit ppu) <= 0]
+          <> [mkError (p /. "points_per_unit") (NegativeLimit (Money (Points (sppPoints ppu)) (sppPointsPerUnit ppu))) | sppPointsPerUnit ppu < 0]
+      )
+      (pure (PointsPerUnitReward (PointsPerUnit (sppPoints ppu) (sppUnit ppu) (sppPointsPerUnit ppu) (sppAccrual ppu) (sppRounding ppu))))
+  where
+    pointsErrors path pid = [mkError path (UnknownPointsReference pid) | not (Set.member pid (ctxPoints ctx))]
+
+-- | Currency a surface reward pays in.
+surfaceRewardCurrency :: Currency -> SurfaceReward -> Currency
+surfaceRewardCurrency billing = \case
+  RewardPointsRate pid _ -> Points pid
+  RewardFixedPoints pid _ -> Points pid
+  RewardPointsPerUnit ppu -> Points (sppPoints ppu)
+  _ -> billing
+
+isPointsCurrency :: Currency -> Bool
+isPointsCurrency = \case
+  Points _ -> True
+  _ -> False
 
 -- Fees ------------------------------------------------------------------------
 
@@ -482,7 +546,8 @@ verificationStatus card applied
     snapshotted = Set.fromList [srcId s | s <- scSources card, isJust (srcContentHash s)]
     verifiedProv provs = any (\pv -> provStatus pv == ProvenanceVerified && Set.member (provSource pv) snapshotted) provs
     materialProvenance =
-      map smgProvenance (scMerchantGroups card)
+      map spoProvenance (cmPoints (scCard card))
+        <> map smgProvenance (scMerchantGroups card)
         <> map smProvenance (scSpendMetrics card)
         <> map spProvenance (scBenefitPools card)
         <> map sbProvenance (scBenefits card)

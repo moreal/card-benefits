@@ -18,7 +18,7 @@ import CardEngine.Eval.Metrics (computeMetrics)
 import CardEngine.Eval.Normalize
 import CardEngine.Eval.Result
 import CardEngine.Eval.Trace
-import CardEngine.Surface.Types (BenefitStacking (..), ReversalHandling (..), SelectionPolicy (..))
+import CardEngine.Surface.Types (Accrual (..), BenefitStacking (..), ReversalHandling (..), SelectionPolicy (..))
 import CardEngine.Types.Ids
 import CardEngine.Types.Ledger (Ledger, Reversal (..))
 import CardEngine.Types.Money
@@ -68,6 +68,8 @@ evaluate env p ledger = do
       gross = total psGrossRewards
       discounts = total psDiscounts
       cashback = total psCashback
+      pointsEarned = Map.unionsWith (+) (map psPoints periods)
+      pointsValue = Money cur (sum [n * pointValue p pid | (pid, n) <- Map.toList pointsEarned])
       (cardFees, feeTrace) = cardFeeCharges env range p
       foreignFees = Money cur (esForeignFees st4)
       net = Money cur (moneyMinorUnits gross - moneyMinorUnits cardFees - moneyMinorUnits foreignFees)
@@ -76,6 +78,8 @@ evaluate env p ledger = do
       { evGrossRewards = gross
       , evDiscounts = discounts
       , evCashback = cashback
+      , evPointsEarned = pointsEarned
+      , evPointsValue = pointsValue
       , evCardFees = cardFees
       , evForeignFees = foreignFees
       , evNetCardValue = net
@@ -96,6 +100,11 @@ evaluate env p ledger = do
             , emFxSnapshotIds = mapMaybe fxSnapshotId (envFxQuotes env)
             }
       }
+
+-- | Value of one point of a programme in the billing currency (minor units).
+-- The compiler guarantees every referenced programme is declared.
+pointValue :: CoreProgram -> PointsId -> Integer
+pointValue p pid = maybe 0 (moneyMinorUnits . pdValuePerPoint) (Map.lookup pid (cpPoints p))
 
 -- | Verified evaluation refuses programs that are not 'Verified'.
 evaluateVerified :: EvalEnvironment -> CoreProgram -> Ledger -> Either EvalError Evaluation
@@ -139,6 +148,9 @@ data PeriodState = PeriodState
   , psRuleDayCount :: Map (RuleId, Day) Int
   -- ^ Daily counts, keyed by rule and local day.
   , psRuleTotal :: Map RuleId Integer
+  , psRuleBase :: Map RuleId Integer
+  -- ^ Running eligible base amount per rule (for period-total point accrual).
+  , psPointsEarned :: Map PointsId Integer
   , psGross :: Integer
   , psDiscount :: Integer
   , psCashbackTotal :: Integer
@@ -187,6 +199,8 @@ openPeriod ctx month = do
       , psRuleCount = Map.empty
       , psRuleDayCount = Map.empty
       , psRuleTotal = Map.empty
+      , psRuleBase = Map.empty
+      , psPointsEarned = Map.empty
       , psGross = 0
       , psDiscount = 0
       , psCashbackTotal = 0
@@ -196,19 +210,22 @@ openPeriod ctx month = do
 
 closePeriod :: Ctx -> PeriodState -> EvalState -> EvalState
 closePeriod ctx ps st =
-  emit (PeriodClosed (psMonth ps) (m (psGross ps)) [(pid, m (cap - rem'), m cap) | (pid, cap) <- Map.toList (psPoolCapacity ps), let rem' = psPoolRemaining ps Map.! pid]) $
+  emit (PeriodClosed (psMonth ps) (m (psGross ps)) [(pid, pm pid (cap - rem'), pm pid cap) | (pid, cap) <- Map.toList (psPoolCapacity ps), let rem' = psPoolRemaining ps Map.! pid]) $
     st{esCurrent = Nothing, esClosed = summary : esClosed st}
   where
     cur = cpBillingCurrency (ctxProgram ctx)
     m = Money cur
+    pm pid = Money (poolCurrencyOf (ctxProgram ctx) pid)
+    ruleCurrency rid = maybe cur (rewardCurrency cur . brReward) (lookupRule rid (ctxProgram ctx))
     summary =
       PeriodSummary
         { psPeriod = psMonth ps
         , psGrossRewards = m (psGross ps)
         , psDiscounts = m (psDiscount ps)
         , psCashback = m (psCashbackTotal ps)
-        , psRuleTotals = Map.map m (psRuleTotal ps)
-        , psPools = [PoolUsage pid (m (cap - psPoolRemaining ps Map.! pid)) (m cap) | (pid, cap) <- Map.toList (psPoolCapacity ps)]
+        , psPoints = psPointsEarned ps
+        , psRuleTotals = Map.mapWithKey (\rid n -> Money (ruleCurrency rid) n) (psRuleTotal ps)
+        , psPools = [PoolUsage pid (pm pid (cap - psPoolRemaining ps Map.! pid)) (pm pid cap) | (pid, cap) <- Map.toList (psPoolCapacity ps)]
         }
 
 -- | Make @month@ the current period, closing/opening intermediate months.
@@ -232,9 +249,10 @@ periodOpenedTrace' ctx ps =
   PeriodOpened
     (psMonth ps)
     (Map.elems (psMetrics ps))
-    [PoolCapacityTrace pid (Money cur cap) | (pid, cap) <- Map.toList (psPoolCapacity ps)]
-  where
-    cur = cpBillingCurrency (ctxProgram ctx)
+    [PoolCapacityTrace pid (Money (poolCurrencyOf (ctxProgram ctx) pid) cap) | (pid, cap) <- Map.toList (psPoolCapacity ps)]
+
+poolCurrencyOf :: CoreProgram -> PoolId -> Currency
+poolCurrencyOf p pid = maybe (cpBillingCurrency p) poolCurrency (Map.lookup pid (cpPools p))
 
 -- | Close every period up to and including @end@.
 closeThrough :: Ctx -> MonthKey -> EvalState -> Either EvalError EvalState
@@ -268,18 +286,27 @@ step ctx (start, end) st = \case
           Just grants ->
             let apply (psAcc, stAcc) (rule, kind, amt) =
                   ( psAcc
-                      { psGross = psGross psAcc - amt
+                      { psGross = psGross psAcc - valued kind amt
                       , psDiscount = psDiscount psAcc - (if kind == Discount then amt else 0)
                       , psCashbackTotal = psCashbackTotal psAcc - (if kind == Cashback then amt else 0)
+                      , psPointsEarned = case kind of
+                          PointsKind pid -> Map.insertWith (+) pid (negate amt) (psPointsEarned psAcc)
+                          _ -> psPointsEarned psAcc
                       , psRuleTotal = Map.insertWith (+) rule (negate amt) (psRuleTotal psAcc)
                       }
-                  , emit (Clawback (txId t) (revId r) month rule (Money cur (negate amt))) stAcc
+                  , emit (Clawback (txId t) (revId r) month rule (Money (kindCurrency kind) (negate amt))) stAcc
                   )
                 (ps', st2) = foldl apply (ps, st1) grants
              in Right st2{esCurrent = Just ps', esGrants = Map.delete (txId t) (esGrants st2)}
   where
     p = ctxProgram ctx
     cur = cpBillingCurrency p
+    kindCurrency = \case
+      PointsKind pid -> Points pid
+      _ -> cur
+    valued kind amt = case kind of
+      PointsKind pid -> amt * pointValue p pid
+      _ -> amt
 
 -- | Evaluate every rule against one purchase, in declaration order.
 applyRules :: Ctx -> Transaction -> PeriodState -> Either EvalError (PeriodState, [RuleTrace], [(RuleId, RewardKind, Integer)])
@@ -329,12 +356,24 @@ applyRules ctx t ps0 = go ps0 Nothing [] [] (cpRules p)
 
     reward ps rule =
       let base = moneyMinorUnits (txBilledAmount t)
+          rc = rewardCurrency cur (brReward rule)
+          kind = rewardKind (brReward rule)
+          baseBefore = Map.findWithDefault 0 (brId rule) (psRuleBase ps)
+          unitPoints ppu amount = roundRational (ppuRounding ppu) (fromInteger amount / fromInteger (moneyMinorUnits (ppuUnit ppu))) * ppuPointsPerUnit ppu
           raw0 = case brReward rule of
             PercentageOff r -> moneyMinorUnits (applyRate (brRounding rule) r (txBilledAmount t))
             FixedDiscount m -> moneyMinorUnits m
             FixedCashback m -> moneyMinorUnits m
-          -- a reward never exceeds the billed amount (documented engine rule)
-          raw = max 0 (min raw0 base)
+            PointsRate _ r -> moneyMinorUnits (applyRate (brRounding rule) r (txBilledAmount t))
+            FixedPoints _ n -> n
+            PointsPerUnitReward ppu -> case ppuAccrual ppu of
+              PerTransaction -> unitPoints ppu base
+              -- accrue on the period's running total: what the total earns now minus what it earned before
+              PeriodTotal -> unitPoints ppu (baseBefore + base) - unitPoints ppu baseBefore
+          -- a money reward never exceeds the billed amount (documented engine rule); points may
+          raw = case kind of
+            PointsKind _ -> max 0 raw0
+            _ -> max 0 (min raw0 base)
           afterTx = maybe raw (min raw . moneyMinorUnits) (brPerTransactionCap rule)
           periodRemaining = fmap (\pc -> max 0 (moneyMinorUnits (pcMax pc) - Map.findWithDefault 0 (brId rule) (psRuleTotal ps))) (brPeriodCap rule)
           afterPeriod = maybe afterTx (min afterTx) periodRemaining
@@ -348,32 +387,40 @@ applyRules ctx t ps0 = go ps0 Nothing [] [] (cpRules p)
               [] -> Nothing
           detail =
             RewardDetail
-              { rdKind = rewardKind (brReward rule)
+              { rdKind = kind
               , rdReward = brReward rule
               , rdBaseAmount = txBilledAmount t
-              , rdRawReward = Money cur raw
+              , rdRawReward = Money rc raw
               , rdPerTransactionCap = brPerTransactionCap rule
-              , rdAfterTransactionCap = Money cur afterTx
-              , rdPeriodCapRemainingBefore = Money cur <$> periodRemaining
-              , rdAfterPeriodCap = Money cur afterPeriod
+              , rdAfterTransactionCap = Money rc afterTx
+              , rdPeriodCapRemainingBefore = Money rc <$> periodRemaining
+              , rdAfterPeriodCap = Money rc afterPeriod
               , rdPool = brPool rule
-              , rdPoolRemainingBefore = Money cur <$> poolRemaining
-              , rdPoolConsumed = fmap (const (Money cur final)) (brPool rule)
-              , rdFinalReward = Money cur final
+              , rdPoolRemainingBefore = Money rc <$> poolRemaining
+              , rdPoolConsumed = fmap (const (Money rc final)) (brPool rule)
+              , rdFinalReward = Money rc final
               , rdSelection = selection
               , rdSelections = selections
               }
+          valuedFinal = case kind of
+            PointsKind pid -> final * pointValue p pid
+            _ -> final
+          -- the eligible base counts toward period-total accrual whether or not anything was granted
+          psWithBase = ps{psRuleBase = Map.insertWith (+) (brId rule) base (psRuleBase ps)}
        in if final > 0
             then
               ( Rewarded detail
-              , ps
+              , psWithBase
                   { psPoolRemaining = maybe (psPoolRemaining ps) (\pid -> Map.adjust (subtract final) pid (psPoolRemaining ps)) (brPool rule)
                   , psRuleCount = Map.insertWith (+) (brId rule) 1 (psRuleCount ps)
                   , psRuleDayCount = Map.insertWith (+) (brId rule, txDay) 1 (psRuleDayCount ps)
                   , psRuleTotal = Map.insertWith (+) (brId rule) final (psRuleTotal ps)
-                  , psGross = psGross ps + final
-                  , psDiscount = psDiscount ps + (if rewardKind (brReward rule) == Discount then final else 0)
-                  , psCashbackTotal = psCashbackTotal ps + (if rewardKind (brReward rule) == Cashback then final else 0)
+                  , psPointsEarned = case kind of
+                      PointsKind pid -> Map.insertWith (+) pid final (psPointsEarned ps)
+                      _ -> psPointsEarned ps
+                  , psGross = psGross ps + valuedFinal
+                  , psDiscount = psDiscount ps + (if kind == Discount then final else 0)
+                  , psCashbackTotal = psCashbackTotal ps + (if kind == Cashback then final else 0)
                   }
               )
             else
@@ -381,7 +428,7 @@ applyRules ctx t ps0 = go ps0 Nothing [] [] (cpRules p)
                     | raw == 0 = RawRewardZero
                     | afterPeriod == 0 && afterTx > 0 = PeriodCapExhausted
                     | otherwise = PoolExhausted
-               in (ZeroReward reason detail, ps)
+               in (ZeroReward reason detail, psWithBase)
 
 -- ---------------------------------------------------------------------------
 -- Fees
