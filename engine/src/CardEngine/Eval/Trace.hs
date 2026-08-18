@@ -191,6 +191,8 @@ data TraceEvent
   | PeriodClosed MonthKey Money [(PoolId, Money, Money)]
   | FeeCharged FeeId Text Money Int
   | TransactionFeeCharged TransactionId FeeId Text Money
+  | -- | Billed amount derived from the original amount with an explicit quote.
+    FxApplied TransactionId Money Money Rational Text (Maybe Text)
   deriving stock (Eq, Show)
 
 instance ToJSON TraceEvent where
@@ -205,6 +207,8 @@ instance ToJSON TraceEvent where
     PeriodClosed m total pools -> tagged "period_closed" ["period" .= m, "gross_rewards" .= total, "pools" .= [object ["pool_id" .= p, "used" .= u, "capacity" .= c] | (p, u, c) <- pools]]
     FeeCharged f kind amt n -> tagged "fee_charged" ["fee_id" .= f, "kind" .= kind, "amount" .= amt, "occurrences" .= n]
     TransactionFeeCharged t f kind amt -> tagged "transaction_fee_charged" ["transaction_id" .= t, "fee_id" .= f, "kind" .= kind, "amount" .= amt]
+    FxApplied t original billed rate source snapshot ->
+      tagged "fx_applied" ["transaction_id" .= t, "original_amount" .= original, "billed_amount" .= billed, "rate" .= (fromRational rate :: Double), "source" .= source, "fx_snapshot_id" .= snapshot]
     where
       tagged :: Text -> [(Key, Value)] -> Value
       tagged t kvs = object (("event" .= t) : kvs)

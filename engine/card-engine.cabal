@@ -72,6 +72,7 @@ test-suite spec
   other-modules:
     CardEngine.CompileSpec
     CardEngine.Eval.BasicSpec
+    CardEngine.Eval.FxSpec
     CardEngine.Eval.PropertiesSpec
     CardEngine.Eval.StatefulSpec
     CardEngine.GoldenSpec

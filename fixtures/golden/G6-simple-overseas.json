@@ -1,7 +1,7 @@
 {
   "id": "G6",
   "title": "Simple Plan overseas 2% reward with explicit foreign fees",
-  "description": "2% of the billed KRW amount of an overseas purchase, minus brand (1%) and issuer (0.18%) fees on the same base. Shown with and without the annual fee (acquisition vs existing-portfolio mode).",
+  "description": "2% of the billed KRW amount of an overseas purchase, minus brand (1%) and issuer (0.18%) fees on the same base. Shown with and without the annual fee (acquisition vs existing-portfolio mode). The USD case converts $200 at an explicit 1,350 KRW/USD quote (₩270,000) before applying the 2% reward and both fees.",
   "card": "cards/shinhan-simple-plan.yaml",
   "expected_program_status": "unverified_provenance",
   "cases": [
@@ -116,6 +116,81 @@
         "net_card_value": {
           "KRW": 820
         }
+      }
+    },
+    {
+      "id": "usd-with-explicit-quote",
+      "environment": {
+        "analysis_period": {
+          "from": "2025-03",
+          "to": "2025-03"
+        },
+        "fee_mode": "existing_portfolio",
+        "fx_quotes": [
+          {
+            "base": "USD",
+            "quote": "KRW",
+            "rate": 1350,
+            "source": "user",
+            "snapshot_id": "fx-2025-03-05-user"
+          }
+        ]
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t1",
+              "occurred_at": "2025-03-05T10:00:00+09:00",
+              "merchant": "anthropic",
+              "geography": "overseas",
+              "original_amount": {
+                "USD": 200
+              }
+            }
+          }
+        ]
+      },
+      "expected": {
+        "gross_rewards": {
+          "KRW": 5400
+        },
+        "card_fees": {
+          "KRW": 0
+        },
+        "foreign_fees": {
+          "KRW": 3186
+        },
+        "net_card_value": {
+          "KRW": 2214
+        },
+        "rewards": [
+          {
+            "transaction_id": "t1",
+            "rule_id": "overseas-discount",
+            "amount": {
+              "KRW": 5400
+            }
+          }
+        ],
+        "transaction_fees": [
+          {
+            "transaction_id": "t1",
+            "fee_id": "foreign-brand-fee",
+            "amount": {
+              "KRW": 2700
+            }
+          },
+          {
+            "transaction_id": "t1",
+            "fee_id": "issuer-foreign-service-fee",
+            "amount": {
+              "KRW": 486
+            }
+          }
+        ]
       }
     }
   ]

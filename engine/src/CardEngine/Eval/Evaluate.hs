@@ -47,7 +47,7 @@ import Data.Time (Day, fromGregorian, toGregorian)
 evaluate :: EvalEnvironment -> CoreProgram -> Ledger -> Either EvalError Evaluation
 evaluate env p ledger = do
   checkSupported p
-  nl <- normalizeLedger p ledger
+  nl <- normalizeLedger env p ledger
   range@(start, end) <- analysisRange env p nl
   let ctx = Ctx env p nl
       st0 =
@@ -58,7 +58,7 @@ evaluate env p ledger = do
           , esTrace = []
           , esForeignFees = 0
           }
-      st1 = st0{esTrace = reverse (map AssumptionApplied (cpAssumptions p) <> [TransactionRemovedByReversal (txId t) (revId r) m RestoreOriginalPeriod | (t, r, m) <- nlRemoved nl])}
+      st1 = st0{esTrace = reverse (map AssumptionApplied (cpAssumptions p) <> nlFxTrace nl <> [TransactionRemovedByReversal (txId t) (revId r) m RestoreOriginalPeriod | (t, r, m) <- nlRemoved nl])}
   (_, st2) <- ensurePeriod ctx start st1
   st3 <- foldlM (step ctx range) st2 (nlEvents nl)
   st4 <- closeThrough ctx end st3

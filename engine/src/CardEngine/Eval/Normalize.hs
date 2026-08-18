@@ -4,17 +4,20 @@ module CardEngine.Eval.Normalize
   ( EvalEvent (..)
   , NormalizedLedger (..)
   , normalizeLedger
+  , applyFx
   , canonicalLedger
   , transactionMonth
   , reversalInstant
   ) where
 
 import CardEngine.Core.Program
+import CardEngine.Eval.Environment
 import CardEngine.Eval.Error
+import CardEngine.Eval.Trace (TraceEvent (..))
 import CardEngine.Surface.Types (ReversalHandling (..))
 import CardEngine.Types.Ids
 import CardEngine.Types.Ledger
-import CardEngine.Types.Money (moneyCurrency)
+import CardEngine.Types.Money (Currency, moneyCurrency)
 import CardEngine.Types.Time
 import CardEngine.Types.Transaction
 import Data.List (sortOn)
@@ -39,6 +42,8 @@ data NormalizedLedger = NormalizedLedger
   , nlAllPurchases :: [Transaction]
   -- ^ Every purchase, reversed or not (spend metrics decide themselves).
   , nlReversalOf :: Map TransactionId Reversal
+  , nlFxTrace :: [TraceEvent]
+  -- ^ FX conversions performed (in canonical purchase order).
   }
   deriving stock (Eq, Show)
 
@@ -67,10 +72,26 @@ reversalInstant p r = case cpDateBasis p of
   OccurredDate -> revOccurredAt r
   _ -> fromMaybe (revOccurredAt r) (revPostedAt r)
 
-normalizeLedger :: CoreProgram -> Ledger -> Either EvalError NormalizedLedger
-normalizeLedger p ledger = do
+-- | Derive the billed amount of a transaction whose billed currency differs
+-- from the card's billing currency, using exactly one supplied quote.
+applyFx :: EvalEnvironment -> Currency -> Transaction -> Either EvalError (Transaction, Maybe TraceEvent)
+applyFx env billing t
+  | from == billing = Right (t, Nothing)
+  | otherwise = case [q | q <- envFxQuotes env, fxBase q == from, fxQuote q == billing] of
+      [] -> Left (MissingFxQuote (txId t) from billing)
+      [q] ->
+        let billed = convertWithQuote q (txBilledAmount t)
+         in Right (t{txBilledAmount = billed}, Just (FxApplied (txId t) (txBilledAmount t) billed (fxRate q) (fxSourceText (fxSource q)) (fxSnapshotId q)))
+      _ -> Left (AmbiguousFxQuote (txId t) from billing)
+  where
+    from = moneyCurrency (txBilledAmount t)
+
+normalizeLedger :: EvalEnvironment -> CoreProgram -> Ledger -> Either EvalError NormalizedLedger
+normalizeLedger env p ledger = do
   either (Left . LedgerInvalid) Right (validateLedger ledger)
-  let purchases = ledgerTransactions ledger
+  converted <- mapM (applyFx env (cpBillingCurrency p)) (sortOn (\t -> (txOccurredAt t, txId t)) (ledgerTransactions ledger))
+  let purchases = map fst converted
+      fxTrace = [e | (_, Just e) <- converted]
       reversals = ledgerReversals ledger
       byId = Map.fromList [(txId t, t) | t <- purchases]
   mapM_ checkCurrency purchases
@@ -91,6 +112,7 @@ normalizeLedger p ledger = do
       , nlRemoved = removed
       , nlAllPurchases = purchases
       , nlReversalOf = reversalOf
+      , nlFxTrace = fxTrace
       }
   where
     checkCurrency t

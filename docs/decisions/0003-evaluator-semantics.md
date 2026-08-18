@@ -66,3 +66,17 @@ Conventions that could change money, all deliberate:
   invariant.
 - The evaluator is a pure function of (environment, program, ledger); results
   are byte-identical across runs.
+
+## Addendum (Phase 6) — FX and foreign currency
+
+- A ledger transaction may carry only `original_amount` (merchant currency).
+  If its currency differs from the card's billing currency, the evaluator
+  requires **exactly one** FX quote for that pair in the environment
+  (`base` = merchant currency, `quote` = billing currency); it never fetches
+  rates, never inverts a quote, and never guesses (`missing_fx_quote`,
+  `ambiguous_fx_quote`).
+- Conversion: `billed = floor(original_major × rate × 10^minor_digits(billing))`
+  (원 미만 절사). The conversion is traced (`fx_applied`) with the rate,
+  source, and FX snapshot id; snapshot ids also appear in `meta.fx_snapshot_ids`.
+- Rewards, foreign fees, and spend metrics all use the *converted* billed
+  amount. Foreign fees remain `rate × billed`, rounded down.

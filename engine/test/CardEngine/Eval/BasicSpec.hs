@@ -158,9 +158,9 @@ spec = describe "CardEngine.Eval basic semantics" $ do
     $ evaluateVerified defaultEnvironment (programFromYaml fivePercent) (ledgerOf []) `shouldBe` Left (ProgramNotVerified UnverifiedProvenance)
 
   describe "ledger checks" $ do
-    it "rejects billed amounts in another currency" $ do
+    it "rejects billed amounts in another currency when no FX quote is supplied" $ do
       let t = (purchaseAt "t1" "2025-03-05T10:00:00+09:00" 100){txBilledAmount = usdCents 100}
-      evaluate defaultEnvironment (programFromYaml fivePercent) (ledgerOf [PurchasePosted t]) `shouldBe` Left (LedgerCurrencyMismatch (TransactionId "t1") KRW USD)
+      evaluate defaultEnvironment (programFromYaml fivePercent) (ledgerOf [PurchasePosted t]) `shouldBe` Left (MissingFxQuote (TransactionId "t1") USD KRW)
     it "surfaces structural ledger errors" $
       evaluate defaultEnvironment (programFromYaml fivePercent) (ledgerOf [reversalOf "r" "ghost" "2025-03-05T10:00:00+09:00"])
         `shouldBe` Left (LedgerInvalid (UnknownReversalTarget (ReversalId "r") (TransactionId "ghost")))

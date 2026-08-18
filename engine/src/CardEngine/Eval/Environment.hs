@@ -6,11 +6,13 @@ module CardEngine.Eval.Environment
   , FeeMode (..)
   , FxQuote (..)
   , FxSource (..)
+  , fxSourceText
   , defaultEnvironment
+  , convertWithQuote
   ) where
 
 import CardEngine.Types.Ids (MetricId)
-import CardEngine.Types.Money (Currency, Money)
+import CardEngine.Types.Money (Currency, Money (..), currencyMinorDigits)
 import CardEngine.Types.Time (MonthKey)
 import Data.Aeson
   ( FromJSON (..)
@@ -56,6 +58,11 @@ data FxSource
   = FxSourceUser
   | FxSourceNamed Text
   deriving stock (Eq, Show)
+
+fxSourceText :: FxSource -> Text
+fxSourceText = \case
+  FxSourceUser -> "user"
+  FxSourceNamed t -> t
 
 instance ToJSON FxSource where
   toJSON = \case
@@ -106,6 +113,16 @@ instance FromJSON FxQuote where
       <*> o .:? "observed_at"
       <*> o .:? "source" .!= FxSourceUser
       <*> o .:? "snapshot_id"
+
+-- | Convert an amount in the quote's base currency to its quote currency,
+-- rounding down to the target's minor unit (원 미만 절사; documented in
+-- docs/decisions/0003).
+convertWithQuote :: FxQuote -> Money -> Money
+convertWithQuote q (Money _ minor) =
+  let baseMajor = fromInteger minor / (10 ^^ currencyMinorDigits (fxBase q)) :: Rational
+      quoteMajor = baseMajor * fxRate q
+      quoteMinor = quoteMajor * (10 ^^ currencyMinorDigits (fxQuote q))
+   in Money (fxQuote q) (floor quoteMinor)
 
 parseRational :: Value -> Parser Rational
 parseRational = \case

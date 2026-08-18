@@ -25,7 +25,12 @@ data ReversalGap
 
 data EvalError
   = LedgerInvalid LedgerError
-  | -- | A billed amount is not in the card's billing currency.
+  | -- | A billed amount is not in the card's billing currency and no FX
+    -- quote for that pair was supplied.
+    MissingFxQuote TransactionId Currency Currency
+  | -- | More than one quote was supplied for the same currency pair.
+    AmbiguousFxQuote TransactionId Currency Currency
+  | -- | A billed amount is not in the card's billing currency (after FX).
     LedgerCurrencyMismatch TransactionId Currency Currency
   | -- | The program (or a metric) needs a date the transaction lacks.
     MissingTransactionDate TransactionId DateBasis
@@ -47,6 +52,8 @@ instance ToJSON EvalError where
       tshow = T.pack . show
       (code, message) = case e of
         LedgerInvalid le -> ("ledger_invalid" :: Text, tshow le)
+        MissingFxQuote t from to -> ("missing_fx_quote", "transaction " <> unTransactionId t <> " is in " <> tshow from <> " but no " <> tshow from <> "→" <> tshow to <> " FX quote was supplied")
+        AmbiguousFxQuote t from to -> ("ambiguous_fx_quote", "several " <> tshow from <> "→" <> tshow to <> " FX quotes supplied (transaction " <> unTransactionId t <> ")")
         LedgerCurrencyMismatch t ex ac -> ("ledger_currency_mismatch", "transaction " <> unTransactionId t <> " billed in " <> tshow ac <> ", card bills in " <> tshow ex)
         MissingTransactionDate t b -> ("missing_transaction_date", "transaction " <> unTransactionId t <> " lacks " <> tshow b)
         UnsupportedReversal r t gap -> ("unsupported_reversal", "reversal " <> unReversalId r <> " of " <> unTransactionId t <> ": " <> tshow gap)

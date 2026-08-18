@@ -151,8 +151,13 @@ instance FromJSON Transaction where
     settled <- o .:? "settled_at"
     merchant <- o .: "merchant"
     category <- o .:? "category"
-    billed <- o .: "billed_amount"
-    original <- o .:? "original_amount" .!= billed
+    billedM <- o .:? "billed_amount"
+    originalM <- o .:? "original_amount"
+    (original, billed) <- case (originalM, billedM) of
+      (Just orig, Just b) -> pure (orig, b)
+      (Just orig, Nothing) -> pure (orig, orig) -- billed in the merchant currency until FX is applied
+      (Nothing, Just b) -> pure (b, b)
+      (Nothing, Nothing) -> fail "transaction needs billed_amount and/or original_amount"
     channel <- o .:? "channel" .!= DirectCard
     geography <- o .:? "geography" .!= Domestic
     attrs <- o .:? "attributes" .!= []
