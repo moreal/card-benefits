@@ -457,8 +457,12 @@ compileReward ctx p = \case
     | otherwise -> pure (PercentageOff r)
   RewardFixedDiscount m -> checks (currencyErrors ctx (p /. "fixed_discount") [m] <> negativeErrors (p /. "fixed_discount") [m]) (pure (FixedDiscount m))
   RewardFixedCashback m -> checks (currencyErrors ctx (p /. "fixed_cashback") [m] <> negativeErrors (p /. "fixed_cashback") [m]) (pure (FixedCashback m))
+  RewardPercentageOffByAmount tiers ->
+    checks (rateTierErrors (p /. "percentage_off_by_amount") tiers) (pure (PercentageOffByAmount (map toTier tiers)))
   RewardPointsRate pid r ->
     checks (pointsErrors (p /. "points_rate") pid <> [mkError (p /. "points_rate") (InvalidPercentage r) | unRate r < 0 || unRate r > 1]) (pure (PointsRate pid r))
+  RewardPointsRateByAmount pid tiers ->
+    checks (pointsErrors (p /. "points_rate_by_amount") pid <> rateTierErrors (p /. "points_rate_by_amount" /. "tiers") tiers) (pure (PointsRateByAmount pid (map toTier tiers)))
   RewardFixedPoints pid n ->
     checks (pointsErrors (p /. "fixed_points") pid <> [mkError (p /. "fixed_points") (NegativeLimit (Money (Points pid) n)) | n < 0]) (pure (FixedPoints pid n))
   RewardPointsPerUnit ppu ->
@@ -471,11 +475,18 @@ compileReward ctx p = \case
       (pure (PointsPerUnitReward (PointsPerUnit (sppPoints ppu) (sppUnit ppu) (sppPointsPerUnit ppu) (sppAccrual ppu) (sppRounding ppu))))
   where
     pointsErrors path pid = [mkError path (UnknownPointsReference pid) | not (Set.member pid (ctxPoints ctx))]
+    toTier t = RateTier (srtMinInclusive t) (srtMaxExclusive t) (srtRate t)
+    -- bounds are billing-currency amounts; structure rules as for capacity tiers
+    rateTierErrors path tiers =
+      currencyErrors ctx path (concat [srtMinInclusive t : maybe [] pure (srtMaxExclusive t) | t <- tiers])
+        <> [mkError path (InvalidPercentage (srtRate t)) | t <- tiers, unRate (srtRate t) < 0 || unRate (srtRate t) > 1]
+        <> tierErrors path [SurfaceTier (srtMinInclusive t) (srtMaxExclusive t) (zeroMoney (ctxCurrency ctx)) | t <- tiers]
 
 -- | Currency a surface reward pays in.
 surfaceRewardCurrency :: Currency -> SurfaceReward -> Currency
 surfaceRewardCurrency billing = \case
   RewardPointsRate pid _ -> Points pid
+  RewardPointsRateByAmount pid _ -> Points pid
   RewardFixedPoints pid _ -> Points pid
   RewardPointsPerUnit ppu -> Points (sppPoints ppu)
   _ -> billing

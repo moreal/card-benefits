@@ -45,9 +45,15 @@ programBreakpoints p =
     sortMoney = sortOn moneyMinorUnits
     txPoints r =
       [ceilDiv cap rate | Just rate <- [rateOf (brReward r)], Just cap <- [brPerTransactionCap r], unRate rate > 0]
+        <> [ceilDiv cap (rtRate t) | ts <- tiersOf (brReward r), t <- ts, Just cap <- [brPerTransactionCap r], unRate (rtRate t) > 0]
+        <> concat [rtMinInclusive t : maybe [] pure (rtMaxExclusive t) | ts <- tiersOf (brReward r), t <- ts]
         <> [m | FixedDiscount m <- [brReward r]]
         <> [m | FixedCashback m <- [brReward r]]
         <> predicateMoney (brPredicate r)
+    tiersOf = \case
+      PercentageOffByAmount ts -> [ts]
+      PointsRateByAmount _ ts -> [ts]
+      _ -> []
     periodPoints r =
       [ceilDiv (pcMax pc) rate | Just rate <- [rateOf (brReward r)], Just pc <- [brPeriodCap r], unRate rate > 0]
     rateOf = \case

@@ -13,6 +13,8 @@ module CardEngine.Core.Program
   , BenefitPool (..)
   , poolCurrency
   , Reward (..)
+  , RateTier (..)
+  , rateForAmount
   , PointsPerUnit (..)
   , RewardKind (..)
   , rewardKind
@@ -202,11 +204,31 @@ data PointsPerUnit = PointsPerUnit
 instance ToJSON PointsPerUnit where
   toJSON p = object ["points" .= ppuPoints p, "unit" .= ppuUnit p, "points_per_unit" .= ppuPointsPerUnit p, "accrual" .= ppuAccrual p, "rounding" .= ppuRounding p]
 
+-- | Rate for transactions in [min, max) of the billed amount. Validated
+-- ascending, contiguous and open-ended; amounts below the first tier earn 0.
+data RateTier = RateTier
+  { rtMinInclusive :: Money
+  , rtMaxExclusive :: Maybe Money
+  , rtRate :: Rate
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON RateTier where
+  toJSON t = object ["min_inclusive" .= rtMinInclusive t, "max_exclusive" .= rtMaxExclusive t, "rate" .= rtRate t]
+
+-- | The rate that applies to a billed amount, or zero below the first tier.
+rateForAmount :: [RateTier] -> Money -> Rate
+rateForAmount tiers m = case [rtRate t | t <- tiers, moneyMinorUnits m >= moneyMinorUnits (rtMinInclusive t), maybe True ((moneyMinorUnits m <) . moneyMinorUnits) (rtMaxExclusive t)] of
+  (r : _) -> r
+  [] -> Rate 0
+
 data Reward
   = PercentageOff Rate
+  | PercentageOffByAmount [RateTier]
   | FixedDiscount Money
   | FixedCashback Money
   | PointsRate PointsId Rate
+  | PointsRateByAmount PointsId [RateTier]
   | FixedPoints PointsId Integer
   | PointsPerUnitReward PointsPerUnit
   deriving stock (Eq, Show)
@@ -214,9 +236,11 @@ data Reward
 instance ToJSON Reward where
   toJSON = \case
     PercentageOff r -> object ["percentage_off" .= r]
+    PercentageOffByAmount ts -> object ["percentage_off_by_amount" .= ts]
     FixedDiscount m -> object ["fixed_discount" .= m]
     FixedCashback m -> object ["fixed_cashback" .= m]
     PointsRate pid r -> object ["points_rate" .= object ["points" .= pid, "rate" .= r]]
+    PointsRateByAmount pid ts -> object ["points_rate_by_amount" .= object ["points" .= pid, "tiers" .= ts]]
     FixedPoints pid n -> object ["fixed_points" .= object ["points" .= pid, "amount" .= n]]
     PointsPerUnitReward p -> object ["points_per_unit" .= p]
 
@@ -232,9 +256,11 @@ instance ToJSON RewardKind where
 rewardKind :: Reward -> RewardKind
 rewardKind = \case
   PercentageOff _ -> Discount
+  PercentageOffByAmount _ -> Discount
   FixedDiscount _ -> Discount
   FixedCashback _ -> Cashback
   PointsRate pid _ -> PointsKind pid
+  PointsRateByAmount pid _ -> PointsKind pid
   FixedPoints pid _ -> PointsKind pid
   PointsPerUnitReward p -> PointsKind (ppuPoints p)
 

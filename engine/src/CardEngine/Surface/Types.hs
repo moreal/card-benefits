@@ -18,6 +18,7 @@ module CardEngine.Surface.Types
   , SurfaceAllocation (..)
   , SurfaceBenefit (..)
   , SurfaceReward (..)
+  , SurfaceRateTier (..)
   , SurfacePointsPerUnit (..)
   , Accrual (..)
   , SurfacePoints (..)
@@ -433,19 +434,38 @@ instance FromJSON SurfacePointsPerUnit where
 instance ToJSON SurfacePointsPerUnit where
   toJSON p = object ["points" .= sppPoints p, "unit" .= sppUnit p, "points_per_unit" .= sppPointsPerUnit p, "accrual" .= sppAccrual p, "rounding" .= sppRounding p]
 
+-- | A rate that applies to transactions whose billed amount is in
+-- [min_inclusive, max_exclusive) — "건당 결제금액별 0.5~3%".
+data SurfaceRateTier = SurfaceRateTier
+  { srtMinInclusive :: Money
+  , srtMaxExclusive :: Maybe Money
+  , srtRate :: Rate
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON SurfaceRateTier where
+  parseJSON = strictObject "rate tier" ["min_inclusive", "max_exclusive", "rate"] $ \o ->
+    SurfaceRateTier <$> field o "min_inclusive" <*> optField o "max_exclusive" <*> field o "rate"
+
+instance ToJSON SurfaceRateTier where
+  toJSON t = object ["min_inclusive" .= srtMinInclusive t, "max_exclusive" .= srtMaxExclusive t, "rate" .= srtRate t]
+
 data SurfaceReward
   = RewardPercentageOff Rate
+  | -- | Percentage that depends on the transaction amount bracket.
+    RewardPercentageOffByAmount [SurfaceRateTier]
   | RewardFixedDiscount Money
   | RewardFixedCashback Money
   | -- | Points at a rate of the billed amount (0.5% 마이신한포인트).
     RewardPointsRate PointsId Rate
+  | RewardPointsRateByAmount PointsId [SurfaceRateTier]
   | -- | A fixed number of points per rewarded transaction.
     RewardFixedPoints PointsId Integer
   | RewardPointsPerUnit SurfacePointsPerUnit
   deriving stock (Eq, Show)
 
 rewardKeys :: [KM.Key]
-rewardKeys = ["percentage_off", "fixed_discount", "fixed_cashback", "points_rate", "fixed_points", "points_per_unit"]
+rewardKeys = ["percentage_off", "percentage_off_by_amount", "fixed_discount", "fixed_cashback", "points_rate", "points_rate_by_amount", "fixed_points", "points_per_unit"]
 
 -- | Exactly one reward kind. (Rounding is a sibling key handled by the
 -- benefit parser, so an assumption value can be just the reward.)
@@ -454,11 +474,15 @@ instance FromJSON SurfaceReward where
     let kinds = [k | k <- rewardKeys, KM.member k ro]
     case kinds of
       ["percentage_off"] -> RewardPercentageOff <$> field ro "percentage_off"
+      ["percentage_off_by_amount"] -> RewardPercentageOffByAmount <$> field ro "percentage_off_by_amount"
       ["fixed_discount"] -> RewardFixedDiscount <$> field ro "fixed_discount"
       ["fixed_cashback"] -> RewardFixedCashback <$> field ro "fixed_cashback"
       ["points_rate"] -> do
         v <- field ro "points_rate"
         flip (strictObject "points_rate" ["points", "rate"]) v $ \po -> RewardPointsRate <$> field po "points" <*> field po "rate"
+      ["points_rate_by_amount"] -> do
+        v <- field ro "points_rate_by_amount"
+        flip (strictObject "points_rate_by_amount" ["points", "tiers"]) v $ \po -> RewardPointsRateByAmount <$> field po "points" <*> field po "tiers"
       ["fixed_points"] -> do
         v <- field ro "fixed_points"
         flip (strictObject "fixed_points" ["points", "amount"]) v $ \po -> RewardFixedPoints <$> field po "points" <*> field po "amount"
@@ -469,9 +493,11 @@ instance FromJSON SurfaceReward where
 instance ToJSON SurfaceReward where
   toJSON = \case
     RewardPercentageOff rate -> object ["percentage_off" .= rate]
+    RewardPercentageOffByAmount tiers -> object ["percentage_off_by_amount" .= tiers]
     RewardFixedDiscount m -> object ["fixed_discount" .= m]
     RewardFixedCashback m -> object ["fixed_cashback" .= m]
     RewardPointsRate pid rate -> object ["points_rate" .= object ["points" .= pid, "rate" .= rate]]
+    RewardPointsRateByAmount pid tiers -> object ["points_rate_by_amount" .= object ["points" .= pid, "tiers" .= tiers]]
     RewardFixedPoints pid n -> object ["fixed_points" .= object ["points" .= pid, "amount" .= n]]
     RewardPointsPerUnit ppu -> object ["points_per_unit" .= ppu]
 

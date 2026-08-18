@@ -362,9 +362,11 @@ applyRules ctx t ps0 = go ps0 Nothing [] [] (cpRules p)
           unitPoints ppu amount = roundRational (ppuRounding ppu) (fromInteger amount / fromInteger (moneyMinorUnits (ppuUnit ppu))) * ppuPointsPerUnit ppu
           raw0 = case brReward rule of
             PercentageOff r -> moneyMinorUnits (applyRate (brRounding rule) r (txBilledAmount t))
+            PercentageOffByAmount tiers -> moneyMinorUnits (applyRate (brRounding rule) (rateForAmount tiers (txBilledAmount t)) (txBilledAmount t))
             FixedDiscount m -> moneyMinorUnits m
             FixedCashback m -> moneyMinorUnits m
             PointsRate _ r -> moneyMinorUnits (applyRate (brRounding rule) r (txBilledAmount t))
+            PointsRateByAmount _ tiers -> moneyMinorUnits (applyRate (brRounding rule) (rateForAmount tiers (txBilledAmount t)) (txBilledAmount t))
             FixedPoints _ n -> n
             PointsPerUnitReward ppu -> case ppuAccrual ppu of
               PerTransaction -> unitPoints ppu base

@@ -3,6 +3,7 @@
 -- point-denominated caps and pools, valuation into net value.
 module CardEngine.Eval.PointsSpec (spec) where
 
+import CardEngine.Analyze.Breakpoints (Breakpoints (..), programBreakpoints)
 import CardEngine.Compile
 import CardEngine.Compile.Error
 import CardEngine.Core.Program
@@ -34,6 +35,7 @@ pointsHeader =
 
 spec :: Spec
 spec = describe "CardEngine.Eval points" $ do
+  tieredRateSpec
   describe "currency behaviour" $ do
     it "parses and renders POINTS:<id> and never mixes it with won" $ do
       parseCurrency "POINTS:mysh" `shouldBe` Right (Points mysh)
@@ -111,3 +113,29 @@ spec = describe "CardEngine.Eval points" $ do
   where
     elTextOf = elText
     unresolvedReason r = UnresolvedReason r []
+
+-- Phase 14 extension D: rates that depend on the transaction amount bracket
+-- (Point Plan: 건당 결제금액별 0.5~3%).
+tieredRateSpec :: Spec
+tieredRateSpec = describe "amount-tiered rates" $ do
+  let tiers =
+        [ "        - {min_inclusive: {KRW: 0}, max_exclusive: {KRW: 30000}, rate: 0.005}"
+        , "        - {min_inclusive: {KRW: 30000}, max_exclusive: {KRW: 100000}, rate: 0.007}"
+        , "        - {min_inclusive: {KRW: 100000}, max_exclusive: {KRW: 300000}, rate: 0.01}"
+        , "        - {min_inclusive: {KRW: 300000}, max_exclusive: {KRW: 1000000}, rate: 0.02}"
+        , "        - {min_inclusive: {KRW: 1000000}, rate: 0.03}"
+        ]
+      card = simpleCardHeader <> ["  points: [{id: mysh, value_per_point: {KRW: 1}}]", "benefits:", "  - id: daily", "    when: {geography: domestic}", "    reward:", "      points_rate_by_amount:", "        points: mysh", "        tiers:"] <> tiers
+      p = programFromYaml card
+  it "applies the bracket's rate to the whole amount" $ do
+    let e = evalOkWith (mkEnv (2025, 3) (2025, 3)) p (ledgerOf [PurchasePosted (purchaseAt ("t" <> show i) ("2025-03-0" <> show i <> "T10:00:00+09:00") amt) | (i, amt) <- zip [1 :: Int ..] [29999, 30000, 99999, 100000, 300000, 1000000]])
+    map (\(_, _, m) -> moneyMinorUnits m) (rewardedAmounts e) `shouldBe` [149, 210, 699, 1000, 6000, 30000]
+  it "also works for percentage discounts and exposes bracket edges as breakpoints" $ do
+    let d = programFromYaml (simpleCardHeader <> ["benefits:", "  - id: r", "    when: {merchant: shop}", "    reward:", "      percentage_off_by_amount:", "        - {min_inclusive: {KRW: 0}, max_exclusive: {KRW: 50000}, rate: 0.01}", "        - {min_inclusive: {KRW: 50000}, rate: 0.05}"])
+        e = evalOkWith (mkEnv (2025, 3) (2025, 3)) d (ledgerOf [PurchasePosted (purchaseAt "a" "2025-03-01T10:00:00+09:00" 49999), PurchasePosted (purchaseAt "b" "2025-03-02T10:00:00+09:00" 50000)])
+    map (\(_, _, m) -> m) (rewardedAmounts e) `shouldBe` [krw 499, krw 2500]
+    bkTransaction (programBreakpoints d) `shouldSatisfy` elem (krw 50000)
+  it "validates bracket structure and rates" $ do
+    let bad ts = compileYaml defaultCompileOptions (encodeUtf8 (T.pack (unlines (simpleCardHeader <> ["benefits:", "  - id: r", "    when: {merchant: shop}", "    reward:", "      percentage_off_by_amount:"] <> ts))))
+    either (map ceKind) (const []) (bad ["        - {min_inclusive: {KRW: 0}, max_exclusive: {KRW: 100}, rate: 0.01}", "        - {min_inclusive: {KRW: 200}, rate: 0.02}"]) `shouldBe` [InvalidTiers TiersGap]
+    either (map ceKind) (const []) (bad ["        - {min_inclusive: {KRW: 0}, rate: 1.5}"]) `shouldBe` [InvalidPercentage (Rate (3 / 2))]
