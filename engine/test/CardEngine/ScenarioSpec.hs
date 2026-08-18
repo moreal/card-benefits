@@ -11,11 +11,13 @@ import CardEngine.Scenario.Types
 import CardEngine.Types.Ids
 import CardEngine.Types.Ledger
 import CardEngine.Types.Money
+import CardEngine.Types.Predicate (Weekday (..))
 import CardEngine.Types.Time
 import CardEngine.Types.Transaction
 import Data.Aeson (decode, encode)
 import Data.ByteString qualified as BS
 import Data.Map.Strict qualified as Map
+import Data.Time (DayOfWeek (..))
 import Data.Yaml qualified as Yaml
 import Test.Hspec
 import Test.Hspec.QuickCheck (prop)
@@ -52,6 +54,58 @@ spec = describe "CardEngine.Scenario" $ do
       either (const True) (const False) bad `shouldBe` True
       let Right s = Yaml.decodeEither' "scenario_version: 1\nhorizon: {start_month: 2025-03, months: 1}\nflexible_demands:\n  - {id: a, total_amount: {KRW: 1}, merchant: m, flexibility: {batching: {allowed: true, min_batches: 3, max_batches: 2}}}\n"
       validateScenario s `shouldBe` [InvalidBatching "a"]
+
+  describe "time of day and weekday" $ do
+    let parse t = Yaml.decodeEither' t :: Either Yaml.ParseException Scenario
+        base = "scenario_version: 1\nhorizon: {start_month: 2025-03, months: 1}\nwarmup_months: 0\nfixed_demands:\n"
+    it "defaults to noon on the planned day" $ do
+      let Right s = parse (base <> "  - {id: a, amount: {KRW: 1000}, merchant: m}\n")
+          [d] = snDemands s
+      dmTimeOfDay d `shouldBe` noon
+      dmWeekday d `shouldBe` Nothing
+    it "parses time_of_day and weekday and round-trips them" $ do
+      let Right s = parse (base <> "  - {id: a, amount: {KRW: 1000}, merchant: m, time_of_day: \"22:30\", weekday: saturday}\n")
+          [d] = snDemands s
+      dmTimeOfDay d `shouldBe` PurchaseTime (22 * 60 + 30)
+      dmWeekday d `shouldBe` Just (Weekday Saturday)
+      decode (encode s) `shouldBe` Just s
+    it "rejects malformed times and unknown weekdays" $ do
+      either (const True) (const False) (parse (base <> "  - {id: a, amount: {KRW: 1}, merchant: m, time_of_day: \"25:00\"}\n")) `shouldBe` True
+      either (const True) (const False) (parse (base <> "  - {id: a, amount: {KRW: 1}, merchant: m, time_of_day: \"24:00\"}\n")) `shouldBe` True
+      either (const True) (const False) (parse (base <> "  - {id: a, amount: {KRW: 1}, merchant: m, weekday: someday}\n")) `shouldBe` True
+    it "stamps purchases at the declared local time" $ do
+      let Right s = parse (base <> "  - {id: night, amount: {KRW: 1000}, merchant: m, day_of_month: 5, time_of_day: \"22:30\"}\n")
+          Right ledger = generateLedger s (baselinePlan s)
+          [t] = ledgerTransactions ledger
+      renderInstant (txOccurredAt t) `shouldBe` "2025-03-05T13:30:00Z" -- 22:30 KST
+      fmap renderInstant (txPostedAt t) `shouldBe` Just "2025-03-07T13:30:00Z"
+    it "moves each batch to the nearest declared weekday on or after its day" $ do
+      -- 2025-03-01 is a Saturday: days 1, 10, 19, 28 → Saturdays 1, 15, 22, 29
+      let Right s = parse (base <> "  - {id: dine, amount: {KRW: 80000}, merchant: bistro, category: restaurant, day_of_month: 1, weekday: saturday, flexibility: {batching: {current_batches: 4}, date_window: {days: 27}}}\n")
+          Right ledger = generateLedger s (baselinePlan s)
+          txs = ledgerTransactions ledger
+      map (localDayOf kstOffset . txOccurredAt) txs `shouldBe` map (\d -> read ("2025-03-" <> (if d < 10 then "0" else "") <> show d)) [1, 15, 22, 29 :: Int]
+      map txBilledAmount txs `shouldBe` replicate 4 (krw 20000)
+    it "falls back to the nearest earlier weekday at the end of the month" $ do
+      -- 2025-03-31 is a Monday; the nearest Sunday on/after it is outside the month → 30th
+      let Right s = parse (base <> "  - {id: a, amount: {KRW: 1000}, merchant: m, day_of_month: 31, weekday: sunday}\n")
+          Right ledger = generateLedger s (baselinePlan s)
+          [t] = ledgerTransactions ledger
+      localDayOf kstOffset (txOccurredAt t) `shouldBe` read "2025-03-30"
+    it "lets time-of-day rules see the declared time (Mr.Life night online discount)" $ do
+      mrlife <- loadSurfaceFixture "cards/shinhan-mrlife.yaml"
+      let Right mrlifeP = compile defaultCompileOptions mrlife
+          text =
+            "scenario_version: 1\nhorizon: {start_month: 2025-03, months: 1}\nwarmup_months: 1\nfee_mode: existing_portfolio\nfixed_demands:\n"
+              <> "  - {id: living, amount: {KRW: 600000}, merchant: general-living, category: general, day_of_month: 10}\n"
+              <> "  - {id: shop-noon, amount: {KRW: 50000}, merchant: coupang, day_of_month: 12}\n"
+              <> "  - {id: shop-night, amount: {KRW: 50000}, merchant: coupang, day_of_month: 14, time_of_day: \"22:00\"}\n"
+          Right s = parse text
+          Right r = compareScenario CompareVerifiedOnly [mrlifeP] s
+          [c] = crCards r
+          (march : _) = evPeriods (cmpEvaluation c)
+      -- only the 22:00 purchase matches Night 할인 (21:00–09:00): 10% capped at ₩1,000
+      Map.toList (psRuleTotals march) `shouldBe` [(RuleId "night-online-shopping", krw 1000)]
 
   describe "baseline ledger" $ do
     let Right ledger = generateLedger scenario (baselinePlan scenario)

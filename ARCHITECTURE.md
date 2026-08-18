@@ -878,7 +878,22 @@ flexible_demands:
 
       card_assignment:
         allowed: true
+
+  - id: weekend-dining
+    recurrence: monthly
+    total_amount: { KRW: 120000 }
+    category: restaurant
+    weekday: saturday          # purchases land on Saturdays (nearest on/after the computed day)
+    time_of_day: "19:30"       # local approval time; default 12:00
+    flexibility:
+      batching:
+        current_batches: 4     # four dinners spread across the month
+      date_window:
+        days: 27
 ```
+
+`time_of_day` and `weekday` describe behaviour (when purchases happen), not
+flexibility: the optimizer never changes them (decision 0016).
 
 Later, add probabilistic ranges, but the first implementation should prefer explicit scenarios and parameter sweeps.
 

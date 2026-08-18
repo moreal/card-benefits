@@ -12,6 +12,8 @@ module CardEngine.Scenario.Types
   , Flexibility (..)
   , noFlexibility
   , Demand (..)
+  , PurchaseTime (..)
+  , noon
   , scenarioVersionSupported
   ) where
 
@@ -19,6 +21,7 @@ import CardEngine.Eval.Environment (FeeMode (..), FxQuote)
 import CardEngine.Surface.Json (field, listField, optField, optFieldDefault, strictObject)
 import CardEngine.Types.Ids
 import CardEngine.Types.Money (Money)
+import CardEngine.Types.Predicate (Weekday, timeOfDayMinutes)
 import CardEngine.Types.Time (MonthKey)
 import CardEngine.Types.Transaction (PaymentChannel (..), TransactionGeography (..))
 import Data.Aeson (FromJSON (..), ToJSON (..), Value (..), object, (.=))
@@ -27,6 +30,7 @@ import Data.Aeson.Types (Parser, typeMismatch)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
+import Data.Text qualified as T
 import Data.Time (Day)
 
 scenarioVersionSupported :: Int
@@ -183,6 +187,27 @@ instance ToJSON Flexibility where
       , "card_assignment" .= object ["allowed" .= flCardAssignment f]
       ]
 
+-- | Local time of day (issuer zone, @HH:MM@) at which a demand's purchases
+-- are approved. Rules keyed on the approval time (e.g. 21:00–09:00 "night"
+-- discounts) see exactly this time; the default is noon.
+newtype PurchaseTime = PurchaseTime {purchaseMinutes :: Int}
+  deriving stock (Eq, Show)
+
+noon :: PurchaseTime
+noon = PurchaseTime (12 * 60)
+
+instance FromJSON PurchaseTime where
+  parseJSON (String s) = case timeOfDayMinutes s of
+    Right m | m < 24 * 60 -> pure (PurchaseTime m)
+    Right _ -> fail "time_of_day must be before 24:00"
+    Left err -> fail (T.unpack err)
+  parseJSON v = typeMismatch "time_of_day (HH:MM)" v
+
+instance ToJSON PurchaseTime where
+  toJSON (PurchaseTime m) = String (T.pack (pad (m `div` 60) <> ":" <> pad (m `mod` 60)))
+    where
+      pad x = (if x < 10 then "0" else "") <> show x
+
 -- | A demand item. Fixed and flexible demands share this type; a fixed
 -- demand simply has 'noFlexibility'.
 data Demand = Demand
@@ -191,6 +216,11 @@ data Demand = Demand
   , dmRecurrence :: Recurrence
   , dmDayOfMonth :: Int
   -- ^ Day of month for the (first) purchase; clamped to month length.
+  , dmTimeOfDay :: PurchaseTime
+  , dmWeekday :: Maybe Weekday
+  -- ^ When set, every generated purchase is moved to the nearest date with
+  -- this weekday on or after its computed day (falling back to the nearest
+  -- earlier one at the end of the month), e.g. weekend-only dining.
   , dmAmount :: DemandAmount
   , dmMerchant :: MerchantId
   , dmCategory :: Maybe MerchantCategory
@@ -206,7 +236,7 @@ data Demand = Demand
   deriving stock (Eq, Show)
 
 demandKeys :: [KM.Key]
-demandKeys = ["id", "display_name", "recurrence", "day_of_month", "amount", "total_amount", "merchant", "category", "channel", "geography", "attributes", "alternatives", "card", "flexibility"]
+demandKeys = ["id", "display_name", "recurrence", "day_of_month", "time_of_day", "weekday", "amount", "total_amount", "merchant", "category", "channel", "geography", "attributes", "alternatives", "card", "flexibility"]
 
 parseDemand :: Bool -> Value -> Parser Demand
 parseDemand flexible = strictObject (if flexible then "flexible demand" else "fixed demand") demandKeys $ \o -> do
@@ -223,6 +253,8 @@ parseDemand flexible = strictObject (if flexible then "flexible demand" else "fi
     <*> optField o "display_name"
     <*> optFieldDefault o "recurrence" Monthly
     <*> optFieldDefault o "day_of_month" 1
+    <*> optFieldDefault o "time_of_day" noon
+    <*> optField o "weekday"
     <*> pure amount
     <*> field o "merchant"
     <*> optField o "category"
@@ -240,6 +272,8 @@ instance ToJSON Demand where
       , "display_name" .= dmDisplayName d
       , "recurrence" .= dmRecurrence d
       , "day_of_month" .= dmDayOfMonth d
+      , "time_of_day" .= dmTimeOfDay d
+      , "weekday" .= dmWeekday d
       , "amount" .= dmAmount d
       , "merchant" .= dmMerchant d
       , "category" .= dmCategory d

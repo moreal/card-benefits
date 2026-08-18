@@ -33,6 +33,7 @@ import CardEngine.Scenario.Types
 import CardEngine.Types.Ids
 import CardEngine.Types.Ledger
 import CardEngine.Types.Money
+import CardEngine.Types.Predicate (Weekday (..))
 import CardEngine.Types.Time
 import CardEngine.Types.Transaction
 import Data.Aeson (FromJSON (..), ToJSON (..), object, withObject, (.!=), (.:), (.:?), (.=))
@@ -43,7 +44,7 @@ import Data.Maybe (fromMaybe)
 import Data.Set qualified as Set
 import Data.Text (Text)
 import Data.Text qualified as T
-import Data.Time (Day, addDays, fromGregorian, gregorianMonthLength)
+import Data.Time (Day, addDays, dayOfWeek, fromGregorian, gregorianMonthLength)
 
 data ScenarioError
   = UnsupportedScenarioVersion Int
@@ -190,10 +191,11 @@ scenarioEnvironment s =
     , envCardAnniversary = snCardAnniversary s
     }
 
--- | Generate the ledger for a plan. Every purchase is stamped 12:00 KST on
--- its day; posted dates lag by @posting_lag_days@. Batches split the amount
--- evenly (remainder to the first batches) and are spread evenly across the
--- date window.
+-- | Generate the ledger for a plan. Every purchase is stamped at the
+-- demand's @time_of_day@ (KST; noon by default) on its day, moved to the
+-- demand's @weekday@ when one is declared; posted dates lag by
+-- @posting_lag_days@. Batches split the amount evenly (remainder to the
+-- first batches) and are spread evenly across the date window.
 generateLedger :: Scenario -> Plan -> Either ScenarioError Ledger
 generateLedger s plan = toLedger . map snd <$> generateTransactions s plan
 
@@ -234,7 +236,7 @@ generateTransactions s plan = do
                 window = flDateWindowDays (dmFlexibility d)
                 monthLen = gregorianMonthLength y m
                 day0 = dmDayOfMonth d + dcDayShift choice
-                dayFor k = max 1 (min monthLen (day0 + (if n > 1 then (k * window) `div` (n - 1) else 0)))
+                dayFor k = onWeekday (dmWeekday d) y m (max 1 (min monthLen (day0 + (if n > 1 then (k * window) `div` (n - 1) else 0))))
                 amounts = splitEven amount n
              in [ mkTx d month k (dayFor k) amt merchant channel geography
                 | (k, amt) <- zip [0 ..] amounts
@@ -245,8 +247,8 @@ generateTransactions s plan = do
 
     mkTx d month k day amt merchant channel geography =
       let dayD = fromGregorian (mkYear month) (mkMonth month) day
-          occurred = instantAtNoon dayD
-          posted = instantAtNoon (addDays (fromIntegral (snPostingLagDays s)) dayD)
+          occurred = instantAt (dmTimeOfDay d) dayD
+          posted = instantAt (dmTimeOfDay d) (addDays (fromIntegral (snPostingLagDays s)) dayD)
        in Transaction
             { txId = TransactionId (dmId d <> "-" <> renderMonthKey month <> "-" <> T.pack (show (k + 1 :: Int)))
             , txOccurredAt = occurred
@@ -261,8 +263,24 @@ generateTransactions s plan = do
             , txAttributes = Set.fromList (dmAttributes d)
             }
 
-instantAtNoon :: Day -> Instant
-instantAtNoon d = either (error . T.unpack) id (parseInstant (T.pack (show d) <> "T12:00:00+09:00"))
+-- | The nearest day of the month with the given weekday on or after @day@,
+-- else the nearest earlier one (every month contains every weekday, so the
+-- fallback never fails). 'Nothing' leaves the day unchanged.
+onWeekday :: Maybe Weekday -> Integer -> Int -> Int -> Int
+onWeekday Nothing _ _ day = day
+onWeekday (Just (Weekday w)) y m day =
+  case [c | c <- [day .. monthLen] <> reverse [1 .. day - 1], dayOfWeek (fromGregorian y m c) == w] of
+    (c : _) -> c
+    [] -> day
+  where
+    monthLen = gregorianMonthLength y m
+
+-- | The instant at a local KST time of day on a calendar day.
+instantAt :: PurchaseTime -> Day -> Instant
+instantAt (PurchaseTime minutes) d =
+  either (error . T.unpack) id (parseInstant (T.pack (show d) <> "T" <> pad (minutes `div` 60) <> ":" <> pad (minutes `mod` 60) <> ":00+09:00"))
+  where
+    pad x = T.pack ((if x < 10 then "0" else "") <> show x)
 
 -- | Split minor units into @n@ parts differing by at most one unit; the
 -- first parts carry the remainder. Sums to the original by construction.
