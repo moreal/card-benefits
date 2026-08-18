@@ -1,0 +1,39 @@
+{
+  "id": "G10",
+  "title": "no invented consumption at a tier edge",
+  "description": "₩290,000/month is ₩10,000 short of the first 국민행복 tier, so the pool is 0 and nothing is rewarded. Any batching of the existing ₩40,000 changes nothing; the optimizer must report zero improvement, keep every demand total unchanged, and never spend the optional ₩50,000.",
+  "scenario": "scenarios/tier-edge-below-300k.yaml",
+  "cards": [
+    "cards/shinhan-happy.yaml"
+  ],
+  "cases": [
+    {
+      "id": "refuses-to-create-spend",
+      "optimize": true,
+      "expected_optimization": {
+        "improvement": {
+          "KRW": 0
+        },
+        "demand_conserved": true,
+        "baseline_net": {
+          "KRW": 0
+        },
+        "best_net": {
+          "KRW": 0
+        },
+        "demand_totals": {
+          "living": {
+            "KRW": 1000000
+          },
+          "coupang-goods": {
+            "KRW": 160000
+          }
+        },
+        "absent_demands": [
+          "optional-coupang"
+        ],
+        "strategy_kinds": []
+      }
+    }
+  ]
+}

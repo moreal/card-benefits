@@ -82,6 +82,14 @@ spec = do
         case KM.lookup "comparison" o of
           Just (Object c) -> KM.lookup "winner" c `shouldBe` Just (String "shinhan-simple-plan")
           other -> expectationFailure (show other)
+    it "optimizes a catalog scenario over the owned portfolio" $ do
+      r <- postJson "/optimize" "{\"cards\":[\"shinhan-happy\"],\"scenario_id\":\"motivating-ai-household\"}"
+      liftIO $ do
+        let Just (Object o) = decode (simpleBody r)
+        KM.lookup "status" o `shouldBe` Just (String "optimized")
+        case KM.lookup "optimization" o of
+          Just (Object opt) -> KM.lookup "improvement" opt `shouldBe` Just (Object (KM.fromList [("KRW", Number 36000)]))
+          other -> expectationFailure (show other)
     it "refuses verified-mode evaluation of an unverified inline card" $ do
       r <- postJson "/evaluate" "{\"spec_yaml\":\"dsl_version: 1\\ncard:\\n  id: t\\n  display_name: T\\nbenefits:\\n  - id: b\\n    when: {merchant: x}\\n    reward: {percentage_off: 0.05}\\n\",\"mode\":\"verified\",\"environment\":{\"analysis_period\":{\"from\":\"2025-03\",\"to\":\"2025-03\"}},\"ledger\":{\"ledger_version\":1,\"events\":[]}}"
       liftIO $ do

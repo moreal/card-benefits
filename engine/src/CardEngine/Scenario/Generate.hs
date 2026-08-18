@@ -13,12 +13,17 @@ module CardEngine.Scenario.Generate
   , baselinePlan
   , validatePlan
   , generateLedger
+  , generateTransactions
+  , generateAssignedLedgers
+  , primaryCard
   , scenarioEnvironment
   , scenarioMonths
   , scenarioAnalysisPeriod
   , compareScenario
   , ScenarioComparisonError (..)
   , demandTotals
+  , expectedDemandTotals
+  , demandConserved
   ) where
 
 import CardEngine.Compare
@@ -117,7 +122,8 @@ validateScenario s =
             <> [SeveralDefaultAlternatives (dmId d) | length (filter paDefault (dmAlternatives d)) > 1]
 
 -- | The user's current behaviour: default (or first) alternative, current
--- batch count, no date shift, the demand's fixed card if any.
+-- batch count, no date shift, the demand's fixed card (else the scenario's
+-- primary card, if any).
 baselinePlan :: Scenario -> Plan
 baselinePlan s = Plan (map choice (snDemands s))
   where
@@ -127,7 +133,9 @@ baselinePlan s = Plan (map choice (snDemands s))
         , dcAlternative = paId <$> defaultAlternative d
         , dcBatches = btCurrent (flBatching (dmFlexibility d))
         , dcDayShift = 0
-        , dcCard = dmCard d
+        , dcCard = case dmCard d of
+            Just c -> Just c
+            Nothing -> primaryCard s
         }
 
 defaultAlternative :: Demand -> Maybe PaymentAlternative
@@ -187,7 +195,21 @@ scenarioEnvironment s =
 -- evenly (remainder to the first batches) and are spread evenly across the
 -- date window.
 generateLedger :: Scenario -> Plan -> Either ScenarioError Ledger
-generateLedger s plan = do
+generateLedger s plan = toLedger . map snd <$> generateTransactions s plan
+
+toLedger :: [Transaction] -> Ledger
+toLedger txs = Ledger 1 (map PurchasePosted (sortOn (\t -> (txOccurredAt t, txId t)) txs))
+
+-- | The card that pays demands without an explicit assignment: the
+-- scenario's first owned card, if any.
+primaryCard :: Scenario -> Maybe CardId
+primaryCard s = case snCardsOwned s of
+  (c : _) -> Just c
+  [] -> Nothing
+
+-- | Generated transactions tagged with the id of the demand they came from.
+generateTransactions :: Scenario -> Plan -> Either ScenarioError [(Text, Transaction)]
+generateTransactions s plan = do
   case validateScenario s of
     (e : _) -> Left e
     [] -> Right ()
@@ -195,8 +217,7 @@ generateLedger s plan = do
     (e : _) -> Left e
     [] -> Right ()
   let choices = Map.fromList [(dcDemand c, c) | c <- planChoices plan]
-      txs = concat [demandTxs (Map.lookup (dmId d) choices) d m | m <- scenarioMonths s, d <- snDemands s]
-  pure (Ledger 1 (map PurchasePosted (sortOn (\t -> (txOccurredAt t, txId t)) txs)))
+  pure (concat [map (dmId d,) (demandTxs (Map.lookup (dmId d) choices) d m) | m <- scenarioMonths s, d <- snDemands s])
   where
     demandTxs mchoice d month@(MonthKey y m)
       | not (applies (dmRecurrence d) month) = []
@@ -250,6 +271,22 @@ splitEven (Money cur total) n =
   let (q, r) = total `divMod` fromIntegral n
    in [Money cur (q + (if fromIntegral k < r then 1 else 0)) | k <- [0 .. n - 1]]
 
+-- | One ledger per owned card, following the plan's card choices (a demand
+-- without a choice or fixed card goes to the primary card). Every owned card
+-- gets a ledger, possibly empty, so its ownership costs are still charged.
+generateAssignedLedgers :: Scenario -> Plan -> Either ScenarioError (Map CardId Ledger)
+generateAssignedLedgers s plan = do
+  tagged <- generateTransactions s plan
+  let choices = Map.fromList [(dcDemand c, c) | c <- planChoices plan]
+      cardFor demandId = case Map.lookup demandId choices >>= dcCard of
+        Just c -> Just c
+        Nothing -> case [dmCard d | d <- snDemands s, dmId d == demandId] of
+          (Just c : _) -> Just c
+          _ -> primaryCard s
+      grouped = Map.fromListWith (flip (<>)) [(c, [t]) | (demandId, t) <- tagged, Just c <- [cardFor demandId]]
+      allOwned = Map.fromList [(c, []) | c <- snCardsOwned s]
+  pure (Map.map toLedger (Map.unionWith (<>) allOwned grouped))
+
 -- | Total generated amount per demand id (demand-conservation checks).
 demandTotals :: Ledger -> Map Text Money
 demandTotals l =
@@ -259,6 +296,38 @@ demandTotals l =
     -- ids are "<demand>-<YYYY>-<MM>-<k>": three trailing segments
     demandOf (TransactionId t) = T.intercalate "-" (dropEnd 3 (T.splitOn "-" t))
     dropEnd k xs = take (length xs - k) xs
+
+-- | What each demand's generated total must be under a plan, computed from
+-- the scenario alone (occurrences × the amount of the chosen alternative or
+-- the baseline amount). Optional demand is absent.
+expectedDemandTotals :: Scenario -> Plan -> Map Text Money
+expectedDemandTotals s (Plan choices) =
+  Map.fromList
+    [ (dmId d, Money (moneyCurrency amt) (moneyMinorUnits amt * fromIntegral occurrences))
+    | d <- snDemands s
+    , Just base <- [demandBaseline (dmAmount d)]
+    , let choice = lookup (dmId d) [(dcDemand c, c) | c <- choices]
+          alt = choice >>= dcAlternative >>= \a -> find ((== a) . paId) (dmAlternatives d)
+          amt = maybe base paAmount alt
+          occurrences = length [() | m <- scenarioMonths s, applies (dmRecurrence d) m]
+    , occurrences > 0
+    ]
+  where
+    applies Monthly _ = True
+    applies (Once m) month = m == month
+
+-- | Demand conservation (ARCHITECTURE.md §4.1): a plan fulfils exactly the
+-- baseline's demand items — same demands, same occurrences — and each total
+-- equals the declared amount of the chosen (explicitly supplied) alternative.
+-- Batching, dates, and cards never change totals; alternatives change only
+-- how an item is paid.
+demandConserved :: Scenario -> Plan -> Map CardId Ledger -> Bool
+demandConserved s plan ledgers =
+  totals == expectedDemandTotals s plan
+    && Map.keysSet totals == Map.keysSet (expectedDemandTotals s (baselinePlan s))
+  where
+    totals = Map.unionsWith add (map demandTotals (Map.elems ledgers))
+    add a b = Money (moneyCurrency a) (moneyMinorUnits a + moneyMinorUnits b)
 
 data ScenarioComparisonError
   = ScenarioInvalid ScenarioError

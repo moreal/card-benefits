@@ -14,6 +14,7 @@ import CardEngine.Eval.Error (EvalError)
 import CardEngine.Eval.Evaluate
 import CardEngine.Eval.Result
 import CardEngine.Eval.Trace
+import CardEngine.Optimize
 import CardEngine.Scenario.Generate
 import CardEngine.Scenario.Types
 import CardEngine.Types.Ids
@@ -64,12 +65,47 @@ data ScenarioCase = ScenarioCase
   { scId :: Text
   , scPlanOverrides :: [DemandChoice]
   , scFeeMode :: Maybe FeeMode
-  , scExpected :: ExpectedComparison
+  , scExpected :: Maybe ExpectedComparison
+  , scOptimize :: Bool
+  , scExpectedOptimization :: Maybe ExpectedOptimization
   }
 
 instance FromJSON ScenarioCase where
   parseJSON = withObject "ScenarioCase" $ \o ->
-    ScenarioCase <$> o .: "id" <*> o .:? "plan_overrides" .!= [] <*> o .:? "fee_mode" <*> o .: "expected_comparison"
+    ScenarioCase
+      <$> o .: "id"
+      <*> o .:? "plan_overrides" .!= []
+      <*> o .:? "fee_mode"
+      <*> o .:? "expected_comparison"
+      <*> o .:? "optimize" .!= False
+      <*> o .:? "expected_optimization"
+
+data ExpectedOptimization = ExpectedOptimization
+  { eoImprovement :: Maybe Money
+  , eoImprovementPerMonth :: Maybe Money
+  , eoPlansEvaluated :: Maybe Int
+  , eoConserved :: Maybe Bool
+  , eoBaselineNet :: Maybe Money
+  , eoBestNet :: Maybe Money
+  , eoBestChoices :: [DemandChoice]
+  , eoStrategyKinds :: Maybe [Text]
+  , eoDemandTotals :: Maybe (Map.Map Text Money)
+  , eoAbsentDemands :: [Text]
+  }
+
+instance FromJSON ExpectedOptimization where
+  parseJSON = withObject "ExpectedOptimization" $ \o ->
+    ExpectedOptimization
+      <$> o .:? "improvement"
+      <*> o .:? "improvement_per_month"
+      <*> o .:? "plans_evaluated"
+      <*> o .:? "demand_conserved"
+      <*> o .:? "baseline_net"
+      <*> o .:? "best_net"
+      <*> o .:? "best_choices" .!= []
+      <*> o .:? "strategy_kinds"
+      <*> o .:? "demand_totals"
+      <*> o .:? "absent_demands" .!= []
 
 data ExpectedCard = ExpectedCard
   { ecCard :: CardId
@@ -253,15 +289,35 @@ scenarioCaseSpec scenario0 programs sc = describe ("case " <> T.unpack (scId sc)
       result = do
         ledger <- either (Left . show) Right (generateLedger scenario plan)
         either (Left . show) Right (compareCards (ComparisonEnvironment (scenarioEnvironment scenario) CompareVerifiedOnly) programs ledger)
-  case result of
-    Left err -> it "compares" $ expectationFailure err
-    Right r -> do
-      let ex = scExpected sc
+  case (scExpected sc, result) of
+    (Nothing, _) -> pure ()
+    (Just _, Left err) -> it "compares" $ expectationFailure err
+    (Just ex, Right r) -> do
       mapM_ (\w -> it "winner" $ crWinner r `shouldBe` Just w) (ecmWinner ex)
       mapM_ (\a -> it "advantage" $ crAdvantage r `shouldBe` Just a) (ecmAdvantage ex)
       mapM_ (\m -> it "months" $ crMonths r `shouldBe` m) (ecmMonths ex)
       it "orders cards by net value" $ map cmpCardId (crCards r) `shouldBe` map ecCard (ecmCards ex)
       mapM_ (cardExpectation r) (ecmCards ex)
+  case (scOptimize sc, scExpectedOptimization sc) of
+    (True, Just ex) -> case optimize defaultOptimizationEnvironment programs scenario of
+      Left err -> it "optimizes" $ expectationFailure (show err)
+      Right o -> do
+        it "never returns a plan worse than the baseline (dominance)" $
+          moneyMinorUnits (poNetValue (orBest o)) `shouldSatisfy` (>= moneyMinorUnits (poNetValue (orBaseline o)))
+        it "preserves required demand" $ do
+          orDemandConserved o `shouldBe` True
+          poConserved (orBaseline o) `shouldBe` True
+        mapM_ (\v -> it "improvement" $ orImprovement o `shouldBe` v) (eoImprovement ex)
+        mapM_ (\v -> it "improvement per month" $ orImprovementPerMonth o `shouldBe` v) (eoImprovementPerMonth ex)
+        mapM_ (\v -> it "plans evaluated" $ orPlansEvaluated o `shouldBe` v) (eoPlansEvaluated ex)
+        mapM_ (\v -> it "demand conserved flag" $ orDemandConserved o `shouldBe` v) (eoConserved ex)
+        mapM_ (\v -> it "baseline net" $ poNetValue (orBaseline o) `shouldBe` v) (eoBaselineNet ex)
+        mapM_ (\v -> it "best net" $ poNetValue (orBest o) `shouldBe` v) (eoBestNet ex)
+        mapM_ (\c -> it ("best plan choice for " <> T.unpack (dcDemand c)) $ [x | x <- planChoices (poPlan (orBest o)), dcDemand x == dcDemand c] `shouldBe` [c]) (eoBestChoices ex)
+        mapM_ (\ks -> it "strategy kinds" $ map ssKind (orStrategy o) `shouldBe` ks) (eoStrategyKinds ex)
+        mapM_ (\ts -> it "demand totals" $ Map.filterWithKey (\k _ -> Map.member k ts) (poDemandTotals (orBest o)) `shouldBe` ts) (eoDemandTotals ex)
+        mapM_ (\d -> it ("never spends optional demand " <> T.unpack d) $ Map.member d (poDemandTotals (orBest o)) `shouldBe` False) (eoAbsentDemands ex)
+    _ -> pure ()
   where
     cardExpectation r ec = describe (T.unpack (unCardId (ecCard ec))) $ do
       let found = [c | c <- crCards r, cmpCardId c == ecCard ec]

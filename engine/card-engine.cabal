@@ -43,6 +43,7 @@ library
     CardEngine.Eval.Result
     CardEngine.Eval.Trace
     CardEngine.Explain
+    CardEngine.Optimize
     CardEngine.Provenance.Verify
     CardEngine.Scenario.Generate
     CardEngine.Scenario.Types
@@ -82,6 +83,7 @@ test-suite spec
     CardEngine.Eval.PropertiesSpec
     CardEngine.Eval.StatefulSpec
     CardEngine.GoldenSpec
+    CardEngine.OptimizeSpec
     CardEngine.ProvenanceSpec
     CardEngine.ScenarioSpec
     EvalTestUtil

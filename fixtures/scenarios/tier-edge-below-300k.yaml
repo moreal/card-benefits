@@ -1,0 +1,37 @@
+# G10 fixture: monthly spend just below the first 국민행복 tier (₩300,000).
+# Spending ₩10,000 more would unlock a ₩10,000 monthly pool; the optimizer
+# must not create that spend. The optional Coupang demand is declared
+# optional_up_to and must never be spent by the engine.
+scenario_version: 1
+id: tier-edge-below-300k
+description: "₩290,000/month, ₩10,000 short of the first 국민행복 tier; includes an optional ₩50,000 demand that must not be spent."
+horizon:
+  start_month: 2025-03
+  months: 3
+warmup_months: 1
+fee_mode: existing_portfolio
+cards_owned: [shinhan-happy]
+fixed_demands:
+  - id: living
+    day_of_month: 10
+    amount: { KRW: 250000 }
+    merchant: general-living
+    category: general
+  - id: optional-coupang
+    display_name: 쿠팡 (있으면 좋은 것)
+    day_of_month: 12
+    amount: { optional_up_to: { KRW: 50000 } }
+    merchant: coupang
+flexible_demands:
+  - id: coupang-goods
+    day_of_month: 8
+    total_amount: { KRW: 40000 }
+    merchant: coupang
+    flexibility:
+      batching:
+        allowed: true
+        current_batches: 4
+        min_batches: 1
+        max_batches: 4
+      date_window:
+        days: 20

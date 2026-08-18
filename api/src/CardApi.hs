@@ -11,6 +11,7 @@ module CardApi
   , CompileRequest (..)
   , EvaluateRequest (..)
   , CompareRequest (..)
+  , OptimizeRequest (..)
   ) where
 
 import CardApi.Catalog
@@ -20,6 +21,7 @@ import CardEngine.Compile.Error (CompileError, CompileErrorKind (..), SpecPath (
 import CardEngine.Core.Program (CoreProgram (..))
 import CardEngine.Eval.Environment (EvalEnvironment, defaultEnvironment)
 import CardEngine.Eval.Evaluate (evaluate, evaluateVerified)
+import CardEngine.Optimize (OptimizationEnvironment (..), defaultOptimizationEnvironment, optimize)
 import CardEngine.Scenario.Generate (DemandChoice (..), Plan (..), baselinePlan, generateLedger, scenarioEnvironment, validateScenario)
 import CardEngine.Scenario.Types (Scenario (..))
 import CardEngine.Surface.Parse (parseSurfaceValue, parseSurfaceYaml)
@@ -148,6 +150,26 @@ instance FromJSON CompareRequest where
       <*> o .:? "plan_overrides" .!= []
       <*> o .:? "mode" .!= CompareExploratory
 
+-- | @POST /optimize@ body: the owned portfolio (card ids or inline specs), a
+-- scenario (inline or by id) whose @cards_owned@ must be in the portfolio,
+-- and options.
+data OptimizeRequest = OptimizeRequest
+  { oqCards :: [CardRef]
+  , oqScenario :: Maybe Scenario
+  , oqScenarioId :: Maybe Text
+  , oqVerifiedOnly :: Bool
+  , oqMaxPlans :: Maybe Int
+  }
+
+instance FromJSON OptimizeRequest where
+  parseJSON = withObject "OptimizeRequest" $ \o ->
+    OptimizeRequest
+      <$> o .: "cards"
+      <*> o .:? "scenario"
+      <*> o .:? "scenario_id"
+      <*> o .:? "verified_only" .!= True
+      <*> o .:? "max_plans"
+
 -- | Application without catalogs (inline specs only).
 app :: Application
 app = appWithCatalog emptyCatalog emptyScenarioCatalog
@@ -166,6 +188,7 @@ route catalog scenarios method path body
   | ["cards", cid] <- path = onlyGet (cardDetail (CardId cid))
   | path == ["evaluate"] = onlyPost evaluateHandler
   | path == ["compare"] = onlyPost compareHandler
+  | path == ["optimize"] = onlyPost optimizeHandler
   | path == ["scenarios"] = onlyGet (json status200 (object ["scenarios" .= [scenarioSummary sid p s | (sid, (p, s)) <- Map.toList (scenarioEntries scenarios)], "engine" .= versionInfo]))
   | ["scenarios", sid] <- path =
       onlyGet
@@ -264,6 +287,33 @@ route catalog scenarios method path body
                     , "engine" .= versionInfo
                     ]
                 )
+
+    optimizeHandler = case eitherDecode' body of
+      Left err -> badRequest err
+      Right oq -> case traverse resolveRef (oqCards oq) of
+        Left errs -> compileFailure errs
+        Right programs -> case scenarioFor (oqScenario oq) (oqScenarioId oq) of
+          Left msg -> json status422 (object ["status" .= ("failed" :: Text), "error" .= object ["code" .= ("invalid_scenario" :: Text), "message" .= msg], "engine" .= versionInfo])
+          Right s ->
+            let oenv = defaultOptimizationEnvironment{oeVerifiedOnly = oqVerifiedOnly oq, oeMaxPlans = maybe (oeMaxPlans defaultOptimizationEnvironment) id (oqMaxPlans oq)}
+             in case optimize oenv programs s of
+                  Left optErr -> json status422 (object ["status" .= ("failed" :: Text), "error" .= optErr, "engine" .= versionInfo])
+                  Right result ->
+                    json
+                      status200
+                      ( object
+                          [ "status" .= ("optimized" :: Text)
+                          , "optimization" .= result
+                          , "card_program_versions" .= [object ["card_id" .= cpCardId p, "version" .= cpVersion p] | p <- programs]
+                          , "engine" .= versionInfo
+                          ]
+                      )
+
+    scenarioFor :: Maybe Scenario -> Maybe Text -> Either Text Scenario
+    scenarioFor inline sid = case (inline, sid) of
+      (Just s, Nothing) -> Right s
+      (Nothing, Just i) -> maybe (Left ("unknown scenario " <> i)) (Right . snd) (lookupScenario i scenarios)
+      _ -> Left "provide exactly one of scenario, scenario_id"
 
     -- ledger + environment, from an explicit ledger or a generated scenario
     inputsFor :: CompareRequest -> Either Text (EvalEnvironment, Ledger)
