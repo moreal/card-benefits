@@ -41,6 +41,12 @@ export interface Provenance {
   status: string;
 }
 
+export interface EligibleTransactions {
+  period: string;
+  max_count: number | { tiered: unknown };
+  selection: string | { unresolved: unknown };
+}
+
 export interface SurfaceBenefit {
   id: string;
   display_name: string | null;
@@ -49,11 +55,8 @@ export interface SurfaceBenefit {
   limits: {
     per_transaction_reward: Money | null;
     per_period_reward: { period: string; max: Money } | null;
-    eligible_transactions: {
-      period: string;
-      max_count: number;
-      selection: string;
-    } | null;
+    /** One limit or several (e.g. 일 1회 + 월 5회); counts may be tiered objects. */
+    eligible_transactions: EligibleTransactions | EligibleTransactions[] | null;
   } | null;
   consumes_pool: string | null;
   provenance: Provenance[];

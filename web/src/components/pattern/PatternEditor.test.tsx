@@ -74,7 +74,9 @@ describe("PatternEditor", () => {
       ).toBeTruthy();
       expect(row.querySelector('button[aria-label="항목 삭제"]')).toBeTruthy();
     }
-    expect(screen.getByText(/월 합계 ≈ 894,890원/)).toBeTruthy();
+    expect(
+      container.querySelector(".pitems-head .total")?.textContent,
+    ).toContain("894,890원");
   });
 
   it("writes slider, number, count and toggle edits into the store", () => {
@@ -100,7 +102,7 @@ describe("PatternEditor", () => {
     expect(
       ps.pattern.items.find((i) => i.id === "online-shopping")?.count,
     ).toBe(6);
-    const night = row.querySelector(".toggle input") as HTMLInputElement;
+    const night = row.querySelector(".toggle-chip input") as HTMLInputElement;
     fireEvent.click(night);
     flush();
     expect(

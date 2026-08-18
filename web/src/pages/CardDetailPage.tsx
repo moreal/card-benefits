@@ -18,23 +18,90 @@ export function guessValue(u: { candidates: string[] }): unknown {
   return c;
 }
 
+const PERIOD_KO: Record<string, string> = {
+  calendar_month: "월",
+  calendar_day: "일",
+};
+
+function moneyLike(v: unknown): string {
+  return v && typeof v === "object" ? formatMoney(v as never) : String(v);
+}
+
+/** Human summary of a Surface benefit: reward, caps, counts, pool. */
 export function benefitSummary(b: SurfaceBenefit): string {
-  const reward =
-    "percentage_off" in b.reward
-      ? `${Number(b.reward.percentage_off) * 100}% off`
-      : "fixed_discount" in b.reward
-        ? `${formatMoney(b.reward.fixed_discount as never)} off`
-        : "fixed_cashback" in b.reward
-          ? `${formatMoney(b.reward.fixed_cashback as never)} cashback`
-          : "?";
-  const cap = b.limits?.per_transaction_reward
-    ? `, max ${formatMoney(b.limits.per_transaction_reward)}/tx`
-    : "";
-  const count = b.limits?.eligible_transactions
-    ? `, ${b.limits.eligible_transactions.max_count}×/month (${b.limits.eligible_transactions.selection})`
-    : "";
-  const pool = b.consumes_pool ? `, pool ${b.consumes_pool}` : "";
-  return `${reward}${cap}${count}${pool}`;
+  const r = b.reward;
+  let reward = "?";
+  if ("percentage_off" in r) reward = `${Number(r.percentage_off) * 100}% 할인`;
+  else if ("fixed_discount" in r)
+    reward = `${moneyLike(r.fixed_discount)} 할인`;
+  else if ("fixed_cashback" in r)
+    reward = `${moneyLike(r.fixed_cashback)} 캐시백`;
+  else if ("points_rate" in r) {
+    const pr = r.points_rate as { points: string; rate: number };
+    const pct = pr.rate * 100;
+    reward = `${Number.isInteger(pct) ? pct : pct.toFixed(1)}% 적립 (${pr.points})`;
+  } else if ("points_per_unit" in r) {
+    const pu = r.points_per_unit as {
+      points: string;
+      unit: unknown;
+      points_per_unit: number;
+    };
+    reward = `${moneyLike(pu.unit)}당 ${pu.points_per_unit}P (${pu.points})`;
+  } else if ("fixed_points" in r) {
+    const fp = r.fixed_points as { points: string; amount: number };
+    reward = `${fp.amount.toLocaleString("ko-KR")}P 적립 (${fp.points})`;
+  } else if ("points_rate_by_amount" in r) {
+    const pa = r.points_rate_by_amount as {
+      points: string;
+      tiers: { rate: number }[];
+    };
+    const rates = pa.tiers.map((t) => t.rate * 100);
+    reward = `건당 금액별 ${Math.min(...rates)}~${Math.max(...rates)}% 적립 (${pa.points})`;
+  }
+  const parts = [reward];
+  if (b.limits?.per_transaction_reward)
+    parts.push(`건당 최대 ${formatMoney(b.limits.per_transaction_reward)}`);
+  if (b.limits?.per_period_reward)
+    parts.push(
+      `${PERIOD_KO[b.limits.per_period_reward.period] ?? b.limits.per_period_reward.period} 최대 ${formatMoney(b.limits.per_period_reward.max)}`,
+    );
+  const et = b.limits?.eligible_transactions;
+  const counts = (Array.isArray(et) ? et : et ? [et] : []).map((e) => {
+    const n =
+      typeof e.max_count === "number" ? `${e.max_count}회` : "실적별 횟수";
+    const sel =
+      typeof e.selection === "string" ? e.selection : "선택 기준 미정";
+    return `${PERIOD_KO[e.period] ?? e.period} ${n} (${sel})`;
+  });
+  parts.push(...counts);
+  if (b.consumes_pool) parts.push(`풀: ${b.consumes_pool}`);
+  return parts.join(" · ");
+}
+
+/** Readable capacity of a shared pool (tiered by a spend metric, or flat). */
+export function poolCapacity(capacity: unknown): string {
+  if (!capacity || typeof capacity !== "object") return String(capacity);
+  const c = capacity as {
+    tiered?: {
+      metric: string;
+      tiers: {
+        min_inclusive?: unknown;
+        max_exclusive?: unknown;
+        value: unknown;
+      }[];
+    };
+  };
+  if (c.tiered) {
+    const tiers = c.tiered.tiers
+      .map((t) => {
+        const lo = t.min_inclusive ? moneyLike(t.min_inclusive) : "0";
+        const hi = t.max_exclusive ? `~${moneyLike(t.max_exclusive)}` : "~";
+        return `${lo}${hi}: ${moneyLike(t.value)}`;
+      })
+      .join(" · ");
+    return `${c.tiered.metric} 기준 — ${tiers}`;
+  }
+  return moneyLike(capacity);
 }
 
 export function CardDetailPage() {
@@ -170,7 +237,7 @@ export function CardDetailPage() {
             {(p) => (
               <li>
                 {p.display_name ?? p.id}{" "}
-                <span class="muted">{JSON.stringify(p.capacity)}</span>
+                <span class="muted">{poolCapacity(p.capacity)}</span>
               </li>
             )}
           </For>

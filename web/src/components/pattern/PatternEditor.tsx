@@ -2,7 +2,7 @@ import { createSignal, For, Show } from "solid-js";
 
 import { PatternItemRow } from "~/components/pattern/PatternItemRow";
 import { SettingsPanel } from "~/components/pattern/SettingsPanel";
-import { GROUPS, TEMPLATES } from "~/pattern/catalog";
+import { GROUPS, PRESETS, TEMPLATES } from "~/pattern/catalog";
 import { won } from "~/pattern/format";
 import { monthlyTotalKrw, templateOf } from "~/pattern/model";
 import { usePattern } from "~/state/pattern";
@@ -16,19 +16,42 @@ export function PatternEditor(props: { cards: CardSummary[] }) {
   );
   const itemsIn = (group: string) =>
     ps.pattern.items.filter((i) => templateOf(i).group === group);
+  const firstPreset = PRESETS[0];
   return (
     <>
       <SettingsPanel cards={props.cards} />
       <div class="pitems">
         <div class="pitems-head">
           <h3>소비 항목</h3>
-          <span class="muted">
-            월 합계 ≈ {won(monthlyTotalKrw(ps.pattern))}
+          <span class="total num">
+            월 합계 ≈ <b>{won(monthlyTotalKrw(ps.pattern))}</b>
           </span>
         </div>
         <Show
           when={ps.pattern.items.length > 0}
-          fallback={<p class="muted">항목이 없습니다. 아래에서 추가하세요.</p>}
+          fallback={
+            <div class="empty-state enter">
+              <p>
+                아직 소비 항목이 없습니다. 예시 패턴으로 시작하거나 항목을 하나
+                추가해 보세요.
+              </p>
+              <div class="actions" style={{ "justify-content": "center" }}>
+                <Show when={firstPreset}>
+                  {(preset) => (
+                    <button
+                      class="primary"
+                      onClick={() => ps.loadPreset(preset().id)}
+                    >
+                      {preset().name} 불러오기
+                    </button>
+                  )}
+                </Show>
+                <button onClick={() => ps.addItem(kindToAdd())}>
+                  + 항목 추가
+                </button>
+              </div>
+            </div>
+          }
         >
           <For each={GROUPS}>
             {(group) => (
@@ -46,6 +69,7 @@ export function PatternEditor(props: { cards: CardSummary[] }) {
         <div class="add-item">
           <select
             value={kindToAdd()}
+            aria-label="추가할 항목"
             onChange={(e) => setKindToAdd(e.currentTarget.value)}
           >
             <For each={TEMPLATES}>
@@ -55,7 +79,7 @@ export function PatternEditor(props: { cards: CardSummary[] }) {
                 </option>
               )}
             </For>
-          </select>{" "}
+          </select>
           <button onClick={() => ps.addItem(kindToAdd())}>+ 항목 추가</button>
         </div>
       </div>

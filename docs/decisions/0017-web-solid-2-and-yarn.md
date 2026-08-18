@@ -52,6 +52,29 @@ Structure (portone-style)
   `range/colors`) are unchanged and keep their unit tests; the old string-render
   tests became component tests.
 
+Design system (Emil Kowalski's design-engineering rules)
+
+- `web/src/style.css` is token-first: a cool-grey numeric scale flipped for
+  dark mode, alpha borders (`box-shadow: 0 0 0 1px`) instead of solid ones,
+  hairline dividers on retina, radius/shadow/weight tokens, and motion tokens
+  (strong `ease-out` for entrances, `ease-in-out` for on-screen movement,
+  ≤320 ms). Only `transform`/`opacity` animate; every animation has a
+  `prefers-reduced-motion` variant (opacity-only or none).
+- Controls: 44 px hit areas on touch (`icon-btn::before`, `pointer: coarse`
+  sizing), 16 px inputs on touch to avoid iOS zoom, labelled checkboxes drawn
+  as pill "toggle chips", unit suffixes positioned over the field, styled
+  range sliders with a filled track, `:focus-visible` rings, press feedback
+  (`scale(0.97)`), hover only under `(hover: hover) and (pointer: fine)`,
+  tabular numbers everywhere a value changes, no font-weight change on active
+  states (nav uses a sliding underline).
+- Results: sticky, translucent verdict card that follows the reader down the
+  editor; ranking bars animate with `scaleX` (composite-only) and re-ranks
+  glide through the View Transitions API (`::view-transition` keeps the page
+  interactive; skipped under reduced motion or when unsupported); a skeleton
+  holds the panel's shape on first load and a thin indeterminate line marks
+  recomputation (`aria-live="polite"`); one-time entrances use
+  `@starting-style`.
+
 ## Consequences
 
 - `make test-web` / `make lint` call `yarn`; CI runs `corepack enable` then

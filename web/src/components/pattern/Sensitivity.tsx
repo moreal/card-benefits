@@ -48,7 +48,7 @@ export function Sensitivity(props: {
               if (id) props.onRun(id);
             }}
           >
-            구간 분석
+            {busy() ? "분석 중…" : "구간 분석"}
           </button>
         </div>
         <div class="sens-out">

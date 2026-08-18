@@ -17,7 +17,10 @@ export function App(props: { history?: RouterHistory }) {
           {(route) => (
             <>
               <Header />
-              <main class={{ wide: route.location.pathname === "/pattern" }}>
+              <main
+                id="content"
+                class={{ wide: route.location.pathname === "/pattern" }}
+              >
                 <Errored
                   fallback={(err, reset) => (
                     <ErrorPanel error={err()} onRetry={reset} />

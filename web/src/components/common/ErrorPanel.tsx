@@ -7,7 +7,7 @@ export function ErrorPanel(props: {
   const message = () =>
     props.error instanceof Error ? props.error.message : String(props.error);
   return (
-    <div class="card">
+    <div class="card error-panel" role="alert">
       <h3>{props.title ?? "Something went wrong"}</h3>
       <pre class="error">{message()}</pre>
       <p class="muted">

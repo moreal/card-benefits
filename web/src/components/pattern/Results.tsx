@@ -33,20 +33,29 @@ export function Results(props: {
     <Show
       when={props.results}
       fallback={
-        <div class="card">
-          <p class="muted">
-            소비 항목이 하나도 없거나 비교할 카드가 없습니다 — 항목을 추가하거나
-            예시 패턴을 고르고, 조건에서 카드를 선택하세요.
+        <div class="empty-state enter">
+          <p>
+            비교할 것이 아직 없습니다 — 왼쪽에서 예시 패턴을 고르거나 소비
+            항목을 추가하고, 조건에서 카드를 한 장 이상 선택하세요.
           </p>
         </div>
       }
     >
       {(r) => (
-        <>
-          <div class={["results-status", { stale: props.pending }]}>
-            {props.pending
-              ? "다시 계산 중…"
-              : `${r().months}개월 기준 · 엔진이 계산한 결과`}
+        <div class="enter">
+          <div
+            class={["results-status", { stale: props.pending }]}
+            role="status"
+            aria-live="polite"
+            aria-busy={props.pending ? "true" : "false"}
+          >
+            <Show
+              when={props.pending}
+              fallback={<>{r().months}개월 기준 · 엔진이 계산한 결과</>}
+            >
+              <span>다시 계산 중…</span>
+              <span class="progress-line" aria-hidden="true" />
+            </Show>
           </div>
           <Verdict cards={r().cards} months={r().months} winner={r().winner} />
           <Ranking cards={r().cards} months={r().months} />
@@ -64,7 +73,7 @@ export function Results(props: {
             cards={r().cards}
             onSendToScenario={props.onSendToScenario}
           />
-        </>
+        </div>
       )}
     </Show>
   );

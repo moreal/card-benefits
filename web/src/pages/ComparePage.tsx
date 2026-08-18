@@ -91,7 +91,7 @@ function CardExplanation(props: { card: CardComparison }) {
       </Show>
       <ul class="explanation">
         <For each={props.card.explanation}>
-          {(l) => <li class={l.kind}>{l.text}</li>}
+          {(l) => <li class={l.kind}>{l.text.replace(/^- /, "")}</li>}
         </For>
       </ul>
       <details>

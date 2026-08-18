@@ -21,7 +21,9 @@ export function Details(props: {
               {c.name} — 엔진 설명
             </summary>
             <ul class="explanation">
-              <For each={c.explanation}>{(line) => <li>{line}</li>}</For>
+              <For each={c.explanation}>
+                {(line) => <li>{line.replace(/^- /, "")}</li>}
+              </For>
             </ul>
             <Show when={!c.valuationConsistent}>
               <p class="muted">

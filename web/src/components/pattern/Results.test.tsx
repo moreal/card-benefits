@@ -95,6 +95,6 @@ describe("Results", () => {
 
   it("explains an empty result instead of a blank panel", () => {
     const { container } = mount({ results: null });
-    expect(container.textContent).toContain("소비 항목이 하나도 없거나");
+    expect(container.textContent).toContain("비교할 것이 아직 없습니다");
   });
 });

@@ -16,22 +16,32 @@ const NAV: { href: string; label: string }[] = [
 export function Header() {
   const engine = useEngine();
   return (
-    <header>
-      <h1>Card Benefit Analysis</h1>
-      <nav>
-        <For each={NAV}>
-          {(n) => (
-            <Link href={n.href} exact={n.href !== "/cards"}>
-              {n.label}
-            </Link>
-          )}
-        </For>
-      </nav>
-      <span class="version">
-        <Errored fallback={<>engine unavailable — start card-api</>}>
-          <Loading fallback={<>…</>}>{formatVersion(engine.version())}</Loading>
-        </Errored>
-      </span>
-    </header>
+    <>
+      <a class="skip-link" href="#content">
+        본문으로 건너뛰기
+      </a>
+      <header class="site-header">
+        <h1>
+          <span class="mark" aria-hidden="true" />
+          Card Benefit Analysis
+        </h1>
+        <nav class="site-nav" aria-label="주요 메뉴">
+          <For each={NAV}>
+            {(n) => (
+              <Link href={n.href} exact={n.href !== "/cards"}>
+                {n.label}
+              </Link>
+            )}
+          </For>
+        </nav>
+        <span class="version">
+          <Errored fallback={<>engine unavailable — start card-api</>}>
+            <Loading fallback={<>…</>}>
+              {formatVersion(engine.version())}
+            </Loading>
+          </Errored>
+        </span>
+      </header>
+    </>
   );
 }

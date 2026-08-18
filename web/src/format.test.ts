@@ -25,3 +25,10 @@ describe("statusLabel", () => {
     expect(statusLabel(null)).toBe("Not compiled");
   });
 });
+
+describe("formatMoney points", () => {
+  it("formats point programmes as whole units", () => {
+    expect(formatMoney({ "POINTS:mysh": 5000 })).toBe("5,000P");
+    expect(formatMoney({ "POINTS:kal-miles": 2000 })).toBe("2,000 마일");
+  });
+});

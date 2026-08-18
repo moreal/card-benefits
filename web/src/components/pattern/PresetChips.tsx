@@ -10,7 +10,7 @@ export function PresetChips() {
   return (
     <>
       <div class="presets">
-        <span class="muted">예시 패턴:</span>
+        <span class="label">예시 패턴</span>
         <For each={PRESETS}>
           {(preset) => (
             <button
@@ -28,7 +28,7 @@ export function PresetChips() {
       </div>
       <Show when={current()}>
         {(preset) => (
-          <p class="preset-desc muted">
+          <p class="preset-desc enter-fast">
             {preset().description}
             <Show when={preset().source}>
               {(src) => <span class="src"> ({src()})</span>}

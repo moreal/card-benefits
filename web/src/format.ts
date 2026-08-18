@@ -4,6 +4,11 @@ import type { Money } from "./types";
 export function formatMoney(m: Money | null | undefined): string {
   if (!m) return "—";
   const [currency, amount] = Object.entries(m)[0] ?? ["KRW", 0];
+  if (currency.startsWith("POINTS:")) {
+    // Point programmes are whole units: "5,000P", "2,000 마일".
+    const suffix = currency === "POINTS:kal-miles" ? " 마일" : "P";
+    return `${amount < 0 ? "-" : ""}${Math.abs(amount).toLocaleString("en-US")}${suffix}`;
+  }
   const symbol =
     currency === "KRW" ? "₩" : currency === "USD" ? "$" : `${currency} `;
   const abs = Math.abs(amount);

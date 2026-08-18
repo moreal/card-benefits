@@ -23,6 +23,7 @@ import {
   Results,
   type SensitivityState,
 } from "~/components/pattern/Results";
+import { ResultsSkeleton } from "~/components/pattern/ResultsSkeleton";
 import { itemMatrix, summarizeCards } from "~/pattern/analyze";
 import {
   itemMonthlyKrw,
@@ -141,7 +142,7 @@ export function PatternPage() {
       <section class="pattern-page">
         <div class="pattern-head">
           <h2>내 소비 패턴으로 카드 고르기</h2>
-          <p class="muted">
+          <p class="lede">
             항목별 월 사용액·결제 횟수·결제 방식을 조절하면 엔진이 카드별
             순가치를 다시 계산합니다. 예시 패턴은 저장소의 골든 시나리오(G7 AI
             구독 가구, G10 실적 경계)에서 가져왔고, 카드 규칙은 검증된 Surface
@@ -171,7 +172,7 @@ export function PatternPage() {
                 />
               )}
             >
-              <Loading fallback={<p class="muted">계산 중…</p>}>
+              <Loading fallback={<ResultsSkeleton />}>
                 <Results
                   results={results()}
                   pending={isPending(() => comparison())}
