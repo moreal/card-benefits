@@ -1020,6 +1020,11 @@ svg text {
     grid-template-columns: 1fr;
     gap: 1.25rem;
   }
+  /* Single column: the editor sits above the results, so a sticky verdict
+     would only steal viewport height. */
+  .verdict {
+    position: static;
+  }
 }
 
 /* Settings */
