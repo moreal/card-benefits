@@ -44,6 +44,7 @@ data GoldenFile = GoldenFile
   , gfScenario :: Maybe FilePath
   , gfCards :: [FilePath]
   , gfExpectedStatus :: Maybe VerificationStatus
+  , gfAssumptions :: [Assumption]
   , gfCases :: [GoldenCase]
   , gfScenarioCases :: [ScenarioCase]
   }
@@ -58,6 +59,7 @@ instance FromJSON GoldenFile where
       <*> pure scenario
       <*> o .:? "cards" .!= []
       <*> o .:? "expected_program_status"
+      <*> o .:? "assumptions" .!= []
       <*> (if isNothing scenario then o .: "cases" else pure [])
       <*> (if isJust scenario then o .: "cases" else pure [])
 
@@ -200,6 +202,8 @@ data Expected = Expected
   { exGross :: Maybe Money
   , exDiscounts :: Maybe Money
   , exCashback :: Maybe Money
+  , exPointsEarned :: Maybe (Map PointsId Integer)
+  , exPointsValue :: Maybe Money
   , exCardFees :: Maybe Money
   , exForeignFees :: Maybe Money
   , exNet :: Maybe Money
@@ -217,6 +221,8 @@ instance FromJSON Expected where
       <$> o .:? "gross_rewards"
       <*> o .:? "discounts"
       <*> o .:? "cashback"
+      <*> o .:? "points_earned"
+      <*> o .:? "points_value"
       <*> o .:? "card_fees"
       <*> o .:? "foreign_fees"
       <*> o .:? "net_card_value"
@@ -257,7 +263,7 @@ goldenFileSpec path = do
 ledgerGolden :: GoldenFile -> FilePath -> Spec
 ledgerGolden g cardPath = do
   card <- runIO (loadSurfaceFixture cardPath)
-  let compiled = compile defaultCompileOptions card
+  let compiled = compile (CompileOptions (gfAssumptions g)) card
   it "compiles the card fixture" $
     either (expectationFailure . show) (const (pure ())) compiled
   case compiled of
@@ -365,6 +371,8 @@ goldenCaseSpec program gc = describe ("case " <> T.unpack (gcId gc)) $ do
       check "gross rewards" evGrossRewards (exGross ex)
       check "discounts" evDiscounts (exDiscounts ex)
       check "cashback" evCashback (exCashback ex)
+      check "points earned" evPointsEarned (exPointsEarned ex)
+      check "points value" evPointsValue (exPointsValue ex)
       check "card fees" evCardFees (exCardFees ex)
       check "foreign fees" evForeignFees (exForeignFees ex)
       check "net card value" evNetCardValue (exNet ex)

@@ -19,7 +19,7 @@ import CardApi.Catalog
 import CardEngine.Analyze.Range (RangeOptions (..), RangeParameter, analyzeRange1D, analyzeRange2D, defaultRangeOptions)
 import CardEngine.Compare (ComparisonEnvironment (..), ComparisonMode (..), compareCards)
 import CardEngine.Compile (Assumption, CompileOptions (..), compile)
-import CardEngine.Compile.Error (CompileError, CompileErrorKind (..), SpecPath (..), mkError)
+import CardEngine.Compile.Error (CompileError (..), CompileErrorKind (..), SpecPath (..), errorCode, mkError)
 import CardEngine.Core.Program (CoreProgram (..))
 import CardEngine.Eval.Environment (EvalEnvironment, defaultEnvironment)
 import CardEngine.Eval.Evaluate (evaluate, evaluateVerified)
@@ -27,6 +27,7 @@ import CardEngine.Optimize (OptimizationEnvironment (..), defaultOptimizationEnv
 import CardEngine.Provenance.Verify (ProvenanceIssue (..))
 import CardEngine.Scenario.Generate (DemandChoice (..), Plan (..), baselinePlan, generateLedger, scenarioEnvironment, validateScenario)
 import CardEngine.Scenario.Types (Scenario (..))
+import CardEngine.Surface.Json (UnresolvedReason (..))
 import CardEngine.Surface.Parse (parseSurfaceValue, parseSurfaceYaml)
 import CardEngine.Surface.Types (CardMeta (..), SurfaceCard (..))
 import CardEngine.Types.Ids (CardId (..))
@@ -238,9 +239,26 @@ route catalog scenarios method path body
         , "verification_status" .= either (const Nothing) (Just . cpStatus) (ceProgram e)
         , "card_program_version" .= either (const Nothing) (Just . cpVersion) (ceProgram e)
         , "compiled" .= either (const False) (const True) (ceProgram e)
+        , "needs_assumptions" .= needsAssumptions e
+        , "unresolved" .= unresolvedOf e
         , "source_status" .= sourceStatus e
         , "provenance_issues" .= map issueJson (ceProvenanceIssues e)
         ]
+
+    -- a card whose only compile errors are unresolved values compiles once the
+    -- caller supplies assumptions for those paths
+    needsAssumptions e = case ceProgram e of
+      Left errs -> not (null errs) && all ((== "unresolved_source_value") . errorCode . ceKind) errs
+      Right _ -> False
+    unresolvedOf e = case ceProgram e of
+      Left errs -> [object ["path" .= cePath er, "reason" .= reasonOf (ceKind er), "candidates" .= candidatesOf (ceKind er)] | er <- errs, errorCode (ceKind er) == "unresolved_source_value"]
+      Right _ -> []
+    reasonOf = \case
+      UnresolvedSourceValue r -> urReason r
+      _ -> ""
+    candidatesOf = \case
+      UnresolvedSourceValue r -> urCandidates r
+      _ -> []
 
     -- "current" when every snapshot matches its recorded hash and every
     -- verified excerpt is found; "outdated_or_missing_source" otherwise
@@ -258,6 +276,8 @@ route catalog scenarios method path body
               , "program" .= either (const Nothing) Just (ceProgram e)
               , "compile_errors" .= either id (const []) (ceProgram e)
               , "verification_status" .= either (const Nothing) (Just . cpStatus) (ceProgram e)
+              , "needs_assumptions" .= needsAssumptions e
+              , "unresolved" .= unresolvedOf e
               , "source_status" .= sourceStatus e
               , "provenance_issues" .= map issueJson (ceProvenanceIssues e)
               , "engine" .= versionInfo

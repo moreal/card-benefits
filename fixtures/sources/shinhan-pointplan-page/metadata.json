@@ -1,0 +1,12 @@
+{
+  "source_id": "shinhan-pointplan-page",
+  "url": "https://www.shinhancard.com/pconts/html/card/apply/credit/1226113_2207.html",
+  "fetched_at": "2026-08-18T13:09:29Z",
+  "http_status": 200,
+  "content_type": "text/html",
+  "content_hash": "sha256:b83e9286c9dd817771515a18ace784da82b0c8fd07979eedc83c32b628b6219e",
+  "bytes": 48363,
+  "snapshot_path": "fixtures/sources/shinhan-pointplan-page/snapshot.html",
+  "user_agent": "card-benefits-snapshot/0.1 (+https://github.com/moreal/card-benefits)",
+  "note": "Official product page for 신한카드 Point Plan."
+}

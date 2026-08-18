@@ -1,0 +1,419 @@
+{
+  "id": "G13",
+  "title": "Mr.Life: daily counts, night window, weekend, three tiered pools",
+  "description": "Previous-month spend 550,000 → bill pool 7,000 / TIME pool 20,000 / weekend pool 7,000. Two bills posted the same day: only the first is discounted (일 1회). Convenience store twice the same day: second denied. Coupang at 22:30 discounted (Night 21:00–09:00), at 10:00 not. Emart on Saturday discounted, on Monday not. Taxi Sunday 23:30 discounted. Ordering and daily buckets follow the posted (매입) date; time windows follow the approval time.",
+  "card": "cards/shinhan-mrlife.yaml",
+  "expected_program_status": "verified",
+  "cases": [
+    {
+      "id": "mixed-week",
+      "environment": {
+        "analysis_period": {
+          "from": "2025-03",
+          "to": "2025-03"
+        },
+        "fee_mode": "existing_portfolio",
+        "metric_overrides": {
+          "previous-month-spend": {
+            "2025-02": {
+              "KRW": 550000
+            }
+          }
+        }
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t1",
+              "occurred_at": "2025-03-05T09:00:00+09:00",
+              "merchant": "kepco",
+              "billed_amount": {
+                "KRW": 80000
+              },
+              "category": "electricity",
+              "posted_at": "2025-03-07T09:00:00+09:00"
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t2",
+              "occurred_at": "2025-03-05T09:30:00+09:00",
+              "merchant": "skt",
+              "billed_amount": {
+                "KRW": 60000
+              },
+              "category": "telecom",
+              "posted_at": "2025-03-07T09:30:00+09:00"
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t3",
+              "occurred_at": "2025-03-06T22:00:00+09:00",
+              "merchant": "cu",
+              "billed_amount": {
+                "KRW": 8000
+              },
+              "category": "convenience_store",
+              "posted_at": "2025-03-08T22:00:00+09:00"
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t4",
+              "occurred_at": "2025-03-06T23:00:00+09:00",
+              "merchant": "cu",
+              "billed_amount": {
+                "KRW": 8000
+              },
+              "category": "convenience_store",
+              "posted_at": "2025-03-08T23:00:00+09:00"
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t5",
+              "occurred_at": "2025-03-06T22:30:00+09:00",
+              "merchant": "coupang",
+              "billed_amount": {
+                "KRW": 15000
+              },
+              "posted_at": "2025-03-08T22:30:00+09:00"
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t6",
+              "occurred_at": "2025-03-06T10:00:00+09:00",
+              "merchant": "coupang",
+              "billed_amount": {
+                "KRW": 15000
+              },
+              "posted_at": "2025-03-08T10:00:00+09:00"
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t7",
+              "occurred_at": "2025-03-08T12:00:00+09:00",
+              "merchant": "emart",
+              "billed_amount": {
+                "KRW": 60000
+              },
+              "posted_at": "2025-03-10T12:00:00+09:00"
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t8",
+              "occurred_at": "2025-03-10T12:00:00+09:00",
+              "merchant": "emart",
+              "billed_amount": {
+                "KRW": 60000
+              },
+              "posted_at": "2025-03-12T12:00:00+09:00"
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t9",
+              "occurred_at": "2025-03-09T23:30:00+09:00",
+              "merchant": "kakao-taxi",
+              "billed_amount": {
+                "KRW": 12000
+              },
+              "category": "taxi",
+              "posted_at": "2025-03-11T23:30:00+09:00"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "gross_rewards": {
+          "KRW": 12800
+        },
+        "card_fees": {
+          "KRW": 0
+        },
+        "net_card_value": {
+          "KRW": 12800
+        },
+        "rewards": [
+          {
+            "transaction_id": "t1",
+            "rule_id": "monthly-bills",
+            "amount": {
+              "KRW": 5000
+            },
+            "raw_reward": {
+              "KRW": 8000
+            }
+          },
+          {
+            "transaction_id": "t3",
+            "rule_id": "time-convenience-store",
+            "amount": {
+              "KRW": 800
+            }
+          },
+          {
+            "transaction_id": "t5",
+            "rule_id": "night-online-shopping",
+            "amount": {
+              "KRW": 1000
+            },
+            "raw_reward": {
+              "KRW": 1500
+            }
+          },
+          {
+            "transaction_id": "t7",
+            "rule_id": "weekend-mart",
+            "amount": {
+              "KRW": 5000
+            },
+            "raw_reward": {
+              "KRW": 6000
+            }
+          },
+          {
+            "transaction_id": "t9",
+            "rule_id": "night-taxi",
+            "amount": {
+              "KRW": 1000
+            },
+            "raw_reward": {
+              "KRW": 1200
+            }
+          }
+        ],
+        "outcomes": [
+          {
+            "transaction_id": "t2",
+            "rule_id": "monthly-bills",
+            "reason": "eligible_transaction_count_exhausted",
+            "position": 2,
+            "limit": 1
+          },
+          {
+            "transaction_id": "t4",
+            "rule_id": "time-convenience-store",
+            "reason": "eligible_transaction_count_exhausted",
+            "position": 2,
+            "limit": 1
+          },
+          {
+            "transaction_id": "t6",
+            "rule_id": "night-online-shopping",
+            "reason": "not_matched"
+          },
+          {
+            "transaction_id": "t8",
+            "rule_id": "weekend-mart",
+            "reason": "not_matched"
+          }
+        ],
+        "periods": [
+          {
+            "period": "2025-03",
+            "gross_rewards": {
+              "KRW": 12800
+            },
+            "pools": [
+              {
+                "pool_id": "monthly-bill-limit",
+                "used": {
+                  "KRW": 5000
+                },
+                "capacity": {
+                  "KRW": 7000
+                }
+              },
+              {
+                "pool_id": "time-limit",
+                "used": {
+                  "KRW": 2800
+                },
+                "capacity": {
+                  "KRW": 20000
+                }
+              },
+              {
+                "pool_id": "weekend-limit",
+                "used": {
+                  "KRW": 5000
+                },
+                "capacity": {
+                  "KRW": 7000
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "below-first-tier",
+      "environment": {
+        "analysis_period": {
+          "from": "2025-03",
+          "to": "2025-03"
+        },
+        "fee_mode": "existing_portfolio",
+        "metric_overrides": {
+          "previous-month-spend": {
+            "2025-02": {
+              "KRW": 250000
+            }
+          }
+        }
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t1",
+              "occurred_at": "2025-03-05T09:00:00+09:00",
+              "merchant": "kepco",
+              "billed_amount": {
+                "KRW": 80000
+              },
+              "category": "electricity",
+              "posted_at": "2025-03-07T09:00:00+09:00"
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t2",
+              "occurred_at": "2025-03-05T09:30:00+09:00",
+              "merchant": "skt",
+              "billed_amount": {
+                "KRW": 60000
+              },
+              "category": "telecom",
+              "posted_at": "2025-03-07T09:30:00+09:00"
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t3",
+              "occurred_at": "2025-03-06T22:00:00+09:00",
+              "merchant": "cu",
+              "billed_amount": {
+                "KRW": 8000
+              },
+              "category": "convenience_store",
+              "posted_at": "2025-03-08T22:00:00+09:00"
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t4",
+              "occurred_at": "2025-03-06T23:00:00+09:00",
+              "merchant": "cu",
+              "billed_amount": {
+                "KRW": 8000
+              },
+              "category": "convenience_store",
+              "posted_at": "2025-03-08T23:00:00+09:00"
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t5",
+              "occurred_at": "2025-03-06T22:30:00+09:00",
+              "merchant": "coupang",
+              "billed_amount": {
+                "KRW": 15000
+              },
+              "posted_at": "2025-03-08T22:30:00+09:00"
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t6",
+              "occurred_at": "2025-03-06T10:00:00+09:00",
+              "merchant": "coupang",
+              "billed_amount": {
+                "KRW": 15000
+              },
+              "posted_at": "2025-03-08T10:00:00+09:00"
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t7",
+              "occurred_at": "2025-03-08T12:00:00+09:00",
+              "merchant": "emart",
+              "billed_amount": {
+                "KRW": 60000
+              },
+              "posted_at": "2025-03-10T12:00:00+09:00"
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t8",
+              "occurred_at": "2025-03-10T12:00:00+09:00",
+              "merchant": "emart",
+              "billed_amount": {
+                "KRW": 60000
+              },
+              "posted_at": "2025-03-12T12:00:00+09:00"
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t9",
+              "occurred_at": "2025-03-09T23:30:00+09:00",
+              "merchant": "kakao-taxi",
+              "billed_amount": {
+                "KRW": 12000
+              },
+              "category": "taxi",
+              "posted_at": "2025-03-11T23:30:00+09:00"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "gross_rewards": {
+          "KRW": 0
+        },
+        "outcomes": [
+          {
+            "transaction_id": "t1",
+            "rule_id": "monthly-bills",
+            "reason": "pool_exhausted"
+          },
+          {
+            "transaction_id": "t7",
+            "rule_id": "weekend-mart",
+            "reason": "pool_exhausted"
+          }
+        ]
+      }
+    }
+  ]
+}

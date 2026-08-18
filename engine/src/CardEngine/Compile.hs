@@ -407,23 +407,26 @@ compileRule ctx card b =
     countLimits :: V ([CountLimit], Applied)
     countLimits =
       let cls = maybe [] slEligibleTransactions lim
-          base = p /. "limits" /. "eligible_transactions"
+          base0 = p /. "limits" /. "eligible_transactions"
+          -- with several limits, paths carry the period so assumptions can target one of them
+          baseFor c = if length cls > 1 then base0 /. periodKey (sclPeriod c) else base0
           -- an unresolved date basis is already reported as unresolved_source_value
           -- (or resolved by an assumption); only a missing field is this error
           dateBasisKnown = case cmDateBasis (scCard card) of
             Just _ -> True
             Nothing -> False
           periods = map sclPeriod cls
-          dupErrs = [mkError base (DuplicateCountLimitPeriod (T.pack (show per))) | (i, per) <- zip [0 :: Int ..] periods, per `elem` take i periods]
+          dupErrs = [mkError base0 (DuplicateCountLimitPeriod (T.pack (show per))) | (i, per) <- zip [0 :: Int ..] periods, per `elem` take i periods]
           one c =
-            (\(n, a1) (sel, a2) -> (CountLimit (sclPeriod c) n sel, a1 <> a2))
-              <$> (resolve ctx (base /. "max_count") (sclMaxCount c) `andThen` compileCountSpec (base /. "max_count"))
-              <*> ( case sclSelection c of
-                      Nothing -> failV (base /. "selection") MissingSelectionPolicy
-                      Just selR ->
-                        resolve ctx (base /. "selection") selR `andThen` \sel ->
-                          checks [mkError (base /. "selection") MissingDateBasisForChronologicalRule | sel == Chronological, not dateBasisKnown] (pure sel)
-                  )
+            let base = baseFor c
+             in (\(n, a1) (sel, a2) -> (CountLimit (sclPeriod c) n sel, a1 <> a2))
+                  <$> (resolve ctx (base /. "max_count") (sclMaxCount c) `andThen` compileCountSpec (base /. "max_count"))
+                  <*> ( case sclSelection c of
+                          Nothing -> failV (base /. "selection") MissingSelectionPolicy
+                          Just selR ->
+                            resolve ctx (base /. "selection") selR `andThen` \sel ->
+                              checks [mkError (base /. "selection") MissingDateBasisForChronologicalRule | sel == Chronological, not dateBasisKnown] (pure sel)
+                      )
        in checks dupErrs ((\xs -> (map fst xs, concatMap snd xs)) <$> traverse one cls)
 
     compileCountSpec path = \case
@@ -491,6 +494,12 @@ compileReward ctx p = \case
       currencyErrors ctx path (concat [srtMinInclusive t : maybe [] pure (srtMaxExclusive t) | t <- tiers])
         <> [mkError path (InvalidPercentage (srtRate t)) | t <- tiers, unRate (srtRate t) < 0 || unRate (srtRate t) > 1]
         <> tierErrors path [SurfaceTier (srtMinInclusive t) (srtMaxExclusive t) (zeroMoney (ctxCurrency ctx)) | t <- tiers]
+
+-- | Path segment naming a count-limit period.
+periodKey :: Period -> Text
+periodKey = \case
+  CalendarMonth -> "calendar_month"
+  CalendarDay -> "calendar_day"
 
 -- | Currency a surface reward pays in.
 surfaceRewardCurrency :: Currency -> SurfaceReward -> Currency

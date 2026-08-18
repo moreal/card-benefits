@@ -45,8 +45,9 @@ cd web && npm install && npm run dev
 
 ## Status
 
-Phases 0–13 of ARCHITECTURE.md §42 are implemented (see the git log; each
-phase is one commit with passing tests). Highlights:
+Phases 0–14 of ARCHITECTURE.md §42 are implemented (see the git log; each
+phase — and each Phase 14 semantic extension — is one commit with passing
+tests). Highlights:
 
 - typed Surface/Core DSL, compiler with typed errors, unresolved values and
   path-addressed assumptions (docs/decisions/0001–0002)

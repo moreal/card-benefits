@@ -32,7 +32,7 @@ import System.Directory (doesDirectoryExist, doesFileExist, listDirectory)
 import System.FilePath (takeBaseName, takeDirectory, (</>))
 
 data CatalogEntry = CatalogEntry
-  { cePath :: FilePath
+  { catPath :: FilePath
   , ceSurface :: SurfaceCard
   , ceProgram :: Either [CompileError] CoreProgram
   -- ^ Compiled without assumptions; 'Left' when the spec has unresolved

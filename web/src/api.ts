@@ -1,5 +1,6 @@
 import type {
   CardDetail,
+  CardRef,
   CardSummary,
   ComparisonResult,
   OptimizationResult,
@@ -36,6 +37,9 @@ async function post<T>(path: string, body: unknown): Promise<T> {
   return json;
 }
 
+// Requests use "exploratory" mode so that assumption-based cards (e.g. a mile
+// valuation the user supplied) can be analysed; every result still carries each
+// card's verification status and the assumptions that were applied.
 export const api = {
   version: () => get<VersionInfo>("/version"),
   cards: () => get<{ cards: CardSummary[] }>("/cards").then((r) => r.cards),
@@ -49,7 +53,7 @@ export const api = {
       (r) => r.scenario,
     ),
   compare: (
-    cards: string[],
+    cards: CardRef[],
     scenario: Scenario,
     planOverrides: unknown[] = [],
   ) =>
@@ -57,15 +61,16 @@ export const api = {
       cards,
       scenario,
       plan_overrides: planOverrides,
-      mode: "verified",
+      mode: "exploratory",
     }).then((r) => r.comparison),
-  optimize: (cards: string[], scenario: Scenario) =>
+  optimize: (cards: CardRef[], scenario: Scenario) =>
     post<{ optimization: OptimizationResult }>("/optimize", {
       cards,
       scenario,
+      verified_only: false,
     }).then((r) => r.optimization),
   range1D: (
-    cards: string[],
+    cards: CardRef[],
     scenario: Scenario,
     x: { demand: string; from: number; to: number },
     resolution: number,
@@ -75,10 +80,10 @@ export const api = {
       cards,
       scenario,
       x: { demand: x.demand, from: { KRW: x.from }, to: { KRW: x.to } },
-      options: { resolution: { KRW: resolution }, shape, mode: "verified" },
+      options: { resolution: { KRW: resolution }, shape, mode: "exploratory" },
     }).then((r) => r.range),
   range2D: (
-    cards: string[],
+    cards: CardRef[],
     scenario: Scenario,
     x: { demand: string; from: number; to: number },
     y: { demand: string; from: number; to: number },
@@ -89,6 +94,6 @@ export const api = {
       scenario,
       x: { demand: x.demand, from: { KRW: x.from }, to: { KRW: x.to } },
       y: { demand: y.demand, from: { KRW: y.from }, to: { KRW: y.to } },
-      options: { resolution: { KRW: resolution }, mode: "verified" },
+      options: { resolution: { KRW: resolution }, mode: "exploratory" },
     }).then((r) => r.range),
 };

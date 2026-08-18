@@ -51,6 +51,19 @@ spec = do
         KM.lookup "source_status" o `shouldBe` Just (String "current")
     it "404s on unknown cards" $
       get "/cards/nope" `shouldRespondWith` 404
+    it "flags cards that compile only with assumptions and lists the unresolved paths" $ do
+      r <- get "/cards/shinhan-air-one"
+      liftIO $ do
+        let Just (Object o) = decode (simpleBody r)
+        KM.lookup "needs_assumptions" o `shouldBe` Just (Bool True)
+        case KM.lookup "unresolved" o of
+          Just (Array xs) -> length xs `shouldBe` 1
+          other -> expectationFailure (show other)
+    it "compares a card that needs assumptions when they are supplied" $ do
+      r <- postJson "/compare" "{\"cards\":[\"shinhan-happy\",{\"card_id\":\"shinhan-air-one\",\"assumptions\":[{\"path\":\"card.points.kal-miles.value_per_point\",\"value\":{\"KRW\":15}}]}],\"mode\":\"exploratory\",\"scenario_id\":\"motivating-ai-household\"}"
+      liftIO $ do
+        let Just (Object o) = decode (simpleBody r)
+        KM.lookup "status" o `shouldBe` Just (String "compared")
     it "evaluates a ledger against a catalog card" $ do
       r <- postJson "/evaluate" "{\"card_id\":\"shinhan-simple-plan\",\"environment\":{\"analysis_period\":{\"from\":\"2025-03\",\"to\":\"2025-03\"},\"fee_mode\":\"existing_portfolio\"},\"ledger\":{\"ledger_version\":1,\"events\":[{\"type\":\"purchase\",\"transaction\":{\"id\":\"t1\",\"occurred_at\":\"2025-03-05T10:00:00+09:00\",\"merchant\":\"grocery\",\"billed_amount\":{\"KRW\":100000}}}]}}"
       liftIO $ do

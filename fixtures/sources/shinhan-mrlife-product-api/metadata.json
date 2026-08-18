@@ -1,0 +1,12 @@
+{
+  "source_id": "shinhan-mrlife-product-api",
+  "url": "https://shapi.shinhancard.com/card-apply/search/v1.0/getCardProductsInformation?entryId=201509030001",
+  "fetched_at": "2026-08-18T13:09:29Z",
+  "http_status": 200,
+  "content_type": "application/json",
+  "content_hash": "sha256:f2dd3784b75814dd63c54dedef5bae4833718944a8f5d032042f90bf8402bfb5",
+  "bytes": 11021,
+  "snapshot_path": "fixtures/sources/shinhan-mrlife-product-api/snapshot.json",
+  "user_agent": "card-benefits-snapshot/0.1 (+https://github.com/moreal/card-benefits)",
+  "note": "Product information JSON (annual fee per brand)."
+}

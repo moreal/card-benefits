@@ -23,7 +23,15 @@ export function renderComparison(r: ComparisonResult): string {
 }
 
 function renderCardExplanation(c: CardComparison): string {
-  return `<div class="card"><h3>${escapeHtml(c.display_name)}</h3><ul class="explanation">${c.explanation.map((l) => `<li class="${escapeHtml(l.kind)}">${escapeHtml(l.text)}</li>`).join("")}</ul>
+  const pts = c.evaluation.points_earned ?? {};
+  const pointsLine = Object.keys(pts).length
+    ? `<p class="muted">Points earned: ${Object.entries(pts)
+        .map(([k, v]) => `${escapeHtml(k)} ${v.toLocaleString("en-US")}`)
+        .join(
+          ", ",
+        )} (valued in gross rewards at each programme's declared or assumed value)</p>`
+    : "";
+  return `<div class="card"><h3>${escapeHtml(c.display_name)}</h3>${pointsLine}<ul class="explanation">${c.explanation.map((l) => `<li class="${escapeHtml(l.kind)}">${escapeHtml(l.text)}</li>`).join("")}</ul>
     <details><summary>Months</summary><table><thead><tr><th>Month</th><th class="num">Gross</th><th>Pools</th></tr></thead><tbody>${c.evaluation.periods
       .map(
         (p) =>

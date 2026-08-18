@@ -1,0 +1,311 @@
+{
+  "id": "G14",
+  "title": "Point Plan: amount-bracket points, stacking, tiered counts, per-unit autopay points",
+  "description": "Previous-month spend 900,000 → daily-life cap 30,000P, weekend dining 5 times / 5,000P, autopay cap 10,000P. 25,000 → 0.5% (125P); 150,000 → 1% (1,500P); via SOL페이 +0.1%; Saturday restaurant 30,000 earns 0.7% (210P) plus 1,000P (once per day); telecom autopay 63,000 → 3 × 1,000P; electricity 45,000 → 2,000P; overseas 100,000 → 1,000P. Selection order for the weekend count is an explicit assumption (the source does not state it).",
+  "card": "cards/shinhan-point-plan.yaml",
+  "expected_program_status": "assumption_based",
+  "assumptions": [
+    {
+      "path": "benefits.weekend-dining.limits.eligible_transactions.calendar_day.selection",
+      "value": "chronological",
+      "note": "assumed: first eligible transaction of the day"
+    },
+    {
+      "path": "benefits.weekend-dining.limits.eligible_transactions.calendar_month.selection",
+      "value": "chronological",
+      "note": "assumed: first eligible transactions of the month"
+    }
+  ],
+  "cases": [
+    {
+      "id": "mixed-march",
+      "environment": {
+        "analysis_period": {
+          "from": "2025-03",
+          "to": "2025-03"
+        },
+        "fee_mode": "existing_portfolio",
+        "metric_overrides": {
+          "previous-month-spend": {
+            "2025-02": {
+              "KRW": 900000
+            }
+          }
+        }
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t1",
+              "occurred_at": "2025-03-03T10:00:00+09:00",
+              "merchant": "grocery",
+              "billed_amount": {
+                "KRW": 25000
+              }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t2",
+              "occurred_at": "2025-03-04T10:00:00+09:00",
+              "merchant": "department-store",
+              "billed_amount": {
+                "KRW": 150000
+              }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t3",
+              "occurred_at": "2025-03-05T10:00:00+09:00",
+              "merchant": "department-store",
+              "billed_amount": {
+                "KRW": 150000
+              },
+              "channel": "sol_pay"
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t4",
+              "occurred_at": "2025-03-08T12:00:00+09:00",
+              "merchant": "bistro",
+              "billed_amount": {
+                "KRW": 30000
+              },
+              "category": "restaurant"
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t5",
+              "occurred_at": "2025-03-08T19:00:00+09:00",
+              "merchant": "bistro",
+              "billed_amount": {
+                "KRW": 30000
+              },
+              "category": "restaurant"
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t6",
+              "occurred_at": "2025-03-10T10:00:00+09:00",
+              "merchant": "skt",
+              "billed_amount": {
+                "KRW": 63000
+              },
+              "category": "telecom",
+              "attributes": [
+                "autopay"
+              ]
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t7",
+              "occurred_at": "2025-03-12T10:00:00+09:00",
+              "merchant": "kepco",
+              "billed_amount": {
+                "KRW": 45000
+              },
+              "category": "electricity",
+              "attributes": [
+                "autopay"
+              ]
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t8",
+              "occurred_at": "2025-03-15T10:00:00+09:00",
+              "merchant": "openai",
+              "billed_amount": {
+                "KRW": 100000
+              },
+              "geography": "overseas",
+              "posted_at": "2025-03-17T10:00:00+09:00"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "points_earned": {
+          "mysh": 10695
+        },
+        "points_value": {
+          "KRW": 10695
+        },
+        "gross_rewards": {
+          "KRW": 10695
+        },
+        "discounts": {
+          "KRW": 0
+        },
+        "card_fees": {
+          "KRW": 0
+        },
+        "foreign_fees": {
+          "KRW": 1180
+        },
+        "net_card_value": {
+          "KRW": 9515
+        },
+        "rewards": [
+          {
+            "transaction_id": "t1",
+            "rule_id": "daily-life",
+            "amount": {
+              "POINTS:mysh": 125
+            }
+          },
+          {
+            "transaction_id": "t2",
+            "rule_id": "daily-life",
+            "amount": {
+              "POINTS:mysh": 1500
+            }
+          },
+          {
+            "transaction_id": "t3",
+            "rule_id": "daily-life",
+            "amount": {
+              "POINTS:mysh": 1500
+            }
+          },
+          {
+            "transaction_id": "t3",
+            "rule_id": "solpay-bonus",
+            "amount": {
+              "POINTS:mysh": 150
+            }
+          },
+          {
+            "transaction_id": "t4",
+            "rule_id": "daily-life",
+            "amount": {
+              "POINTS:mysh": 210
+            }
+          },
+          {
+            "transaction_id": "t4",
+            "rule_id": "weekend-dining",
+            "amount": {
+              "POINTS:mysh": 1000
+            }
+          },
+          {
+            "transaction_id": "t5",
+            "rule_id": "daily-life",
+            "amount": {
+              "POINTS:mysh": 210
+            }
+          },
+          {
+            "transaction_id": "t6",
+            "rule_id": "autopay-telecom",
+            "amount": {
+              "POINTS:mysh": 3000
+            }
+          },
+          {
+            "transaction_id": "t7",
+            "rule_id": "autopay-utilities",
+            "amount": {
+              "POINTS:mysh": 2000
+            }
+          },
+          {
+            "transaction_id": "t8",
+            "rule_id": "overseas",
+            "amount": {
+              "POINTS:mysh": 1000
+            }
+          }
+        ],
+        "outcomes": [
+          {
+            "transaction_id": "t5",
+            "rule_id": "weekend-dining",
+            "reason": "eligible_transaction_count_exhausted",
+            "position": 2,
+            "limit": 1
+          },
+          {
+            "transaction_id": "t6",
+            "rule_id": "daily-life",
+            "reason": "not_matched"
+          },
+          {
+            "transaction_id": "t8",
+            "rule_id": "daily-life",
+            "reason": "not_matched"
+          }
+        ],
+        "transaction_fees": [
+          {
+            "transaction_id": "t8",
+            "fee_id": "foreign-brand-fee",
+            "amount": {
+              "KRW": 1000
+            }
+          },
+          {
+            "transaction_id": "t8",
+            "fee_id": "issuer-foreign-service-fee",
+            "amount": {
+              "KRW": 180
+            }
+          }
+        ],
+        "periods": [
+          {
+            "period": "2025-03",
+            "gross_rewards": {
+              "KRW": 10695
+            },
+            "pools": [
+              {
+                "pool_id": "autopay-cap",
+                "used": {
+                  "POINTS:mysh": 5000
+                },
+                "capacity": {
+                  "POINTS:mysh": 10000
+                }
+              },
+              {
+                "pool_id": "daily-life-cap",
+                "used": {
+                  "POINTS:mysh": 4695
+                },
+                "capacity": {
+                  "POINTS:mysh": 30000
+                }
+              },
+              {
+                "pool_id": "weekend-dining-cap",
+                "used": {
+                  "POINTS:mysh": 1000
+                },
+                "capacity": {
+                  "POINTS:mysh": 5000
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

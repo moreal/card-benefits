@@ -1,0 +1,12 @@
+{
+  "source_id": "shinhan-airone-page",
+  "url": "https://www.shinhancard.com/pconts/html/card/apply/credit/1187901_2207.html",
+  "fetched_at": "2026-08-18T13:09:29Z",
+  "http_status": 200,
+  "content_type": "text/html",
+  "content_hash": "sha256:eb9fcc1efbed0f26f5ffa5aa2d99f4ff7db24db79b57636707f2ce218403c501",
+  "bytes": 42069,
+  "snapshot_path": "fixtures/sources/shinhan-airone-page/snapshot.html",
+  "user_agent": "card-benefits-snapshot/0.1 (+https://github.com/moreal/card-benefits)",
+  "note": "Official product page for 신한카드 Air One."
+}

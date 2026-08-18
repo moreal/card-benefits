@@ -1,0 +1,12 @@
+{
+  "source_id": "shinhan-mypoint-guide",
+  "url": "https://www.shinhancard.com/pconts/html/benefit/my/point/pointExplain/CONFM50047/CONFM50047R01.html",
+  "fetched_at": "2026-08-18T13:10:05Z",
+  "http_status": 200,
+  "content_type": "text/html",
+  "content_hash": "sha256:a29973d7a3e0f9aaee3c10b9934d063e8f05dae34c159ecd027023a4a3b43f9f",
+  "bytes": 58553,
+  "snapshot_path": "fixtures/sources/shinhan-mypoint-guide/snapshot.html",
+  "user_agent": "card-benefits-snapshot/0.1 (+https://github.com/moreal/card-benefits)",
+  "note": "마이신한포인트 안내 page (value of a point)."
+}

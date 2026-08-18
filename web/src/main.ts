@@ -1,7 +1,7 @@
 import "./style.css";
 import { api } from "./api";
 import { escapeHtml, formatVersion } from "./format-version";
-import { loadState, saveState } from "./state";
+import { cardRefs, loadState, saveState } from "./state";
 import type { RuleTrace, Scenario } from "./types";
 import { renderCardDetail, renderCardList } from "./views/cards";
 import { renderComparison, renderTraceRows } from "./views/compare";
@@ -68,7 +68,7 @@ async function route(): Promise<void> {
         `<p class="muted">Comparing ${state.cards.length} card(s) on “${escapeHtml(s.id ?? "custom")}”… </p>`,
         version,
       );
-      lastComparison = await api.compare(state.cards, s);
+      lastComparison = await api.compare(cardRefs(state, state.cards), s);
       app.innerHTML = shell(
         "compare",
         renderComparison(lastComparison),
@@ -90,7 +90,7 @@ async function route(): Promise<void> {
         `<p class="muted">Optimizing over owned cards ${escapeHtml(s.cards_owned.join(", "))}…</p>`,
         version,
       );
-      const o = await api.optimize(s.cards_owned, s);
+      const o = await api.optimize(cardRefs(state, s.cards_owned), s);
       app.innerHTML = shell("strategy", renderOptimization(o), version);
     } else {
       const s = await ensureScenario();
@@ -206,6 +206,34 @@ function bindScenario(): void {
       void route();
     });
   void s0;
+}
+
+function bindAssumptions(id: string): void {
+  const ta = app.querySelector<HTMLTextAreaElement>(
+    `[data-assumptions="${CSS.escape(id)}"]`,
+  );
+  const status = app.querySelector<HTMLElement>("[data-assumptions-status]");
+  app
+    .querySelector("[data-action=save-assumptions]")
+    ?.addEventListener("click", () => {
+      if (!ta) return;
+      try {
+        const parsed = JSON.parse(ta.value) as {
+          path: string;
+          value: unknown;
+          note?: string;
+        }[];
+        if (!Array.isArray(parsed))
+          throw new Error("expected a JSON array of {path, value}");
+        state.assumptions[id] = parsed;
+        saveState(state);
+        if (status)
+          status.textContent = `saved ${parsed.length} assumption(s); they are sent with every request for this card`;
+      } catch (err) {
+        if (status)
+          status.textContent = `invalid JSON: ${err instanceof Error ? err.message : String(err)}`;
+      }
+    });
 }
 
 function bindTrace(): void {

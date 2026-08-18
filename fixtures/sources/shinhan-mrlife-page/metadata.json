@@ -1,0 +1,12 @@
+{
+  "source_id": "shinhan-mrlife-page",
+  "url": "https://www.shinhancard.com/pconts/html/card/apply/credit/1187937_2207.html",
+  "fetched_at": "2026-08-18T13:09:29Z",
+  "http_status": 200,
+  "content_type": "text/html",
+  "content_hash": "sha256:6a654acced0b2ea09f4e3c15e7a86d32b22cf39af10733511b71ce95ad4aa745",
+  "bytes": 42821,
+  "snapshot_path": "fixtures/sources/shinhan-mrlife-page/snapshot.html",
+  "user_agent": "card-benefits-snapshot/0.1 (+https://github.com/moreal/card-benefits)",
+  "note": "Official product page for 신한카드 Mr.Life."
+}

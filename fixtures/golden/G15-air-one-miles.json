@@ -1,0 +1,299 @@
+{
+  "id": "G15",
+  "title": "Air One: miles per ₩1,000 on the monthly total, capped bonuses, two point programmes",
+  "description": "Miles accrue on the running monthly total with round-half-up: 123,456 → 123; +1,600 → 125 (+2); airline 350,000 → base +350 and bonus +350; overseas 2,300,000 → base +2,300 and bonus capped at 2,000; taxi excluded. Overseas also earns 1% 마이신한포인트 without a spend requirement. Miles are valued at an assumed ₩15.",
+  "card": "cards/shinhan-air-one.yaml",
+  "expected_program_status": "assumption_based",
+  "assumptions": [
+    {
+      "path": "card.points.kal-miles.value_per_point",
+      "value": {
+        "KRW": 15
+      },
+      "note": "user valuation of one Korean Air mile"
+    }
+  ],
+  "cases": [
+    {
+      "id": "gate-met",
+      "environment": {
+        "analysis_period": {
+          "from": "2025-03",
+          "to": "2025-03"
+        },
+        "fee_mode": "acquisition",
+        "metric_overrides": {
+          "previous-month-spend": {
+            "2025-02": {
+              "KRW": 600000
+            }
+          }
+        }
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t1",
+              "occurred_at": "2025-03-03T10:00:00+09:00",
+              "merchant": "grocery",
+              "billed_amount": {
+                "KRW": 123456
+              }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t2",
+              "occurred_at": "2025-03-04T10:00:00+09:00",
+              "merchant": "grocery",
+              "billed_amount": {
+                "KRW": 1600
+              }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t3",
+              "occurred_at": "2025-03-05T10:00:00+09:00",
+              "merchant": "korean-air",
+              "billed_amount": {
+                "KRW": 350000
+              },
+              "category": "airline"
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t4",
+              "occurred_at": "2025-03-10T10:00:00+09:00",
+              "merchant": "hotel-abroad",
+              "billed_amount": {
+                "KRW": 2300000
+              },
+              "geography": "overseas",
+              "posted_at": "2025-03-12T10:00:00+09:00"
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t5",
+              "occurred_at": "2025-03-11T10:00:00+09:00",
+              "merchant": "kakao-taxi",
+              "billed_amount": {
+                "KRW": 15000
+              },
+              "category": "taxi"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "points_earned": {
+          "kal-miles": 5125,
+          "mysh": 23000
+        },
+        "points_value": {
+          "KRW": 99875
+        },
+        "gross_rewards": {
+          "KRW": 99875
+        },
+        "card_fees": {
+          "KRW": 49000
+        },
+        "foreign_fees": {
+          "KRW": 36340
+        },
+        "net_card_value": {
+          "KRW": 14535
+        },
+        "rewards": [
+          {
+            "transaction_id": "t1",
+            "rule_id": "base-miles",
+            "amount": {
+              "POINTS:kal-miles": 123
+            }
+          },
+          {
+            "transaction_id": "t2",
+            "rule_id": "base-miles",
+            "amount": {
+              "POINTS:kal-miles": 2
+            }
+          },
+          {
+            "transaction_id": "t3",
+            "rule_id": "base-miles",
+            "amount": {
+              "POINTS:kal-miles": 350
+            }
+          },
+          {
+            "transaction_id": "t3",
+            "rule_id": "bonus-airline-dutyfree",
+            "amount": {
+              "POINTS:kal-miles": 350
+            }
+          },
+          {
+            "transaction_id": "t4",
+            "rule_id": "base-miles",
+            "amount": {
+              "POINTS:kal-miles": 2300
+            }
+          },
+          {
+            "transaction_id": "t4",
+            "rule_id": "bonus-overseas",
+            "amount": {
+              "POINTS:kal-miles": 2000
+            },
+            "raw_reward": {
+              "POINTS:kal-miles": 2300
+            }
+          },
+          {
+            "transaction_id": "t4",
+            "rule_id": "plus-overseas-points",
+            "amount": {
+              "POINTS:mysh": 23000
+            }
+          }
+        ],
+        "outcomes": [
+          {
+            "transaction_id": "t5",
+            "rule_id": "base-miles",
+            "reason": "not_matched"
+          }
+        ],
+        "transaction_fees": [
+          {
+            "transaction_id": "t4",
+            "fee_id": "foreign-brand-fee",
+            "amount": {
+              "KRW": 32200
+            }
+          },
+          {
+            "transaction_id": "t4",
+            "fee_id": "issuer-foreign-service-fee",
+            "amount": {
+              "KRW": 4140
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "gate-not-met",
+      "environment": {
+        "analysis_period": {
+          "from": "2025-03",
+          "to": "2025-03"
+        },
+        "fee_mode": "acquisition",
+        "metric_overrides": {
+          "previous-month-spend": {
+            "2025-02": {
+              "KRW": 400000
+            }
+          }
+        }
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t1",
+              "occurred_at": "2025-03-03T10:00:00+09:00",
+              "merchant": "grocery",
+              "billed_amount": {
+                "KRW": 123456
+              }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t2",
+              "occurred_at": "2025-03-04T10:00:00+09:00",
+              "merchant": "grocery",
+              "billed_amount": {
+                "KRW": 1600
+              }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t3",
+              "occurred_at": "2025-03-05T10:00:00+09:00",
+              "merchant": "korean-air",
+              "billed_amount": {
+                "KRW": 350000
+              },
+              "category": "airline"
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t4",
+              "occurred_at": "2025-03-10T10:00:00+09:00",
+              "merchant": "hotel-abroad",
+              "billed_amount": {
+                "KRW": 2300000
+              },
+              "geography": "overseas",
+              "posted_at": "2025-03-12T10:00:00+09:00"
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t5",
+              "occurred_at": "2025-03-11T10:00:00+09:00",
+              "merchant": "kakao-taxi",
+              "billed_amount": {
+                "KRW": 15000
+              },
+              "category": "taxi"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "points_earned": {
+          "mysh": 23000
+        },
+        "rewards": [
+          {
+            "transaction_id": "t4",
+            "rule_id": "plus-overseas-points",
+            "amount": {
+              "POINTS:mysh": 23000
+            }
+          }
+        ],
+        "outcomes": [
+          {
+            "transaction_id": "t1",
+            "rule_id": "base-miles",
+            "reason": "spend_requirement_not_met"
+          }
+        ]
+      }
+    }
+  ]
+}

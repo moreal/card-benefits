@@ -5,9 +5,12 @@ import type { CardDetail, SurfaceBenefit } from "../types";
 function statusBadge(
   status: string | null | undefined,
   sourceStatus?: string,
+  needsAssumptions?: boolean,
 ): string {
   if (sourceStatus === "outdated_or_missing_source")
     return `<span class="badge draft">Outdated source</span>`;
+  if (needsAssumptions)
+    return `<span class="badge assumption">Needs assumptions</span>`;
   const cls =
     status === "verified"
       ? "verified"
@@ -15,6 +18,15 @@ function statusBadge(
         ? "assumption"
         : "draft";
   return `<span class="badge ${cls}">${escapeHtml(statusLabel(status))}</span>`;
+}
+
+/** Turn a candidate like "{KRW: 15}" or "chronological" into a JSON value the user can edit. */
+export function guessValue(u: { candidates: string[] }): unknown {
+  const c = u.candidates[0];
+  if (!c) return null;
+  const m = /^\{\s*([A-Za-z:]+)\s*:\s*(\d+)\s*\}$/.exec(c);
+  if (m) return { [m[1]!]: Number(m[2]) };
+  return c;
 }
 
 function benefitSummary(b: SurfaceBenefit): string {
@@ -45,19 +57,31 @@ export async function renderCardList(): Promise<string> {
       ${cards
         .map(
           (c) =>
-            `<tr><td><a href="#/cards/${encodeURIComponent(c.card_id)}">${escapeHtml(c.display_name)}</a></td><td>${escapeHtml(c.issuer ?? "")}</td><td>${statusBadge(c.verification_status, c.source_status)}</td><td class="muted">${escapeHtml(c.card_id)}</td></tr>`,
+            `<tr><td><a href="#/cards/${encodeURIComponent(c.card_id)}">${escapeHtml(c.display_name)}</a></td><td>${escapeHtml(c.issuer ?? "")}</td><td>${statusBadge(c.verification_status, c.source_status, c.needs_assumptions)}</td><td class="muted">${escapeHtml(c.card_id)}</td></tr>`,
         )
         .join("")}
     </tbody></table>`;
 }
 
-export async function renderCardDetail(id: string): Promise<string> {
+export async function renderCardDetail(
+  id: string,
+  currentAssumptions: unknown[] = [],
+): Promise<string> {
   const d: CardDetail = await api.card(id);
   const s = d.surface;
   const annual = s.fees.find((f) => f.kind === "annual_fee");
   const foreign = s.fees.filter((f) => f.kind !== "annual_fee");
   return `
-    <h2>${escapeHtml(s.card.display_name)} ${statusBadge(d.verification_status, d.source_status)}</h2>
+    <h2>${escapeHtml(s.card.display_name)} ${statusBadge(d.verification_status, d.source_status, d.needs_assumptions)}</h2>
+    ${
+      d.needs_assumptions
+        ? `<div class="card"><h3>Unresolved values — supply assumptions to evaluate this card</h3>
+      <ul>${d.unresolved.map((u) => `<li><code>${escapeHtml(u.path)}</code> — ${escapeHtml(u.reason)}${u.candidates.length ? ` <span class="muted">(candidates: ${escapeHtml(u.candidates.join(", "))})</span>` : ""}</li>`).join("")}</ul>
+      <p class="muted">Assumptions are recorded in every result; the card is then <em>Assumption-based</em>, never Verified.</p>
+      <textarea data-assumptions="${escapeHtml(id)}" rows="6" style="width:100%;font-family:monospace">${escapeHtml(JSON.stringify(currentAssumptions.length ? currentAssumptions : d.unresolved.map((u) => ({ path: u.path, value: guessValue(u), note: "" })), null, 2))}</textarea>
+      <p><button class="primary" data-action="save-assumptions">Save assumptions</button> <span data-assumptions-status class="muted"></span></p></div>`
+        : ""
+    }
     ${d.provenance_issues.length ? `<p class="error">Source problems: ${d.provenance_issues.map((i) => `${escapeHtml(i.source_id)} — ${escapeHtml(i.kind)} at ${escapeHtml(i.path)}`).join("; ")}. Rules may be based on an outdated snapshot; re-verify before trusting results.</p>` : ""}
     <div class="kv">
       <span class="muted">Issuer</span><span>${escapeHtml(s.card.issuer ?? "—")}</span>

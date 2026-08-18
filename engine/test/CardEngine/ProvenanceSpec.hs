@@ -4,25 +4,40 @@
 module CardEngine.ProvenanceSpec (spec) where
 
 import CardEngine.Compile
-import CardEngine.Compile.Error (SpecPath (..))
+import CardEngine.Compile.Error (CompileError (..), SpecPath (..), errorCode)
 import CardEngine.Core.Program
 import CardEngine.Provenance.Verify
 import CardEngine.Surface.Types
 import CardEngine.Types.Provenance
+import Data.Aeson (Value (..), object, (.=))
 import Data.ByteString qualified as BS
 import Data.Map.Strict qualified as Map
 import Data.Maybe (isJust)
 import Test.Hspec
 import TestUtil
 
-seedCards :: [FilePath]
-seedCards = ["cards/shinhan-happy.yaml", "cards/shinhan-simple-plan.yaml"]
+-- | Fixture, assumptions it needs to compile, and the status it must reach.
+seedCards :: [(FilePath, [Assumption], VerificationStatus)]
+seedCards =
+  [ ("cards/shinhan-happy.yaml", [], Verified)
+  , ("cards/shinhan-simple-plan.yaml", [], Verified)
+  , ("cards/shinhan-mrlife.yaml", [], Verified)
+  ,
+    ( "cards/shinhan-point-plan.yaml"
+    ,
+      [ Assumption (SpecPath ["benefits", "weekend-dining", "limits", "eligible_transactions", "calendar_day", "selection"]) (String "chronological") Nothing
+      , Assumption (SpecPath ["benefits", "weekend-dining", "limits", "eligible_transactions", "calendar_month", "selection"]) (String "chronological") Nothing
+      ]
+    , AssumptionBased
+    )
+  , ("cards/shinhan-air-one.yaml", [Assumption (SpecPath ["card", "points", "kal-miles", "value_per_point"]) (object ["KRW" .= (15 :: Int)]) Nothing], AssumptionBased)
+  ]
 
 spec :: Spec
-spec = describe "seed fixture provenance" $ mapM_ cardSpec seedCards
+spec = describe "seed fixture provenance" $ mapM_ (\(rel, as, st) -> cardSpec rel as st) seedCards
 
-cardSpec :: FilePath -> Spec
-cardSpec rel = describe rel $ do
+cardSpec :: FilePath -> [Assumption] -> VerificationStatus -> Spec
+cardSpec rel assumptions expectedStatus = describe rel $ do
   card <- runIO (loadSurfaceFixture rel)
   snapshots <- runIO $ do
     pairs <- mapM loadSnapshot [s | s <- scSources card, isJust (srcSnapshotPath s)]
@@ -37,12 +52,18 @@ cardSpec rel = describe rel $ do
     let material = [p | (path, p) <- cardProvenance card, not (isUnmodeled path)]
     material `shouldSatisfy` (not . null)
     mapM_ (\p -> (provStatus p, provExcerpt p) `shouldSatisfy` \(st, ex) -> st == ProvenanceVerified && isJust ex) material
-  it "compiles as a verified program with snapshot ids in its version" $
-    case compile defaultCompileOptions card of
+  it "compiles to the expected status with snapshot ids in its version" $
+    case compile (CompileOptions assumptions) card of
       Left errs -> expectationFailure (show errs)
       Right p -> do
-        cpStatus p `shouldBe` Verified
+        cpStatus p `shouldBe` expectedStatus
         pvSourceSnapshotIds (cpVersion p) `shouldBe` map srcId (scSources card)
+  it "refuses to compile without its assumptions when it has unresolved values" $
+    case (assumptions, compile defaultCompileOptions card) of
+      ([], Right _) -> pure ()
+      ([], Left errs) -> expectationFailure (show errs)
+      (_, Left errs) -> map (errorCode . ceKind) errs `shouldSatisfy` all (== "unresolved_source_value")
+      (_, Right _) -> expectationFailure "compiled without the assumptions it needs"
   it "detects a tampered snapshot" $ do
     let tampered = Map.map (<> "tamper") snapshots
     verifyCardProvenance tampered card `shouldSatisfy` any (\i -> case piKind i of SnapshotHashMismatch _ _ -> True; _ -> False)

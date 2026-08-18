@@ -1,0 +1,12 @@
+{
+  "source_id": "shinhan-airone-product-api",
+  "url": "https://shapi.shinhancard.com/card-apply/search/v1.0/getCardProductsInformation?entryId=201905230001",
+  "fetched_at": "2026-08-18T13:09:29Z",
+  "http_status": 200,
+  "content_type": "application/json",
+  "content_hash": "sha256:be67606f8321327ac5fb0974de8c88459f83933f76ed769b196c8643fbaf5c6e",
+  "bytes": 11173,
+  "snapshot_path": "fixtures/sources/shinhan-airone-product-api/snapshot.json",
+  "user_agent": "card-benefits-snapshot/0.1 (+https://github.com/moreal/card-benefits)",
+  "note": "Product information JSON (annual fee per brand)."
+}

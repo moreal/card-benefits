@@ -8,12 +8,29 @@ export interface VersionInfo {
   compiler_version: string;
 }
 
+export interface Unresolved {
+  path: string;
+  reason: string;
+  candidates: string[];
+}
+
+export interface Assumption {
+  path: string;
+  value: unknown;
+  note?: string;
+}
+
+/** A card reference as accepted by /compare, /optimize, /analyze/range. */
+export type CardRef = string | { card_id: string; assumptions: Assumption[] };
+
 export interface CardSummary {
   card_id: string;
   display_name: string;
   issuer: string | null;
   verification_status: string | null;
   compiled: boolean;
+  needs_assumptions: boolean;
+  unresolved: Unresolved[];
   source_status: "current" | "outdated_or_missing_source";
 }
 
@@ -79,6 +96,8 @@ export interface CardDetail {
   } | null;
   compile_errors: unknown[];
   verification_status: string | null;
+  needs_assumptions: boolean;
+  unresolved: Unresolved[];
   source_status: "current" | "outdated_or_missing_source";
   provenance_issues: { path: string; source_id: string; kind: string }[];
 }
@@ -175,6 +194,8 @@ export interface PeriodSummary {
 
 export interface Evaluation {
   gross_rewards: Money;
+  points_earned?: Record<string, number>;
+  points_value?: Money;
   card_fees: Money;
   foreign_fees: Money;
   net_card_value: Money;

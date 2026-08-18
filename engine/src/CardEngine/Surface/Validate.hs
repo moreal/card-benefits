@@ -15,6 +15,7 @@ import CardEngine.Surface.Types
 import CardEngine.Types.Ids
 import CardEngine.Types.Predicate (TxPredicate, predicateReferences)
 import CardEngine.Types.Provenance (Provenance (..), SourceRef (..))
+import CardEngine.Types.Time (Period (..))
 import CardEngine.Version (surfaceDslVersion)
 import Data.Set (Set)
 import Data.Set qualified as Set
@@ -109,6 +110,11 @@ validateSurface c =
     provRefs p provs =
       [mkError (p /. "provenance") (UnknownSourceReference (provSource pv)) | pv <- provs, not (Set.member (provSource pv) sourceIds)]
 
+periodKey :: Period -> Text
+periodKey = \case
+  CalendarMonth -> "calendar_month"
+  CalendarDay -> "calendar_day"
+
 dupes :: SpecPath -> [Text] -> [CompileError]
 dupes p = go Set.empty
   where
@@ -151,9 +157,12 @@ collectUnresolved c =
             <> u (p /. "limits" /. "per_transaction_reward") (slPerTransactionReward =<< lim)
             <> u (p /. "limits" /. "per_period_reward" /. "max") (spcMax <$> (slPerPeriodReward =<< lim))
             <> concat
-              [ u (p /. "limits" /. "eligible_transactions" /. "max_count") (Just (sclMaxCount cl))
-                  <> u (p /. "limits" /. "eligible_transactions" /. "selection") (sclSelection cl)
-              | cl <- maybe [] slEligibleTransactions lim
+              [ u (base /. "max_count") (Just (sclMaxCount cl))
+                  <> u (base /. "selection") (sclSelection cl)
+              | let cls = maybe [] slEligibleTransactions lim
+              , cl <- cls
+              , let base0 = p /. "limits" /. "eligible_transactions"
+                    base = if length cls > 1 then base0 /. periodKey (sclPeriod cl) else base0
               ]
             <> u (p /. "requires" /. "metric_at_least" /. "amount") ((\(RequireMetricAtLeast _ a) -> a) <$> sbRequires b)
     feeLevel f =

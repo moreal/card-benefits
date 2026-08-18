@@ -1,0 +1,284 @@
+# 신한카드 Air One (S& brand variant, 기본 연회비 49,000) — hand-authored Surface DSL.
+#
+# STATUS: verified excerpts against source snapshots (2026-08-18). The value of
+# a 대한항공 마일리지 in won is NOT a card fact: it is deliberately unresolved and
+# must be supplied as an assumption (the card then compiles as assumption_based).
+dsl_version: 1
+
+card:
+  id: shinhan-air-one
+  display_name: 신한카드 Air One
+  issuer: 신한카드
+  billing_currency: KRW
+  timezone: "+09:00"
+  # miles are computed on the 결제월 total of eligible usage; usage (occurred) date orders and buckets
+  date_basis: occurred_date
+  benefit_stacking: stackable
+  points:
+    - id: kal-miles
+      display_name: 대한항공 마일리지
+      value_per_point:
+        unresolved:
+          reason: "The issuer does not state a won value for a Korean Air mile; supply your own valuation as an assumption."
+          candidates: ["{KRW: 15}", "{KRW: 20}"]
+      provenance:
+        - source_id: shinhan-airone-page
+          locator: "혜택 안내 > 마일리지 적립 (programme)"
+          excerpt: "마일리지의 사용/소멸 정책은 항공사의 마일리지 운영 기준을 따릅니다."
+          status: verified
+    - id: mysh
+      display_name: 마이신한포인트
+      value_per_point: { KRW: 1 }
+      provenance:
+        - source_id: shinhan-mypoint-guide
+          locator: "포인트 안내 > 마이신한포인트 (value)"
+          excerpt: "1P=1원이며, 일부 사용처의 사정에 따라 별도 기준이 적용될 수 있습니다."
+          status: verified
+  provenance:
+    - source_id: shinhan-airone-page
+      locator: "적립안내 > 마일리지 적립 세부 안내 (monthly total, rounding)"
+      excerpt: "마일리지는 기본적립/추가적립1/추가적립2 대상 거래의 결제월총 청구금액을 마일리지 적립 단위금액 1천원으로 나눈 후 소수점 첫 째 자리에서 반올림하여 결제일+2일에 각각 적립됩니다."
+      status: verified
+
+sources:
+  - id: shinhan-airone-page
+    url: https://www.shinhancard.com/pconts/html/card/apply/credit/1187901_2207.html
+    fetched_at: 2026-08-18T11:56:00Z
+    content_hash: sha256:eb9fcc1efbed0f26f5ffa5aa2d99f4ff7db24db79b57636707f2ce218403c501
+    snapshot_path: fixtures/sources/shinhan-airone-page/snapshot.html
+    content_type: text/html
+    note: "Official product page."
+  - id: shinhan-airone-product-api
+    url: https://shapi.shinhancard.com/card-apply/search/v1.0/getCardProductsInformation?entryId=201905230001
+    fetched_at: 2026-08-18T11:56:00Z
+    content_hash: sha256:be67606f8321327ac5fb0974de8c88459f83933f76ed769b196c8643fbaf5c6e
+    snapshot_path: fixtures/sources/shinhan-airone-product-api/snapshot.json
+    content_type: application/json
+    note: "Product information JSON (annual fee per brand; 4 = AMEX Platinum, 8 = S&)."
+  - id: shinhan-mypoint-guide
+    url: https://www.shinhancard.com/pconts/html/benefit/my/point/pointExplain/CONFM50047/CONFM50047R01.html
+    fetched_at: 2026-08-18T11:57:00Z
+    content_hash: sha256:a29973d7a3e0f9aaee3c10b9934d063e8f05dae34c159ecd027023a4a3b43f9f
+    snapshot_path: fixtures/sources/shinhan-mypoint-guide/snapshot.html
+    content_type: text/html
+    note: "마이신한포인트 guide: value of a point."
+  - id: shinhan-overseas-fees
+    url: https://www.shinhancard.com/cconts/html/benefit/CRP46000/2204036_101715.html
+    fetched_at: 2026-08-18T09:49:23Z
+    content_hash: sha256:1cd8e58d97d8744323185171858a0e29c37ba2008ecfbd7022280dcda6224d89
+    snapshot_path: fixtures/sources/shinhan-overseas-fees/snapshot.html
+    content_type: text/html
+    note: "Shinhan Card overseas usage guide (issuer-wide fee formula; AMEX/S& brand fee 1.4%)."
+
+merchant_groups:
+  - id: shilla-dutyfree-online
+    members: [shilla-dutyfree-online]
+    provenance:
+      - source_id: shinhan-airone-page
+        locator: "혜택 안내 > 추가적립2 > 신라면세점 온라인"
+        excerpt: "신라면세점 모바일 앱/모바일 웹/홈페이지 이용금액 1,000원 당 1마일리지 추가 적립"
+        status: verified
+
+spend_metrics:
+  - id: previous-month-spend
+    display_name: 전월 이용금액
+    window: previous_calendar_month
+    domestic_date_basis: occurred_date
+    overseas_date_basis: posted_date
+    exclude:
+      any_of:
+        - category: cash_advance
+        - category: card_loan
+        - category: annual_fee
+        - category: fees_and_interest
+        - category: gift_card
+        - category: prepaid_card
+    provenance:
+      - source_id: shinhan-airone-page
+        locator: "이용금액 실적 산정 기준 (basis)"
+        excerpt: "전월실적은 전월(1일~말일)의 거래시점 이용금액(일시불+할부)을 기준으로 산정됩니다."
+        status: verified
+      - source_id: shinhan-airone-page
+        locator: "이용금액 실적 산정 기준 (overseas by 매입일자)"
+        excerpt: "해외 거래는 국제 브랜드사를 통해 당사로 접수된 매입일자 기준으로 전월 실적에 반영됩니다."
+        status: verified
+
+benefits:
+  - id: base-miles
+    display_name: 기본적립 — 1천원당 1마일리지
+    when:
+      not:
+        any_of:
+          - category: cash_advance
+          - category: taxes
+          - category: water_utility
+          - category: apartment_fees
+          - category: city_gas
+          - category: electricity
+          - category: national_insurance
+          - category: school_fees
+          - category: public_transport
+          - category: taxi
+          - category: rail
+          - attribute: installment_interest_free
+          - attribute: discount_service_applied
+    reward:
+      points_per_unit: { points: kal-miles, unit: { KRW: 1000 }, points_per_unit: 1, accrual: period_total, rounding: round_half_up }
+    requires:
+      metric_at_least: { metric: previous-month-spend, amount: { KRW: 500000 } }
+    provenance:
+      - source_id: shinhan-airone-page
+        locator: "혜택 안내 > 기본적립"
+        excerpt: "국내 일시불·할부, 해외 일시불 이용금액 1천원당 1마일리지 적립"
+        status: verified
+      - source_id: shinhan-airone-page
+        locator: "혜택 안내 > 기본적립 (no cap)"
+        excerpt: "월 적립 한도 없음"
+        status: verified
+      - source_id: shinhan-airone-page
+        locator: "공통 유의사항 (previous-month requirement)"
+        excerpt: "전월(1일~말일)의 거래시점 이용금액이 50만원 이상인 경우, 당월(1일~말일) 이용금액 대하여 기본적립/추가적립1/추가적립2 서비스가 제공됩니다."
+        status: verified
+      - source_id: shinhan-airone-page
+        locator: "마일리지 적립 제외 대상 (public transport)"
+        excerpt: "대중교통(버스/지하철/택시/철도) 이용거래"
+        status: verified
+
+  - id: bonus-airline-dutyfree
+    display_name: 추가적립1 — 국내 항공/면세 1천원당 1마일리지 (월 2천마일)
+    when:
+      all_of:
+        - geography: domestic
+        - any_of:
+            - category: airline
+            - category: duty_free
+    reward:
+      points_per_unit: { points: kal-miles, unit: { KRW: 1000 }, points_per_unit: 1, accrual: period_total, rounding: round_half_up }
+    limits:
+      per_period_reward: { period: calendar_month, max: { "POINTS:kal-miles": 2000 } }
+    requires:
+      metric_at_least: { metric: previous-month-spend, amount: { KRW: 500000 } }
+    provenance:
+      - source_id: shinhan-airone-page
+        locator: "혜택 안내 > 추가적립1 > 국내 항공/면세"
+        excerpt: "국내 항공/면세 업종 이용금액 1천원당 1마일리지 추가 적립"
+        status: verified
+      - source_id: shinhan-airone-page
+        locator: "혜택 안내 > 추가적립1 (monthly cap)"
+        excerpt: "추가적립 1천원당 1마일리지에 대해서는 월(1일~말일) 기준 2천마일까지 적립한도 적용"
+        status: verified
+
+  - id: bonus-overseas
+    display_name: 추가적립1 — 해외 일시불 1천원당 1마일리지 (월 2천마일)
+    when:
+      all_of:
+        - geography: overseas
+        - not: { attribute: installment_converted }
+    reward:
+      points_per_unit: { points: kal-miles, unit: { KRW: 1000 }, points_per_unit: 1, accrual: period_total, rounding: round_half_up }
+    limits:
+      per_period_reward: { period: calendar_month, max: { "POINTS:kal-miles": 2000 } }
+    requires:
+      metric_at_least: { metric: previous-month-spend, amount: { KRW: 500000 } }
+    provenance:
+      - source_id: shinhan-airone-page
+        locator: "혜택 안내 > 추가적립1 > 해외 이용"
+        excerpt: "해외 일시불 이용금액 1천원당 1마일리지 추가 적립"
+        status: verified
+      - source_id: shinhan-airone-page
+        locator: "혜택 안내 > 추가적립1 (separate caps)"
+        excerpt: "국내 항공/면세 업종 추가적립1 서비스와 해외 이용 추가적립1서비스의 월 적립한도는 각각 적용됩니다."
+        status: verified
+
+  - id: bonus-shilla-online
+    display_name: 추가적립2 — 신라면세점 온라인 1천원당 1마일리지
+    when:
+      all_of:
+        - merchant_group: shilla-dutyfree-online
+        - channel: direct_card
+    reward:
+      points_per_unit: { points: kal-miles, unit: { KRW: 1000 }, points_per_unit: 1, accrual: period_total, rounding: round_half_up }
+    requires:
+      metric_at_least: { metric: previous-month-spend, amount: { KRW: 500000 } }
+    provenance:
+      - source_id: shinhan-airone-page
+        locator: "혜택 안내 > 추가적립2 (no cap)"
+        excerpt: "추가적립2 서비스는 추가적립1의 국내 항공/면세 업종 이용 추가적립1 서비스와는 별개의 서비스로 월 적립한도는 없음"
+        status: verified
+
+  - id: plus-overseas-points
+    display_name: 플러스 혜택 — 해외 일시불 1% 마이신한포인트
+    when:
+      all_of:
+        - geography: overseas
+        - not: { attribute: installment_converted }
+    reward:
+      points_rate: { points: mysh, rate: 0.01 }
+    provenance:
+      - source_id: shinhan-airone-page
+        locator: "플러스 혜택 ①"
+        excerpt: "월 한도 없이 결제일에 자동 적립 (해외 일시불 이용 금액에 1%)"
+        status: verified
+      - source_id: shinhan-airone-page
+        locator: "플러스 혜택 ① (no spend requirement)"
+        excerpt: "제공 조건 혜택① : 전월 이용 금액과 관계 없이 제공 됩니다."
+        status: verified
+
+fees:
+  - id: annual-fee
+    display_name: 연회비 (S& 기본)
+    kind: annual_fee
+    amount: { KRW: 49000 }
+    provenance:
+      - source_id: shinhan-airone-product-api
+        locator: "payload.cardProduct.afeInfoList[cardBrandCode=8 (S&)]"
+        excerpt: '"cardBrandCode":"8","afeCode":"1","afeName":"기본","basicAmount":"7,000","aflAmount":"42,000","allAmount":"49,000","basicAmountOrigin":7000,"aflAmountOrigin":42000,"allAmountOrigin":49000'
+        status: verified
+  - id: foreign-brand-fee
+    display_name: 국제브랜드수수료 (AMEX/S&)
+    kind: foreign_brand_fee
+    rate: 0.014
+    provenance:
+      - source_id: shinhan-overseas-fees
+        locator: "해외이용안내 > 원화청구금액 산출 > 국제브랜드수수료율"
+        excerpt: "국제브랜드수수료율 (VISA/MASTER/URS 1%, AMEX/S& 1.4%, JCB/UPI 없음)"
+        status: verified
+  - id: issuer-foreign-service-fee
+    display_name: 신한카드 해외서비스수수료
+    kind: issuer_foreign_service_fee
+    rate: 0.0018
+    provenance:
+      - source_id: shinhan-overseas-fees
+        locator: "해외이용안내 > 원화청구금액 산출 > ② 해외서비스수수료"
+        excerpt: "② 해외서비스수수료=거래미화금액(국제브랜드수수료가 포함안된 달러금액)X신용0.18%/체크0.2%X전신환매도율"
+        status: verified
+
+unmodeled_clauses:
+  - id: airport-lounge
+    summary: "인천공항 라운지 동반자 연 2회 (전월 30만원 이상, AMEX) — a service, not a monetary reward."
+    provenance:
+      - source_id: shinhan-airone-page
+        locator: "플러스 혜택 ②"
+        excerpt: "인천공항 1,2 터미널 마티나 라운지 동반자 연 2회 제공"
+        status: verified
+  - id: installment-accrual-timing
+    summary: "할부거래는 회차별 청구금액만큼 각 결제일에 적립 — the model accrues on the purchase month."
+    provenance:
+      - source_id: shinhan-airone-page
+        locator: "적립안내 (installments)"
+        excerpt: "할부거래의 경우 회차별로 청구되는 금액만큼 각 결제일에 적립됩니다."
+        status: verified
+  - id: new-member-grace
+    summary: "신규 발급 회원 등록월+1개월까지 전월 실적 무관 — not modelled."
+    provenance:
+      - source_id: shinhan-airone-page
+        locator: "이용금액 실적 산정 기준 (new members)"
+        excerpt: "신한카드 Air One 신규 발급 회원의 경우 카드사용 등록월+1개월까지는 전월 실적과 무관하게 서비스가 제공됩니다."
+        status: verified
+  - id: amex-platinum-variant
+    summary: "AMEX 플래티늄 variant (annual fee 51,000, Platinum services) — only the S& variant is encoded."
+    provenance:
+      - source_id: shinhan-airone-product-api
+        locator: "payload.cardProduct.afeInfoList[cardBrandCode=4]"
+        excerpt: '"cardBrandCode":"4","afeCode":"4","afeName":"플래티늄","basicAmount":"7,000","aflAmount":"44,000","allAmount":"51,000"'
+        status: verified
