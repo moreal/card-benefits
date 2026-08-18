@@ -68,6 +68,7 @@ export async function renderCardDetail(
   currentAssumptions: unknown[] = [],
 ): Promise<string> {
   const d: CardDetail = await api.card(id);
+  const versions = await api.cardVersions(id).catch(() => []);
   const s = d.surface;
   const annual = s.fees.find((f) => f.kind === "annual_fee");
   const foreign = s.fees.filter((f) => f.kind !== "annual_fee");
@@ -106,6 +107,18 @@ export async function renderCardDetail(
     </tbody></table>
     ${s.benefit_pools.length ? `<h3>Shared pools</h3><ul>${s.benefit_pools.map((p) => `<li>${escapeHtml(p.display_name ?? p.id)} <span class="muted">${escapeHtml(JSON.stringify(p.capacity))}</span></li>`).join("")}</ul>` : ""}
     ${s.unmodeled_clauses.length ? `<h3>Not modelled (explicit)</h3><ul>${s.unmodeled_clauses.map((u) => `<li><strong>${escapeHtml(u.id)}</strong> — ${escapeHtml(u.summary)}</li>`).join("")}</ul>` : ""}
+    ${
+      versions.length > 1
+        ? `<h3>Version history</h3><table><thead><tr><th>Program version</th><th>Status</th><th>Effective</th><th>File</th></tr></thead><tbody>${versions
+            .map(
+              (v) =>
+                `<tr><td><code>${escapeHtml(v.card_program_version.slice(0, 19))}…</code>${v.current ? ' <span class="badge verified">current</span>' : ""}</td><td>${escapeHtml(v.verification_status ?? "not compiled")}</td><td>${escapeHtml(v.effective_from ?? "?")} → ${escapeHtml(v.effective_until ?? "open")}</td><td class="muted">${escapeHtml(v.path)}</td></tr>`,
+            )
+            .join(
+              "",
+            )}</tbody></table><p class="muted">Every result names the program version it was computed against; older versions stay addressable for reproducibility.</p>`
+        : ""
+    }
     ${d.compile_errors.length ? `<h3>Compile errors</h3><pre class="error">${escapeHtml(JSON.stringify(d.compile_errors, null, 2))}</pre>` : ""}
     <details><summary>Raw Surface DSL (JSON)</summary><pre>${escapeHtml(JSON.stringify(s, null, 2))}</pre></details>
     <p><a href="#/cards">← all cards</a></p>`;

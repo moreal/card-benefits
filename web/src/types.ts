@@ -297,3 +297,14 @@ export interface Range2DResult {
   evaluations: number;
   cards: string[];
 }
+
+export interface CardVersionSummary {
+  card_program_version: string;
+  current: boolean;
+  path: string;
+  verification_status: string | null;
+  compiled: boolean;
+  effective_from: string | null;
+  effective_until: string | null;
+  source_snapshot_ids: string[];
+}

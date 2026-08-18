@@ -16,14 +16,16 @@ module CardApi
   ) where
 
 import CardApi.Catalog
-import CardEngine.Analyze.Range (RangeOptions (..), RangeParameter, analyzeRange1D, analyzeRange2D, defaultRangeOptions)
-import CardEngine.Compare (ComparisonEnvironment (..), ComparisonMode (..), compareCards)
+import CardApi.Store
+import CardEngine.Analyze.Range (Range2DResult (..), RangeOptions (..), RangeParameter, RangeResult (..), analyzeRange1D, analyzeRange2D, defaultRangeOptions)
+import CardEngine.Compare (CardComparison (..), ComparisonEnvironment (..), ComparisonMode (..), ComparisonResult (..), compareCards)
 import CardEngine.Compile (Assumption, CompileOptions (..), compile)
 import CardEngine.Compile.Error (CompileError (..), CompileErrorKind (..), SpecPath (..), errorCode, mkError)
-import CardEngine.Core.Program (CoreProgram (..))
+import CardEngine.Core.Program (CoreProgram (..), ProgramVersion (..))
 import CardEngine.Eval.Environment (EvalEnvironment, defaultEnvironment)
 import CardEngine.Eval.Evaluate (evaluate, evaluateVerified)
-import CardEngine.Optimize (OptimizationEnvironment (..), defaultOptimizationEnvironment, optimize)
+import CardEngine.Eval.Result (EvalMeta (..), Evaluation (..))
+import CardEngine.Optimize (OptimizationEnvironment (..), OptimizationResult (..), defaultOptimizationEnvironment, optimize)
 import CardEngine.Provenance.Verify (ProvenanceIssue (..))
 import CardEngine.Scenario.Generate (DemandChoice (..), Plan (..), baselinePlan, generateLedger, scenarioEnvironment, validateScenario)
 import CardEngine.Scenario.Types (Scenario (..))
@@ -34,6 +36,7 @@ import CardEngine.Types.Ids (CardId (..))
 import CardEngine.Types.Ledger (Ledger)
 import CardEngine.Version
 import Data.Aeson (FromJSON (..), ToJSON (..), Value (..), eitherDecode', encode, object, withObject, (.!=), (.:), (.:?), (.=))
+import Data.Aeson.KeyMap qualified as KM
 import Data.Aeson.Types (typeMismatch)
 import Data.ByteString.Lazy qualified as BL
 import Data.Map.Strict qualified as Map
@@ -195,41 +198,69 @@ instance FromJSON RangeRequest where
       <*> o .:? "y"
       <*> o .:? "options" .!= defaultRangeOptions
 
--- | Application without catalogs (inline specs only).
+-- | Application without catalogs or persistence (inline specs only).
 app :: Application
-app = appWithCatalog emptyCatalog emptyScenarioCatalog
+app = appWithCatalog emptyCatalog emptyScenarioCatalog Nothing
 
-appWithCatalog :: Catalog -> ScenarioCatalog -> Application
-appWithCatalog catalog scenarios req respond = do
+appWithCatalog :: Catalog -> ScenarioCatalog -> Maybe Store -> Application
+appWithCatalog catalog scenarios store req respond = do
   body <- strictRequestBody req
-  respond $ route catalog scenarios (requestMethod req) (pathInfo req) body
+  respond =<< route catalog scenarios store (requestMethod req) (pathInfo req) body
 
-route :: Catalog -> ScenarioCatalog -> Method -> [Text] -> BL.ByteString -> Response
-route catalog scenarios method path body
-  | path == ["health"] = onlyGet (json status200 (object ["status" .= ("ok" :: Text)]))
-  | path == ["version"] = onlyGet (json status200 versionInfo)
-  | path == ["cards"] = onlyGet (json status200 (object ["cards" .= map cardSummary (Map.elems (catalogEntries catalog)), "engine" .= versionInfo]))
-  | path == ["cards", "compile"] = onlyPost compileHandler
-  | ["cards", cid] <- path = onlyGet (cardDetail (CardId cid))
+-- | Record a run when a store is configured; the response is unchanged
+-- except for a @run_id@ field.
+recorded :: Maybe Store -> Text -> [CoreProgram] -> Value -> Value -> Value -> IO Response
+recorded store kind programs request summary result = case store of
+  Nothing -> pure (json status200 result)
+  Just st -> do
+    rid <- recordRun st kind engineVersion programs request summary result
+    pure (json status200 (addRunId rid result))
+  where
+    addRunId rid = \case
+      Object o -> Object (KM.insert "run_id" (toJSON rid) o)
+      other -> other
+
+route :: Catalog -> ScenarioCatalog -> Maybe Store -> Method -> [Text] -> BL.ByteString -> IO Response
+route catalog scenarios store method path body
+  | path == ["health"] = onlyGet (pure (json status200 (object ["status" .= ("ok" :: Text)])))
+  | path == ["version"] = onlyGet (pure (json status200 versionInfo))
+  | path == ["cards"] = onlyGet (pure (json status200 (object ["cards" .= map cardSummary (Map.elems (catalogEntries catalog)), "engine" .= versionInfo])))
+  | path == ["cards", "compile"] = onlyPost (pure compileHandler)
+  | ["cards", cid] <- path = onlyGet (pure (cardDetail (CardId cid)))
+  | ["cards", cid, "versions"] <- path = onlyGet (pure (versionsList (CardId cid)))
+  | ["cards", cid, "versions", ver] <- path = onlyGet (pure (versionDetail (CardId cid) ver))
   | path == ["evaluate"] = onlyPost evaluateHandler
   | path == ["compare"] = onlyPost compareHandler
   | path == ["optimize"] = onlyPost optimizeHandler
   | path == ["analyze", "range"] = onlyPost rangeHandler
-  | path == ["scenarios"] = onlyGet (json status200 (object ["scenarios" .= [scenarioSummary sid p s | (sid, (p, s)) <- Map.toList (scenarioEntries scenarios)], "engine" .= versionInfo]))
+  | path == ["scenarios"] = onlyGet (pure (json status200 (object ["scenarios" .= [scenarioSummary sid p s | (sid, (p, s)) <- Map.toList (scenarioEntries scenarios)], "engine" .= versionInfo])))
   | ["scenarios", sid] <- path =
       onlyGet
-        ( case lookupScenario sid scenarios of
+        ( pure $ case lookupScenario sid scenarios of
             Nothing -> json status404 (object ["error" .= ("unknown_scenario" :: Text), "scenario_id" .= sid])
             Just (p, s) -> json status200 (object ["scenario_id" .= sid, "path" .= p, "scenario" .= s, "validation" .= validateScenario s, "engine" .= versionInfo])
         )
-  | otherwise = json status404 (object ["error" .= ("not_found" :: Text)])
+  | path == ["runs"] = onlyGet runsList
+  | ["runs", ridText] <- path = onlyGet (runDetail ridText)
+  | otherwise = pure (json status404 (object ["error" .= ("not_found" :: Text)]))
   where
     onlyGet ok
       | method == methodGet = ok
-      | otherwise = json status405 (object ["error" .= ("method_not_allowed" :: Text)])
+      | otherwise = pure (json status405 (object ["error" .= ("method_not_allowed" :: Text)]))
     onlyPost ok
       | method == methodPost = ok
-      | otherwise = json status405 (object ["error" .= ("method_not_allowed" :: Text)])
+      | otherwise = pure (json status405 (object ["error" .= ("method_not_allowed" :: Text)]))
+
+    runsList = case store of
+      Nothing -> pure (json status200 (object ["runs" .= ([] :: [Value]), "persistence" .= ("disabled" :: Text)]))
+      Just st -> do
+        rs <- listRuns st 100
+        pure (json status200 (object ["runs" .= rs, "persistence" .= ("enabled" :: Text)]))
+    runDetail ridText = case (store, reads (T.unpack ridText) :: [(Int, String)]) of
+      (Just st, [(rid, "")]) -> do
+        r <- getRun st rid
+        pure (maybe (json status404 (object ["error" .= ("unknown_run" :: Text)])) (json status200) r)
+      _ -> pure (json status404 (object ["error" .= ("unknown_run" :: Text)]))
 
     cardSummary e =
       object
@@ -264,6 +295,40 @@ route catalog scenarios method path body
     -- verified excerpt is found; "outdated_or_missing_source" otherwise
     sourceStatus e = if null (ceProvenanceIssues e) then "current" else "outdated_or_missing_source" :: Text
     issueJson i = object ["path" .= piPath i, "source_id" .= piSource i, "kind" .= T.pack (show (piKind i))]
+
+    versionSummary current e =
+      object
+        [ "card_program_version" .= entryVersionHash e
+        , "current" .= current
+        , "path" .= catPath e
+        , "verification_status" .= either (const Nothing) (Just . cpStatus) (ceProgram e)
+        , "compiled" .= either (const False) (const True) (ceProgram e)
+        , "effective_from" .= cmEffectiveFrom (scCard (ceSurface e))
+        , "effective_until" .= cmEffectiveUntil (scCard (ceSurface e))
+        , "source_snapshot_ids" .= either (const []) (pvSourceSnapshotIds . cpVersion) (ceProgram e)
+        , "surface_dsl_version" .= scDslVersion (ceSurface e)
+        ]
+
+    versionsList cid = case cardVersions cid catalog of
+      [] -> json status404 (object ["error" .= ("unknown_card" :: Text), "card_id" .= cid])
+      vs ->
+        let currentHash = fmap entryVersionHash (lookupCard cid catalog)
+         in json status200 (object ["card_id" .= cid, "versions" .= [versionSummary (Just (entryVersionHash e) == currentHash) e | e <- vs], "engine" .= versionInfo])
+
+    versionDetail cid ver = case [e | e <- cardVersions cid catalog, entryVersionHash e == ver] of
+      (e : _) ->
+        json
+          status200
+          ( object
+              [ "card_id" .= cid
+              , "card_program_version" .= ver
+              , "surface" .= ceSurface e
+              , "program" .= either (const Nothing) Just (ceProgram e)
+              , "compile_errors" .= either id (const []) (ceProgram e)
+              , "engine" .= versionInfo
+              ]
+          )
+      [] -> json status404 (object ["error" .= ("unknown_version" :: Text), "card_id" .= cid, "card_program_version" .= ver])
 
     cardDetail cid = case lookupCard cid catalog of
       Nothing -> json status404 (object ["error" .= ("unknown_card" :: Text), "card_id" .= cid])
@@ -303,16 +368,20 @@ route catalog scenarios method path body
               )
 
     evaluateHandler = case eitherDecode' body of
-      Left err -> badRequest err
+      Left err -> pure (badRequest err)
       Right er -> case resolveProgram er of
-        Left errs -> compileFailure errs
+        Left errs -> pure (compileFailure errs)
         Right program ->
           let run = if erMode er == VerifiedMode then evaluateVerified else evaluate
            in case run (erEnvironment er) program (erLedger er) of
-                Left evalErr -> json status422 (object ["status" .= ("failed" :: Text), "error" .= evalErr, "engine" .= versionInfo])
+                Left evalErr -> pure (json status422 (object ["status" .= ("failed" :: Text), "error" .= evalErr, "engine" .= versionInfo]))
                 Right evaluation ->
-                  json
-                    status200
+                  recorded
+                    store
+                    "evaluation"
+                    [program]
+                    (object ["card_id" .= cpCardId program, "environment" .= erEnvironment er, "scenario_hash" .= emLedgerHash (evMeta evaluation)])
+                    (object ["gross_rewards" .= evGrossRewards evaluation, "net_card_value" .= evNetCardValue evaluation, "verification_status" .= cpStatus program])
                     ( object
                         [ "status" .= ("evaluated" :: Text)
                         , "evaluation" .= evaluation
@@ -324,16 +393,20 @@ route catalog scenarios method path body
     scenarioSummary sid p s = object ["scenario_id" .= sid, "path" .= p, "description" .= snDescription s, "horizon" .= snHorizon s]
 
     compareHandler = case eitherDecode' body of
-      Left err -> badRequest err
+      Left err -> pure (badRequest err)
       Right cq -> case traverse resolveRef (cpqCards cq) of
-        Left errs -> compileFailure errs
+        Left errs -> pure (compileFailure errs)
         Right programs -> case inputsFor cq of
-          Left msg -> json status422 (object ["status" .= ("failed" :: Text), "error" .= object ["code" .= ("invalid_scenario" :: Text), "message" .= msg], "engine" .= versionInfo])
+          Left msg -> pure (json status422 (object ["status" .= ("failed" :: Text), "error" .= object ["code" .= ("invalid_scenario" :: Text), "message" .= msg], "engine" .= versionInfo]))
           Right (env, ledger) -> case compareCards (ComparisonEnvironment env (cpqMode cq)) programs ledger of
-            Left cmpErr -> json status422 (object ["status" .= ("failed" :: Text), "error" .= cmpErr, "engine" .= versionInfo])
+            Left cmpErr -> pure (json status422 (object ["status" .= ("failed" :: Text), "error" .= cmpErr, "engine" .= versionInfo]))
             Right result ->
-              json
-                status200
+              recorded
+                store
+                "comparison"
+                programs
+                (object ["scenario_id" .= cpqScenarioId cq, "plan_overrides" .= cpqPlanOverrides cq, "mode" .= cpqMode cq])
+                (object ["winner" .= crWinner result, "advantage" .= crAdvantage result, "cards" .= [object ["card_id" .= cmpCardId c, "net_value" .= cmpNetValue c] | c <- crCards result]])
                 ( object
                     [ "status" .= ("compared" :: Text)
                     , "comparison" .= result
@@ -343,18 +416,22 @@ route catalog scenarios method path body
                 )
 
     optimizeHandler = case eitherDecode' body of
-      Left err -> badRequest err
+      Left err -> pure (badRequest err)
       Right oq -> case traverse resolveRef (oqCards oq) of
-        Left errs -> compileFailure errs
+        Left errs -> pure (compileFailure errs)
         Right programs -> case scenarioFor (oqScenario oq) (oqScenarioId oq) of
-          Left msg -> json status422 (object ["status" .= ("failed" :: Text), "error" .= object ["code" .= ("invalid_scenario" :: Text), "message" .= msg], "engine" .= versionInfo])
+          Left msg -> pure (json status422 (object ["status" .= ("failed" :: Text), "error" .= object ["code" .= ("invalid_scenario" :: Text), "message" .= msg], "engine" .= versionInfo]))
           Right s ->
             let oenv = defaultOptimizationEnvironment{oeVerifiedOnly = oqVerifiedOnly oq, oeMaxPlans = maybe (oeMaxPlans defaultOptimizationEnvironment) id (oqMaxPlans oq)}
              in case optimize oenv programs s of
-                  Left optErr -> json status422 (object ["status" .= ("failed" :: Text), "error" .= optErr, "engine" .= versionInfo])
+                  Left optErr -> pure (json status422 (object ["status" .= ("failed" :: Text), "error" .= optErr, "engine" .= versionInfo]))
                   Right result ->
-                    json
-                      status200
+                    recorded
+                      store
+                      "optimization"
+                      programs
+                      (object ["scenario_id" .= oqScenarioId oq, "verified_only" .= oqVerifiedOnly oq])
+                      (object ["improvement" .= orImprovement result, "plans_evaluated" .= orPlansEvaluated result, "demand_conserved" .= orDemandConserved result])
                       ( object
                           [ "status" .= ("optimized" :: Text)
                           , "optimization" .= result
@@ -364,20 +441,23 @@ route catalog scenarios method path body
                       )
 
     rangeHandler = case eitherDecode' body of
-      Left err -> badRequest err
+      Left err -> pure (badRequest err)
       Right rq -> case traverse resolveRef (rqCards rq) of
-        Left errs -> compileFailure errs
+        Left errs -> pure (compileFailure errs)
         Right programs -> case scenarioFor (rqScenario rq) (rqScenarioId rq) of
-          Left msg -> json status422 (object ["status" .= ("failed" :: Text), "error" .= object ["code" .= ("invalid_scenario" :: Text), "message" .= msg], "engine" .= versionInfo])
+          Left msg -> pure (json status422 (object ["status" .= ("failed" :: Text), "error" .= object ["code" .= ("invalid_scenario" :: Text), "message" .= msg], "engine" .= versionInfo]))
           Right s ->
             let versions = [object ["card_id" .= cpCardId p, "version" .= cpVersion p] | p <- programs]
+                request = object ["scenario_id" .= rqScenarioId rq, "x" .= rqX rq, "y" .= rqY rq]
              in case rqY rq of
                   Nothing -> case analyzeRange1D (rqOptions rq) programs s (rqX rq) of
-                    Left e -> json status422 (object ["status" .= ("failed" :: Text), "error" .= e, "engine" .= versionInfo])
-                    Right r -> json status200 (object ["status" .= ("analyzed" :: Text), "dimensions" .= (1 :: Int), "range" .= r, "card_program_versions" .= versions, "engine" .= versionInfo])
+                    Left e -> pure (json status422 (object ["status" .= ("failed" :: Text), "error" .= e, "engine" .= versionInfo]))
+                    Right r ->
+                      recorded store "range_1d" programs request (object ["intervals" .= length (rrIntervals r), "evaluations" .= rrEvaluations r]) (object ["status" .= ("analyzed" :: Text), "dimensions" .= (1 :: Int), "range" .= r, "card_program_versions" .= versions, "engine" .= versionInfo])
                   Just py -> case analyzeRange2D (rqOptions rq) programs s (rqX rq) py of
-                    Left e -> json status422 (object ["status" .= ("failed" :: Text), "error" .= e, "engine" .= versionInfo])
-                    Right r -> json status200 (object ["status" .= ("analyzed" :: Text), "dimensions" .= (2 :: Int), "range" .= r, "card_program_versions" .= versions, "engine" .= versionInfo])
+                    Left e -> pure (json status422 (object ["status" .= ("failed" :: Text), "error" .= e, "engine" .= versionInfo]))
+                    Right r ->
+                      recorded store "range_2d" programs request (object ["cells" .= length (r2Cells r), "evaluations" .= r2Evaluations r]) (object ["status" .= ("analyzed" :: Text), "dimensions" .= (2 :: Int), "range" .= r, "card_program_versions" .= versions, "engine" .= versionInfo])
 
     scenarioFor :: Maybe Scenario -> Maybe Text -> Either Text Scenario
     scenarioFor inline sid = case (inline, sid) of

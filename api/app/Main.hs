@@ -2,6 +2,7 @@ module Main (main) where
 
 import CardApi (appWithCatalog)
 import CardApi.Catalog (Catalog (..), ScenarioCatalog (..), loadCatalog, loadScenarioCatalog)
+import CardApi.Store (openStore, recordCatalog)
 import Data.Map.Strict qualified as Map
 import Network.Wai.Handler.Warp (run)
 import System.Environment (lookupEnv)
@@ -17,5 +18,9 @@ main = do
   mapM_ (\(path, err) -> putStrLn ("  ! " <> path <> ": " <> show err)) failures
   putStrLn ("card-api: loaded " <> show (Map.size (scenarioEntries scenarios)) <> " scenario(s) from " <> scenarioDir)
   mapM_ (\(path, err) -> putStrLn ("  ! " <> path <> ": " <> show err)) sFailures
+  dbPath <- maybe ":memory:" id <$> lookupEnv "CARD_DB_PATH"
+  store <- openStore dbPath
+  recordCatalog store catalog scenarios
+  putStrLn ("card-api: persistence at " <> dbPath <> " (set CARD_DB_PATH for a file)")
   putStrLn ("card-api listening on http://127.0.0.1:" <> show port)
-  run port (appWithCatalog catalog scenarios)
+  run port (appWithCatalog catalog scenarios (Just store))

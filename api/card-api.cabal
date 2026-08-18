@@ -28,6 +28,7 @@ library
   exposed-modules:
     CardApi
     CardApi.Catalog
+    CardApi.Store
   build-depends:
     aeson >=2.1,
     bytestring,
@@ -36,7 +37,9 @@ library
     directory,
     filepath,
     http-types >=0.12,
+    sqlite-simple >=0.4,
     text >=2.0,
+    time,
     wai >=3.2,
     yaml
 

@@ -56,6 +56,27 @@ tests). Highlights:
   sources and excerpt-checked provenance (0005), golden scenarios G1–G12
 - comparison, scenario DSL, finite optimizer that never invents spend (0006–0007),
   1D/2D break-even range analysis, web UI, and an LLM extractor prototype (0008)
+- three structurally different Phase 14 cards (Mr.Life, Point Plan, Air One)
+  that drove daily/tiered count limits, time-of-day and weekday predicates,
+  points programmes with valuation, and amount-tiered rates (0009–0014)
+- card version history (`/cards/:id/versions`) and SQLite run persistence
+  (`CARD_DB_PATH`, `/runs`) — decision 0015
 - experiment log in docs/experiments/
 
-Run it: `cabal run card-api` (port 8080) and `cd web && npm run dev` (port 5173).
+Run it: `cabal run card-api` (port 8080; set `CARD_DB_PATH=card-benefits.sqlite`
+to keep runs across restarts) and `cd web && npm run dev` (port 5173).
+
+## API
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/health`, `/version` | liveness, engine/DSL versions |
+| GET | `/cards`, `/cards/:id` | catalog with verification + source status; card detail with unresolved paths |
+| GET | `/cards/:id/versions`, `/cards/:id/versions/:hash` | version history (current + `fixtures/cards/archive`) |
+| POST | `/cards/compile` | compile an inline Surface spec (typed errors) |
+| GET | `/scenarios`, `/scenarios/:id` | scenario catalog |
+| POST | `/evaluate` | one card × one ledger → evaluation with explanation trace |
+| POST | `/compare` | several cards × a scenario or ledger |
+| POST | `/optimize` | finite plan search over a scenario (never invents spend) |
+| POST | `/analyze/range` | 1D/2D break-even analysis |
+| GET | `/runs`, `/runs/:id` | persisted runs (when a store is configured) |

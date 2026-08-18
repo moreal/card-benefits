@@ -22,3 +22,7 @@ web/coverage/
 
 # Local scratch
 /tmp/
+
+# Local SQLite stores (CARD_DB_PATH)
+*.sqlite
+*.sqlite-journal

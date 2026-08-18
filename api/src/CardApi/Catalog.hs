@@ -6,15 +6,17 @@ module CardApi.Catalog
   , loadCatalog
   , emptyCatalog
   , lookupCard
+  , cardVersions
+  , entryVersionHash
   , ScenarioCatalog (..)
   , loadScenarioCatalog
   , emptyScenarioCatalog
   , lookupScenario
   ) where
 
-import CardEngine.Compile (CompileOptions (..), compile)
+import CardEngine.Compile (CompileOptions (..), compile, specHash)
 import CardEngine.Compile.Error (CompileError)
-import CardEngine.Core.Program (CoreProgram (..))
+import CardEngine.Core.Program (CoreProgram (..), ProgramVersion (..))
 import CardEngine.Provenance.Verify (ProvenanceIssue, verifyCardProvenance)
 import CardEngine.Scenario.Types (Scenario (..))
 import CardEngine.Surface.Parse (parseSurfaceYaml)
@@ -43,17 +45,35 @@ data CatalogEntry = CatalogEntry
   -- (ARCHITECTURE.md §47) and the UI must say so.
   }
 
-newtype Catalog = Catalog {catalogEntries :: Map CardId CatalogEntry}
+data Catalog = Catalog
+  { catalogEntries :: Map CardId CatalogEntry
+  -- ^ Current version of each card (files directly under the cards directory).
+  , catalogVersions :: Map CardId [CatalogEntry]
+  -- ^ Every known version of each card: the current one plus files under
+  -- @archive/@ (older specs kept for reproducibility, ARCHITECTURE.md §25).
+  }
 
 emptyCatalog :: Catalog
-emptyCatalog = Catalog Map.empty
+emptyCatalog = Catalog Map.empty Map.empty
 
 lookupCard :: CardId -> Catalog -> Maybe CatalogEntry
 lookupCard cid = Map.lookup cid . catalogEntries
 
--- | Load every @*.yaml@ card in the directory (non-recursive). Files that do
--- not parse are reported and skipped; files that parse but do not compile
--- are kept as drafts.
+-- | All versions of a card, current first.
+cardVersions :: CardId -> Catalog -> [CatalogEntry]
+cardVersions cid c = Map.findWithDefault [] cid (catalogVersions c)
+
+-- | Spec hash of an entry (the card program version), when it compiles;
+-- otherwise the hash of the surface spec itself so drafts are addressable too.
+entryVersionHash :: CatalogEntry -> Text
+entryVersionHash e = case ceProgram e of
+  Right p -> pvSpecHash (cpVersion p)
+  Left _ -> specHash (ceSurface e)
+
+-- | Load every @*.yaml@ card in the directory (non-recursive) as the current
+-- versions, plus @archive/*.yaml@ as historical versions. Files that do not
+-- parse are reported and skipped; files that parse but do not compile are
+-- kept as drafts.
 loadCatalog :: FilePath -> IO (Catalog, [(FilePath, CompileError)])
 loadCatalog dir = do
   exists <- doesDirectoryExist dir
@@ -62,9 +82,20 @@ loadCatalog dir = do
     else do
       files <- sort . filter (".yaml" `isSuffixOf`) <$> listDirectory dir
       results <- mapM (load . (dir </>)) files
+      archiveExists <- doesDirectoryExist (dir </> "archive")
+      archived <-
+        if archiveExists
+          then do
+            afiles <- sort . filter (".yaml" `isSuffixOf`) <$> listDirectory (dir </> "archive")
+            mapM (load . ((dir </> "archive") </>)) afiles
+          else pure []
       let entries = [(cmId (scCard (ceSurface e)), e) | Right e <- results]
-          failures = [f | Left f <- results]
-      pure (Catalog (Map.fromList entries), failures)
+          failures = [f | Left f <- results <> archived]
+          versions =
+            Map.fromListWith (flip (<>)) $
+              [(cid, [e]) | (cid, e) <- entries]
+                <> [(cmId (scCard (ceSurface e)), [e]) | Right e <- archived]
+      pure (Catalog (Map.fromList entries) versions, failures)
   where
     load path = do
       bs <- BS.readFile path

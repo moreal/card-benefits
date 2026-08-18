@@ -4,6 +4,7 @@ module CardApiSpec (spec) where
 
 import CardApi (app, appWithCatalog)
 import CardApi.Catalog (loadCatalog, loadScenarioCatalog)
+import CardApi.Store (openStore, recordCatalog)
 import Data.Aeson (Value (..), decode)
 import Data.Aeson.KeyMap qualified as KM
 import Data.ByteString.Lazy qualified as BL
@@ -23,7 +24,9 @@ catalogApp = do
   dir <- fixturesDir
   (catalog, failures) <- loadCatalog (dir </> "cards")
   (scenarios, sFailures) <- loadScenarioCatalog (dir </> "scenarios")
-  if null failures && null sFailures then pure (appWithCatalog catalog scenarios) else fail (show (failures, sFailures))
+  store <- openStore ":memory:"
+  recordCatalog store catalog scenarios
+  if null failures && null sFailures then pure (appWithCatalog catalog scenarios (Just store)) else fail (show (failures, sFailures))
 
 fixturesDir :: IO FilePath
 fixturesDir = getCurrentDirectory >>= go (6 :: Int)
@@ -51,6 +54,30 @@ spec = do
         KM.lookup "source_status" o `shouldBe` Just (String "current")
     it "404s on unknown cards" $
       get "/cards/nope" `shouldRespondWith` 404
+    it "lists card versions (current + archived) and serves one by hash" $ do
+      r <- get "/cards/shinhan-happy/versions"
+      liftIO $ do
+        let Just (Object o) = decode (simpleBody r)
+        case KM.lookup "versions" o of
+          Just (Array vs) -> do
+            length vs `shouldBe` 2
+            let currents = [c | Object v <- foldr (:) [] vs, Just (Bool c) <- [KM.lookup "current" v]]
+            length (filter id currents) `shouldBe` 1
+          other -> expectationFailure (show other)
+      get "/cards/shinhan-happy/versions/nope" `shouldRespondWith` 404
+    it "records runs and serves them back" $ do
+      r <- postJson "/compare" "{\"cards\":[\"shinhan-happy\"],\"scenario_id\":\"motivating-ai-household\",\"mode\":\"verified\"}"
+      liftIO $ do
+        let Just (Object o) = decode (simpleBody r)
+        KM.member "run_id" o `shouldBe` True
+      rs <- get "/runs"
+      liftIO $ do
+        let Just (Object o) = decode (simpleBody rs)
+        case KM.lookup "runs" o of
+          Just (Array xs) -> length xs `shouldSatisfy` (>= 1)
+          other -> expectationFailure (show other)
+      get "/runs/1" `shouldRespondWith` 200
+      get "/runs/999999" `shouldRespondWith` 404
     it "flags cards that compile only with assumptions and lists the unresolved paths" $ do
       r <- get "/cards/shinhan-air-one"
       liftIO $ do

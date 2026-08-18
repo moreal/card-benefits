@@ -2,6 +2,7 @@ import type {
   CardDetail,
   CardRef,
   CardSummary,
+  CardVersionSummary,
   ComparisonResult,
   OptimizationResult,
   Range2DResult,
@@ -44,6 +45,10 @@ export const api = {
   version: () => get<VersionInfo>("/version"),
   cards: () => get<{ cards: CardSummary[] }>("/cards").then((r) => r.cards),
   card: (id: string) => get<CardDetail>(`/cards/${encodeURIComponent(id)}`),
+  cardVersions: (id: string) =>
+    get<{ versions: CardVersionSummary[] }>(
+      `/cards/${encodeURIComponent(id)}/versions`,
+    ).then((r) => r.versions),
   scenarios: () =>
     get<{ scenarios: { scenario_id: string; description: string | null }[] }>(
       "/scenarios",
