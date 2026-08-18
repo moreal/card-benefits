@@ -72,6 +72,9 @@ test-suite spec
   other-modules:
     CardEngine.CompileSpec
     CardEngine.Eval.BasicSpec
+    CardEngine.Eval.PropertiesSpec
+    CardEngine.Eval.StatefulSpec
+    CardEngine.GoldenSpec
     EvalTestUtil
     CardEngine.Surface.ParseSpec
     CardEngine.Types.LedgerSpec
@@ -82,6 +85,7 @@ test-suite spec
     CardEngine.VersionSpec
     TestUtil
   build-depends:
+    QuickCheck >=2.14,
     aeson,
     bytestring,
     card-engine,

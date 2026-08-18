@@ -12,7 +12,7 @@ import CardEngine.Types.Ids
 import CardEngine.Types.Money (Money)
 import CardEngine.Types.Provenance (VerificationStatus)
 import CardEngine.Types.Time (MonthKey)
-import Data.Aeson (ToJSON (..), object, (.=))
+import Data.Aeson (FromJSON (..), ToJSON (..), object, withObject, (.:), (.=))
 import Data.Map.Strict (Map)
 import Data.Text (Text)
 
@@ -25,6 +25,9 @@ data PoolUsage = PoolUsage
 
 instance ToJSON PoolUsage where
   toJSON u = object ["pool_id" .= puPool u, "used" .= puUsed u, "capacity" .= puCapacity u]
+
+instance FromJSON PoolUsage where
+  parseJSON = withObject "PoolUsage" $ \o -> PoolUsage <$> o .: "pool_id" <*> o .: "used" <*> o .: "capacity"
 
 data PeriodSummary = PeriodSummary
   { psPeriod :: MonthKey

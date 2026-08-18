@@ -117,8 +117,9 @@ checkSupported p = do
       ByRulePriority _ -> Left (UnsupportedAllocationPolicy (bpId pool))
       ByTransactionChronology -> Right ()
 
+-- | Hash of the canonical ledger (input order does not matter).
 ledgerHash :: Ledger -> Text
-ledgerHash = decodeUtf8 . B16.encode . SHA256.hashlazy . encode
+ledgerHash = decodeUtf8 . B16.encode . SHA256.hashlazy . encode . canonicalLedger
 
 -- ---------------------------------------------------------------------------
 -- State

@@ -1,0 +1,199 @@
+{
+  "id": "G4",
+  "title": "shared monthly pool exhaustion",
+  "description": "Six rules compete for the 20,000 won pool (previous-month spend 650,000). Allocation is by transaction chronology: the OTT purchase on 03-01 is served first even though it is declared after hospital/online; the fifth and sixth claims find the pool exhausted.",
+  "card": "cards/shinhan-happy.yaml",
+  "expected_program_status": "unverified_provenance",
+  "cases": [
+    {
+      "id": "pool-exhausted-in-transaction-order",
+      "environment": {
+        "analysis_period": {
+          "from": "2025-03",
+          "to": "2025-03"
+        },
+        "metric_overrides": {
+          "previous-month-eligible-spend": {
+            "2025-02": {
+              "KRW": 650000
+            }
+          }
+        }
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "ott",
+              "occurred_at": "2025-03-01T10:00:00+09:00",
+              "merchant": "netflix",
+              "billed_amount": {
+                "KRW": 20000
+              },
+              "attributes": [
+                "recurring"
+              ]
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "hosp",
+              "occurred_at": "2025-03-02T10:00:00+09:00",
+              "merchant": "seoul-clinic",
+              "billed_amount": {
+                "KRW": 200000
+              },
+              "category": "hospital"
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "mall",
+              "occurred_at": "2025-03-03T10:00:00+09:00",
+              "merchant": "coupang",
+              "billed_amount": {
+                "KRW": 200000
+              }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "acad",
+              "occurred_at": "2025-03-04T10:00:00+09:00",
+              "merchant": "math-academy",
+              "billed_amount": {
+                "KRW": 100000
+              },
+              "category": "academy"
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "meal",
+              "occurred_at": "2025-03-05T10:00:00+09:00",
+              "merchant": "baemin",
+              "billed_amount": {
+                "KRW": 100000
+              },
+              "attributes": [
+                "in_app_payment"
+              ]
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "wow",
+              "occurred_at": "2025-03-06T10:00:00+09:00",
+              "merchant": "coupang-wow",
+              "billed_amount": {
+                "KRW": 7890
+              }
+            }
+          }
+        ]
+      },
+      "expected": {
+        "gross_rewards": {
+          "KRW": 20000
+        },
+        "rewards": [
+          {
+            "transaction_id": "ott",
+            "rule_id": "ott",
+            "amount": {
+              "KRW": 5000
+            },
+            "raw_reward": {
+              "KRW": 10000
+            },
+            "pool_remaining_before": {
+              "KRW": 20000
+            }
+          },
+          {
+            "transaction_id": "hosp",
+            "rule_id": "hospital-pharmacy",
+            "amount": {
+              "KRW": 5000
+            },
+            "pool_remaining_before": {
+              "KRW": 15000
+            }
+          },
+          {
+            "transaction_id": "mall",
+            "rule_id": "online-shopping",
+            "amount": {
+              "KRW": 5000
+            },
+            "pool_remaining_before": {
+              "KRW": 10000
+            }
+          },
+          {
+            "transaction_id": "acad",
+            "rule_id": "education",
+            "amount": {
+              "KRW": 5000
+            },
+            "pool_remaining_before": {
+              "KRW": 5000
+            }
+          }
+        ],
+        "outcomes": [
+          {
+            "transaction_id": "meal",
+            "rule_id": "meal-delivery",
+            "reason": "pool_exhausted"
+          },
+          {
+            "transaction_id": "wow",
+            "rule_id": "online-membership",
+            "reason": "pool_exhausted"
+          }
+        ],
+        "periods": [
+          {
+            "period": "2025-03",
+            "gross_rewards": {
+              "KRW": 20000
+            },
+            "rule_totals": {
+              "ott": {
+                "KRW": 5000
+              },
+              "hospital-pharmacy": {
+                "KRW": 5000
+              },
+              "online-shopping": {
+                "KRW": 5000
+              },
+              "education": {
+                "KRW": 5000
+              }
+            },
+            "pools": [
+              {
+                "pool_id": "integrated-discount",
+                "used": {
+                  "KRW": 20000
+                },
+                "capacity": {
+                  "KRW": 20000
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

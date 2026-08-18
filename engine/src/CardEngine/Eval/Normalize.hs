@@ -4,6 +4,7 @@ module CardEngine.Eval.Normalize
   ( EvalEvent (..)
   , NormalizedLedger (..)
   , normalizeLedger
+  , canonicalLedger
   , transactionMonth
   , reversalInstant
   ) where
@@ -41,6 +42,17 @@ data NormalizedLedger = NormalizedLedger
   }
   deriving stock (Eq, Show)
 
+-- | Canonical form of a ledger: purchases sorted by (occurred, id), then
+-- reversals sorted by (occurred, id). Two ledgers with the same events in
+-- different input order have the same canonical form (and scenario hash).
+canonicalLedger :: Ledger -> Ledger
+canonicalLedger l =
+  l
+    { ledgerEvents =
+        map PurchasePosted (sortOn (\t -> (txOccurredAt t, txId t)) (ledgerTransactions l))
+          <> map PurchaseReversed (sortOn (\r -> (revOccurredAt r, revId r)) (ledgerReversals l))
+    }
+
 -- | The month a transaction belongs to under the card's date basis.
 transactionMonth :: CoreProgram -> Transaction -> Either EvalError MonthKey
 transactionMonth p t = case dateFor (cpDateBasis p) t of
@@ -65,7 +77,7 @@ normalizeLedger p ledger = do
   classified <- mapM (classify byId) reversals
   let reversalOf = Map.fromList [(revReverses r, r) | r <- reversals]
       removedIds = Map.fromList [(txId t, ()) | (t, _, _, RestoreOriginalPeriod) <- classified]
-      removed = [(t, r, m) | (t, r, m, RestoreOriginalPeriod) <- classified]
+      removed = sortOn (\(t, _, _) -> (txOccurredAt t, txId t)) [(t, r, m) | (t, r, m, RestoreOriginalPeriod) <- classified]
       clawbacks = [(t, r) | (t, r, _, ClawbackInReversalPeriod) <- classified]
   keyedPurchases <-
     mapM

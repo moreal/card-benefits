@@ -1,0 +1,156 @@
+{
+  "id": "G11",
+  "title": "reversal restores counts and pools / clawback deducts later",
+  "description": "국민행복: a same-month cancellation of a rewarded online purchase restores the count so the next eligible purchase is rewarded (source: 횟수 및 한도 복원). A later-month cancellation is refused because the source does not specify it. Simple Plan: cancellations claw back the granted reward in the reversal's month.",
+  "card": "cards/shinhan-happy.yaml",
+  "expected_program_status": "unverified_provenance",
+  "cases": [
+    {
+      "id": "same-month-restore",
+      "environment": {
+        "analysis_period": {
+          "from": "2025-03",
+          "to": "2025-03"
+        },
+        "metric_overrides": {
+          "previous-month-eligible-spend": {
+            "2025-02": {
+              "KRW": 650000
+            }
+          }
+        }
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t1",
+              "occurred_at": "2025-03-01T10:00:00+09:00",
+              "merchant": "coupang",
+              "billed_amount": {
+                "KRW": 3000
+              }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t2",
+              "occurred_at": "2025-03-02T10:00:00+09:00",
+              "merchant": "coupang",
+              "billed_amount": {
+                "KRW": 8000
+              }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t3",
+              "occurred_at": "2025-03-03T10:00:00+09:00",
+              "merchant": "coupang",
+              "billed_amount": {
+                "KRW": 100000
+              }
+            }
+          },
+          {
+            "type": "reversal",
+            "id": "r1",
+            "reverses": "t2",
+            "occurred_at": "2025-03-04T10:00:00+09:00"
+          }
+        ]
+      },
+      "expected": {
+        "gross_rewards": {
+          "KRW": 5150
+        },
+        "rewards": [
+          {
+            "transaction_id": "t1",
+            "rule_id": "online-shopping",
+            "amount": {
+              "KRW": 150
+            },
+            "position": 1
+          },
+          {
+            "transaction_id": "t3",
+            "rule_id": "online-shopping",
+            "amount": {
+              "KRW": 5000
+            },
+            "position": 2
+          }
+        ],
+        "removed_by_reversal": [
+          "t2"
+        ],
+        "periods": [
+          {
+            "period": "2025-03",
+            "gross_rewards": {
+              "KRW": 5150
+            },
+            "pools": [
+              {
+                "pool_id": "integrated-discount",
+                "used": {
+                  "KRW": 5150
+                },
+                "capacity": {
+                  "KRW": 20000
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "later-month-reversal-refused",
+      "environment": {
+        "analysis_period": {
+          "from": "2025-03",
+          "to": "2025-04"
+        },
+        "metric_overrides": {
+          "previous-month-eligible-spend": {
+            "2025-02": {
+              "KRW": 650000
+            },
+            "2025-03": {
+              "KRW": 650000
+            }
+          }
+        }
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t1",
+              "occurred_at": "2025-03-01T10:00:00+09:00",
+              "merchant": "coupang",
+              "billed_amount": {
+                "KRW": 3000
+              }
+            }
+          },
+          {
+            "type": "reversal",
+            "id": "r1",
+            "reverses": "t1",
+            "occurred_at": "2025-04-02T10:00:00+09:00"
+          }
+        ]
+      },
+      "expected_error": "unsupported_reversal"
+    }
+  ]
+}

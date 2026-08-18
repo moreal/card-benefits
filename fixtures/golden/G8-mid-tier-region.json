@@ -1,0 +1,186 @@
+{
+  "id": "G8",
+  "title": "60–100만원 spend region: all modelled benefits fit the pool",
+  "description": "With previous-month spend of 800,000 the pool is 20,000. Hospital 2×1,000 + Netflix 3,500 + membership 3,000 + online 2×3,000 = 14,500 < 20,000, so every benefit is fully granted (this is the §46 explanation example).",
+  "card": "cards/shinhan-happy.yaml",
+  "expected_program_status": "unverified_provenance",
+  "cases": [
+    {
+      "id": "prev-month-800k",
+      "environment": {
+        "analysis_period": {
+          "from": "2025-03",
+          "to": "2025-03"
+        },
+        "metric_overrides": {
+          "previous-month-eligible-spend": {
+            "2025-02": {
+              "KRW": 800000
+            }
+          }
+        }
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "hosp1",
+              "occurred_at": "2025-03-03T10:00:00+09:00",
+              "merchant": "seoul-clinic",
+              "billed_amount": {
+                "KRW": 20000
+              },
+              "category": "hospital"
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "nfx",
+              "occurred_at": "2025-03-05T10:00:00+09:00",
+              "merchant": "netflix",
+              "billed_amount": {
+                "KRW": 7000
+              },
+              "attributes": [
+                "recurring"
+              ]
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "wow",
+              "occurred_at": "2025-03-06T10:00:00+09:00",
+              "merchant": "coupang-wow",
+              "billed_amount": {
+                "KRW": 7890
+              }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "mall1",
+              "occurred_at": "2025-03-08T10:00:00+09:00",
+              "merchant": "coupang",
+              "billed_amount": {
+                "KRW": 60000
+              }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "hosp2",
+              "occurred_at": "2025-03-10T10:00:00+09:00",
+              "merchant": "seoul-clinic",
+              "billed_amount": {
+                "KRW": 20000
+              },
+              "category": "hospital"
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "mall2",
+              "occurred_at": "2025-03-15T10:00:00+09:00",
+              "merchant": "coupang",
+              "billed_amount": {
+                "KRW": 60000
+              }
+            }
+          }
+        ]
+      },
+      "expected": {
+        "gross_rewards": {
+          "KRW": 14500
+        },
+        "net_card_value": {
+          "KRW": 14500
+        },
+        "rewards": [
+          {
+            "transaction_id": "hosp1",
+            "rule_id": "hospital-pharmacy",
+            "amount": {
+              "KRW": 1000
+            }
+          },
+          {
+            "transaction_id": "nfx",
+            "rule_id": "ott",
+            "amount": {
+              "KRW": 3500
+            }
+          },
+          {
+            "transaction_id": "wow",
+            "rule_id": "online-membership",
+            "amount": {
+              "KRW": 3000
+            }
+          },
+          {
+            "transaction_id": "mall1",
+            "rule_id": "online-shopping",
+            "amount": {
+              "KRW": 3000
+            }
+          },
+          {
+            "transaction_id": "hosp2",
+            "rule_id": "hospital-pharmacy",
+            "amount": {
+              "KRW": 1000
+            }
+          },
+          {
+            "transaction_id": "mall2",
+            "rule_id": "online-shopping",
+            "amount": {
+              "KRW": 3000
+            }
+          }
+        ],
+        "periods": [
+          {
+            "period": "2025-03",
+            "gross_rewards": {
+              "KRW": 14500
+            },
+            "rule_totals": {
+              "hospital-pharmacy": {
+                "KRW": 2000
+              },
+              "ott": {
+                "KRW": 3500
+              },
+              "online-membership": {
+                "KRW": 3000
+              },
+              "online-shopping": {
+                "KRW": 6000
+              }
+            },
+            "pools": [
+              {
+                "pool_id": "integrated-discount",
+                "used": {
+                  "KRW": 14500
+                },
+                "capacity": {
+                  "KRW": 20000
+                }
+              }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

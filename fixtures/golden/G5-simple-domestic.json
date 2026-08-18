@@ -1,0 +1,76 @@
+{
+  "id": "G5",
+  "title": "Simple Plan domestic 1% reward",
+  "description": "1% of a domestic purchase with no spend requirement or cap; pharmacy purchases are excluded by the source. Acquisition mode charges the 18,000 annual fee once.",
+  "card": "cards/shinhan-simple-plan.yaml",
+  "expected_program_status": "unverified_provenance",
+  "cases": [
+    {
+      "id": "domestic-and-excluded-pharmacy",
+      "environment": {
+        "analysis_period": {
+          "from": "2025-03",
+          "to": "2025-03"
+        }
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t1",
+              "occurred_at": "2025-03-05T10:00:00+09:00",
+              "merchant": "grocery",
+              "billed_amount": {
+                "KRW": 123456
+              }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t2",
+              "occurred_at": "2025-03-06T10:00:00+09:00",
+              "merchant": "pharmacy-a",
+              "billed_amount": {
+                "KRW": 50000
+              },
+              "category": "pharmacy"
+            }
+          }
+        ]
+      },
+      "expected": {
+        "gross_rewards": {
+          "KRW": 1234
+        },
+        "card_fees": {
+          "KRW": 18000
+        },
+        "foreign_fees": {
+          "KRW": 0
+        },
+        "net_card_value": {
+          "KRW": -16766
+        },
+        "rewards": [
+          {
+            "transaction_id": "t1",
+            "rule_id": "domestic-discount",
+            "amount": {
+              "KRW": 1234
+            }
+          }
+        ],
+        "outcomes": [
+          {
+            "transaction_id": "t2",
+            "rule_id": "domestic-discount",
+            "reason": "not_matched"
+          }
+        ]
+      }
+    }
+  ]
+}

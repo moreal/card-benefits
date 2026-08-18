@@ -10,6 +10,7 @@ module CardEngine.Eval.Trace
   , RewardDetail (..)
   , ZeroReason (..)
   , RuleOutcome (..)
+  , outcomeReason
   , RuleTrace (..)
   , SkipReason (..)
   , traceRewardDelta
@@ -139,6 +140,19 @@ data RuleTrace = RuleTrace
   }
   deriving stock (Eq, Show)
 
+-- | Machine-readable reason for a non-rewarded outcome (the JSON @reason@).
+outcomeReason :: RuleOutcome -> Maybe Text
+outcomeReason = \case
+  NotMatched -> Just "not_matched"
+  GateNotMet{} -> Just "spend_requirement_not_met"
+  ExcludedByStacking _ -> Just "already_rewarded_by_other_rule"
+  CountExhausted _ -> Just "eligible_transaction_count_exhausted"
+  ZeroReward z _ -> Just $ case z of
+    RawRewardZero -> "raw_reward_zero"
+    PeriodCapExhausted -> "period_cap_exhausted"
+    PoolExhausted -> "pool_exhausted"
+  Rewarded _ -> Nothing
+
 instance ToJSON RuleTrace where
   toJSON r =
     object $
@@ -148,14 +162,15 @@ instance ToJSON RuleTrace where
       , "matched" .= matched
       , "rewarded" .= rewarded
       ]
+        <> maybe [] (\reason -> ["reason" .= reason]) (outcomeReason (rtOutcome r))
         <> details
     where
       (matched, rewarded, details) = case rtOutcome r of
-        NotMatched -> (False, False, ["reason" .= ("not_matched" :: Text)])
-        GateNotMet m v t -> (True, False, ["reason" .= ("spend_requirement_not_met" :: Text), "metric_id" .= m, "metric_value" .= v, "threshold" .= t])
-        ExcludedByStacking by -> (True, False, ["reason" .= ("already_rewarded_by_other_rule" :: Text), "rewarded_by" .= by])
-        CountExhausted s -> (True, False, ["reason" .= ("eligible_transaction_count_exhausted" :: Text), "selection" .= s])
-        ZeroReward z d -> (True, False, ["reason" .= z, "reward" .= d])
+        NotMatched -> (False, False, [])
+        GateNotMet m v t -> (True, False, ["metric_id" .= m, "metric_value" .= v, "threshold" .= t])
+        ExcludedByStacking by -> (True, False, ["rewarded_by" .= by])
+        CountExhausted s -> (True, False, ["selection" .= s])
+        ZeroReward _ d -> (True, False, ["reward" .= d])
         Rewarded d -> (True, True, ["reward" .= d])
 
 data SkipReason

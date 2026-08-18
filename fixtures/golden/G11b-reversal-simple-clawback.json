@@ -1,0 +1,127 @@
+{
+  "id": "G11b",
+  "title": "Simple Plan clawback on cancellation",
+  "description": "The granted 1% stands in March; the April cancellation books -1,000 in April (later-month clawback). A same-month cancellation nets to zero within March.",
+  "card": "cards/shinhan-simple-plan.yaml",
+  "expected_program_status": "unverified_provenance",
+  "cases": [
+    {
+      "id": "later-month-clawback",
+      "environment": {
+        "analysis_period": {
+          "from": "2025-03",
+          "to": "2025-04"
+        },
+        "fee_mode": "existing_portfolio"
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t1",
+              "occurred_at": "2025-03-05T10:00:00+09:00",
+              "merchant": "grocery",
+              "billed_amount": {
+                "KRW": 100000
+              }
+            }
+          },
+          {
+            "type": "reversal",
+            "id": "r1",
+            "reverses": "t1",
+            "occurred_at": "2025-04-02T10:00:00+09:00"
+          }
+        ]
+      },
+      "expected": {
+        "gross_rewards": {
+          "KRW": 0
+        },
+        "net_card_value": {
+          "KRW": 0
+        },
+        "rewards": [
+          {
+            "transaction_id": "t1",
+            "rule_id": "domestic-discount",
+            "amount": {
+              "KRW": 1000
+            }
+          }
+        ],
+        "clawbacks": [
+          {
+            "transaction_id": "t1",
+            "rule_id": "domestic-discount",
+            "period": "2025-04",
+            "amount": {
+              "KRW": -1000
+            }
+          }
+        ],
+        "periods": [
+          {
+            "period": "2025-03",
+            "gross_rewards": {
+              "KRW": 1000
+            }
+          },
+          {
+            "period": "2025-04",
+            "gross_rewards": {
+              "KRW": -1000
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "same-month-clawback",
+      "environment": {
+        "analysis_period": {
+          "from": "2025-03",
+          "to": "2025-03"
+        },
+        "fee_mode": "existing_portfolio"
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t1",
+              "occurred_at": "2025-03-05T10:00:00+09:00",
+              "merchant": "grocery",
+              "billed_amount": {
+                "KRW": 100000
+              }
+            }
+          },
+          {
+            "type": "reversal",
+            "id": "r1",
+            "reverses": "t1",
+            "occurred_at": "2025-03-06T10:00:00+09:00"
+          }
+        ]
+      },
+      "expected": {
+        "gross_rewards": {
+          "KRW": 0
+        },
+        "periods": [
+          {
+            "period": "2025-03",
+            "gross_rewards": {
+              "KRW": 0
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

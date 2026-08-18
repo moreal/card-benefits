@@ -1,0 +1,122 @@
+{
+  "id": "G6",
+  "title": "Simple Plan overseas 2% reward with explicit foreign fees",
+  "description": "2% of the billed KRW amount of an overseas purchase, minus brand (1%) and issuer (0.18%) fees on the same base. Shown with and without the annual fee (acquisition vs existing-portfolio mode).",
+  "card": "cards/shinhan-simple-plan.yaml",
+  "expected_program_status": "unverified_provenance",
+  "cases": [
+    {
+      "id": "acquisition-mode",
+      "environment": {
+        "analysis_period": {
+          "from": "2025-03",
+          "to": "2025-03"
+        },
+        "fee_mode": "acquisition"
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t1",
+              "occurred_at": "2025-03-05T10:00:00+09:00",
+              "merchant": "openai",
+              "billed_amount": {
+                "KRW": 100000
+              },
+              "geography": "overseas",
+              "original_amount": {
+                "USD": 74.07
+              }
+            }
+          }
+        ]
+      },
+      "expected": {
+        "gross_rewards": {
+          "KRW": 2000
+        },
+        "card_fees": {
+          "KRW": 18000
+        },
+        "foreign_fees": {
+          "KRW": 1180
+        },
+        "net_card_value": {
+          "KRW": -17180
+        },
+        "rewards": [
+          {
+            "transaction_id": "t1",
+            "rule_id": "overseas-discount",
+            "amount": {
+              "KRW": 2000
+            }
+          }
+        ],
+        "transaction_fees": [
+          {
+            "transaction_id": "t1",
+            "fee_id": "foreign-brand-fee",
+            "amount": {
+              "KRW": 1000
+            }
+          },
+          {
+            "transaction_id": "t1",
+            "fee_id": "issuer-foreign-service-fee",
+            "amount": {
+              "KRW": 180
+            }
+          }
+        ]
+      }
+    },
+    {
+      "id": "existing-portfolio-mode",
+      "environment": {
+        "analysis_period": {
+          "from": "2025-03",
+          "to": "2025-03"
+        },
+        "fee_mode": "existing_portfolio"
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t1",
+              "occurred_at": "2025-03-05T10:00:00+09:00",
+              "merchant": "openai",
+              "billed_amount": {
+                "KRW": 100000
+              },
+              "geography": "overseas",
+              "original_amount": {
+                "USD": 74.07
+              }
+            }
+          }
+        ]
+      },
+      "expected": {
+        "gross_rewards": {
+          "KRW": 2000
+        },
+        "card_fees": {
+          "KRW": 0
+        },
+        "foreign_fees": {
+          "KRW": 1180
+        },
+        "net_card_value": {
+          "KRW": 820
+        }
+      }
+    }
+  ]
+}

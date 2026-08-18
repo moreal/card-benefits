@@ -1,0 +1,120 @@
+# 신한카드 Simple Plan (해외겸용 Mastercard variant) — hand-authored Surface DSL.
+#
+# STATUS: provenance placeholders are UNVERIFIED until the official page is
+# snapshotted with a content hash (ARCHITECTURE.md §37, Phase 7). Values were
+# read from the official page / product API on 2026-08-18.
+dsl_version: 1
+
+card:
+  id: shinhan-simple-plan
+  display_name: 신한카드 Simple Plan
+  issuer: 신한카드
+  billing_currency: KRW
+  timezone: "+09:00"
+  date_basis: occurred_date
+  reversal_policy:
+    # "서비스가 제공된 결제 건이 취소될 경우, 이미 제공된 서비스 또는 향후 제공될
+    # 서비스 금액에서 우선 차감되며 부족한 차액은 고객님께 청구될 수 있습니다."
+    same_period: clawback_in_reversal_period
+    later_period: clawback_in_reversal_period
+  provenance:
+    - source_id: shinhan-simple-plan-page
+      locator: "신한카드 Simple Plan 서비스 유의사항 > 서비스 적용 기준"
+      status: unverified
+
+sources:
+  - id: shinhan-simple-plan-page
+    url: https://www.shinhancard.com/pconts/html/card/apply/credit/1237253_2207.html
+    note: "Official product page (HTML). Snapshot pending: no content_hash yet."
+  - id: shinhan-simple-plan-product-api
+    url: https://shapi.shinhancard.com/card-apply/search/v1.0/getCardProductsInformation?entryId=202512230004
+    note: "Product information JSON used by the page for annual fee. Snapshot pending."
+  - id: shinhan-overseas-fees
+    url: https://www.shinhancard.com/
+    note: "PLACEHOLDER: issuer overseas usage fee notice (국제브랜드수수료 / 해외서비스수수료). Exact URL and snapshot pending."
+
+benefits:
+  - id: domestic-discount
+    display_name: 국내 이용금액 1% 결제일 할인
+    when:
+      all_of:
+        - geography: domestic
+        - not:
+            any_of:
+              - category: cash_advance
+              - category: card_loan
+              - category: annual_fee
+              - category: fees_and_interest
+              - category: gift_card
+              - category: taxes
+              - category: national_insurance
+              - category: school_fees
+              - category: utilities
+              - category: pharmacy
+              - category: pharmaceutical
+              - category: new_car_sales
+              - attribute: installment_interest_free
+              - attribute: promotional_discount_applied
+    reward:
+      percentage_off: 0.01
+    provenance:
+      - source_id: shinhan-simple-plan-page
+        locator: "혜택 안내 > 심플 할인 서비스: 국내 이용금액 1% 결제일 할인; 실적 조건 및 한도 없이 할인됩니다; 할인/무이자할부 서비스 제외 대상"
+        status: unverified
+
+  - id: overseas-discount
+    display_name: 해외 이용금액 2% 결제일 할인
+    when:
+      all_of:
+        - geography: overseas
+        - not: { category: cash_advance }
+        - not: { attribute: installment_converted }
+    reward:
+      percentage_off: 0.02
+    provenance:
+      - source_id: shinhan-simple-plan-page
+        locator: "혜택 안내 > 심플 할인 서비스: 해외 이용금액 2% 결제일 할인; 해외겸용(Mastercard) 카드 발급 후 이용 시 제공; 해외 현금인출 이용금액은 할인되지 않습니다; 해외 일시불 거래 후 할부로 전환하는 경우 할인되지 않습니다"
+        status: unverified
+
+fees:
+  - id: annual-fee
+    display_name: 연회비 (해외겸용 Mastercard)
+    kind: annual_fee
+    amount: { KRW: 18000 }
+    provenance:
+      - source_id: shinhan-simple-plan-product-api
+        locator: "payload.cardProduct.afeInfoList[cardBrandCode=1].allAmountOrigin == 18000 (기본 7,000 + 서비스 11,000)"
+        status: unverified
+  - id: foreign-brand-fee
+    display_name: 국제브랜드수수료 (Mastercard)
+    kind: foreign_brand_fee
+    rate: 0.01
+    provenance:
+      - source_id: shinhan-overseas-fees
+        locator: "PLACEHOLDER — Mastercard 국제브랜드수수료 1.0%"
+        status: unverified
+  - id: issuer-foreign-service-fee
+    display_name: 신한카드 해외서비스수수료
+    kind: issuer_foreign_service_fee
+    rate: 0.0018
+    provenance:
+      - source_id: shinhan-overseas-fees
+        locator: "PLACEHOLDER — 해외서비스수수료 0.18%"
+        status: unverified
+
+unmodeled_clauses:
+  - id: interest-free-installments
+    summary: "국내 5만원 이상 결제 건 2~3개월 무이자 할부 — financing value is not a card reward in this model."
+    provenance:
+      - source_id: shinhan-simple-plan-page
+        locator: "혜택 안내 > 무이자 할부 서비스"
+  - id: local-only-variant
+    summary: "국내전용 variant: annual fee 15,000 (기본 7,000 + 서비스 8,000), no overseas discount. Only the Mastercard variant is encoded."
+    provenance:
+      - source_id: shinhan-simple-plan-product-api
+        locator: "payload.cardProduct.afeInfoList[cardBrandCode=0].allAmountOrigin == 15000"
+  - id: domestic-pg-for-overseas-sites
+    summary: "해외 온라인 사이트에서 국내 PG로 결제되는 경우 국내 할인 제공 — represented by the ledger's processing geography (domestic), not by a separate rule."
+    provenance:
+      - source_id: shinhan-simple-plan-page
+        locator: "혜택 안내 > 심플 할인 서비스"
