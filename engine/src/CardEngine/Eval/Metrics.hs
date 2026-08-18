@@ -14,7 +14,7 @@ import CardEngine.Surface.Types (RefundPolicy (..))
 import CardEngine.Types.Ids
 import CardEngine.Types.Ledger (Reversal (..))
 import CardEngine.Types.Money
-import CardEngine.Types.Predicate (evalPredicate)
+import CardEngine.Types.Predicate (PredicateEnv (..), evalPredicate)
 import CardEngine.Types.Time
 import CardEngine.Types.Transaction
 import Data.Foldable (foldlM)
@@ -41,7 +41,7 @@ computeMetric p env nl m evaluated = do
     measured = windowMonth (metricWindow m) evaluated
 
     addTx acc t = do
-      matches <- either (Left . PredicateFailure (txId t)) Right (evalPredicate (cpMerchantGroups p) (metricPredicate m) t)
+      matches <- either (Left . PredicateFailure (txId t)) Right (evalPredicate (PredicateEnv (cpMerchantGroups p) (cpTimezone p)) (metricPredicate m) t)
       if not matches
         then Right acc
         else do

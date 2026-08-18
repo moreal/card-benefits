@@ -22,7 +22,7 @@ import CardEngine.Surface.Types (BenefitStacking (..), ReversalHandling (..), Se
 import CardEngine.Types.Ids
 import CardEngine.Types.Ledger (Ledger, Reversal (..))
 import CardEngine.Types.Money
-import CardEngine.Types.Predicate (evalPredicate)
+import CardEngine.Types.Predicate (PredicateEnv (..), evalPredicate)
 import CardEngine.Types.Provenance (VerificationStatus (..))
 import CardEngine.Types.Time
 import CardEngine.Types.Transaction
@@ -290,7 +290,7 @@ applyRules ctx t ps0 = go ps0 Nothing [] [] (cpRules p)
     month = psMonth ps0
     go ps _ traces grants [] = Right (ps, reverse traces, reverse grants)
     go ps rewardedBy traces grants (rule : rest) = do
-      matches <- either (Left . PredicateFailure (txId t)) Right (evalPredicate (cpMerchantGroups p) (brPredicate rule) t)
+      matches <- either (Left . PredicateFailure (txId t)) Right (evalPredicate (PredicateEnv (cpMerchantGroups p) (cpTimezone p)) (brPredicate rule) t)
       let trace o = RuleTrace (txId t) (brId rule) month o
       if not matches
         then go ps rewardedBy (trace NotMatched : traces) grants rest
@@ -397,7 +397,7 @@ chargeTransactionFees ctx t st0 = foldl charge st0 (cpFees p)
       IssuerForeignServiceFee rate pr -> rateFee st cost "issuer_foreign_service_fee" rate pr
       _ -> st
     rateFee st cost kind rate pr =
-      case evalPredicate (cpMerchantGroups p) pr t of
+      case evalPredicate (PredicateEnv (cpMerchantGroups p) (cpTimezone p)) pr t of
         Right True ->
           let fee = moneyMinorUnits (applyRate RoundDown rate (txBilledAmount t))
            in if fee > 0
