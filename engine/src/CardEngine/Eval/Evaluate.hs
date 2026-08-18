@@ -347,10 +347,12 @@ applyRules ctx t ps0 = go ps0 Nothing [] [] (cpRules p)
       CalendarMonth -> Map.findWithDefault 0 (brId rule) (psRuleCount ps)
       CalendarDay -> Map.findWithDefault 0 (brId rule, txDay) (psRuleDayCount ps)
 
-    selectionTraces ps rule = [SelectionTrace (clSelection cl) (usedFor ps rule cl + 1) (clMaxCount cl) (clPeriod cl) | cl <- brCountLimits rule]
+    maxFor ps cl = countForMetrics (Map.map mtValue (psMetrics ps)) (clMaxCount cl)
+
+    selectionTraces ps rule = [SelectionTrace (clSelection cl) (usedFor ps rule cl + 1) (maxFor ps cl) (clPeriod cl) | cl <- brCountLimits rule]
 
     countOutcome ps rule =
-      case [st | (cl, st) <- zip (brCountLimits rule) (selectionTraces ps rule), usedFor ps rule cl >= clMaxCount cl] of
+      case [st | (cl, st) <- zip (brCountLimits rule) (selectionTraces ps rule), usedFor ps rule cl >= maxFor ps cl] of
         (st : _) -> Just (CountExhausted st)
         [] -> Nothing
 

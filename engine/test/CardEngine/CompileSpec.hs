@@ -71,7 +71,7 @@ spec = describe "CardEngine.Compile" $ do
           brReward online `shouldBe` PercentageOff (Rate (1 / 20))
           brRounding online `shouldBe` RoundDown
           brPerTransactionCap online `shouldBe` Just (krw 5000)
-          brCountLimits online `shouldBe` [CountLimit CalendarMonth 2 Chronological]
+          brCountLimits online `shouldBe` [CountLimit CalendarMonth (FixedCount 2) Chronological]
           brPool online `shouldBe` Just (PoolId "integrated-discount")
           map ccKind (cpFees p) `shouldBe` [AnnualFee (krw 10000)]
           cpStatus p `shouldBe` Verified
@@ -211,7 +211,7 @@ spec = describe "CardEngine.Compile" $ do
       let Right p = compileLines [Assumption selPath (String "chronological") (Just "assume issuer applies in transaction order")] unresolvedSpec
       cpStatus p `shouldBe` AssumptionBased
       map aaPath (cpAssumptions p) `shouldBe` [selPath]
-      (brCountLimits <$> lookupRule (RuleId "b") p) `shouldBe` Just [CountLimit CalendarMonth 2 Chronological]
+      (brCountLimits <$> lookupRule (RuleId "b") p) `shouldBe` Just [CountLimit CalendarMonth (FixedCount 2) Chronological]
     it "rejects assumptions that point at resolved values" $ do
       let r = compileLines [Assumption (SpecPath ["benefits", "b", "reward"]) (String "x") Nothing] (header <> benefit ["reward: {percentage_off: 0.05}"])
       kinds r `shouldBe` [AssumptionDoesNotApply "no unresolved value at this path"]

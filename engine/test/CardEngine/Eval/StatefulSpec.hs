@@ -74,6 +74,7 @@ prevSpend n = (mkEnv (2025, 3) (2025, 3)){envMetricOverrides = Map.singleton (Me
 spec :: Spec
 spec = describe "CardEngine.Eval stateful semantics" $ do
   dailySpec
+  tieredCountSpec
   describe "count limits (chronological)" $ do
     it "rewards the first N eligible transactions by date, breaking ties by id" $ do
       let p = programFromYaml pooledCard
@@ -277,4 +278,41 @@ dailySpec = describe "daily and combined count limits" $ do
     let bad = simpleCardHeader <> ["benefits:", "  - id: r", "    when: {merchant: shop}", "    reward: {percentage_off: 0.1}", "    limits: {eligible_transactions: [{period: calendar_month, max_count: 1, selection: chronological}, {period: calendar_month, max_count: 2, selection: chronological}]}"]
     case compileYaml defaultCompileOptions (BS8.pack (unlines bad)) of
       Left errs -> map ceKind errs `shouldBe` [DuplicateCountLimitPeriod "CalendarMonth"]
+      Right _ -> expectationFailure "compiled"
+
+-- Phase 14 extension E: count limits that depend on a spend metric bracket
+-- (Point Plan: 전월 40만원 미만 월 2회 / 이상 5회).
+tieredCountSpec :: Spec
+tieredCountSpec = describe "metric-tiered count limits" $ do
+  let card =
+        simpleCardHeader
+          <> [ "spend_metrics:"
+             , "  - {id: prev, window: previous_calendar_month, date_basis: occurred_date}"
+             , "benefits:"
+             , "  - id: dining"
+             , "    when: {category: restaurant}"
+             , "    reward: {fixed_discount: {KRW: 1000}}"
+             , "    limits:"
+             , "      eligible_transactions:"
+             , "        period: calendar_month"
+             , "        max_count:"
+             , "          tiered:"
+             , "            metric: prev"
+             , "            tiers:"
+             , "              - {min_inclusive: {KRW: 0}, max_exclusive: {KRW: 400000}, count: 2}"
+             , "              - {min_inclusive: {KRW: 400000}, count: 5}"
+             , "        selection: chronological"
+             ]
+      p = programFromYaml card
+      dine :: Int -> LedgerEvent
+      dine i = PurchasePosted (purchaseWith (setCategory "restaurant") ("d" <> show i) ("2025-03-" <> (if i < 10 then "0" else "") <> show i <> "T12:00:00+09:00") "bistro" 20000)
+      env spend = (mkEnv (2025, 3) (2025, 3)){envMetricOverrides = Map.singleton (MetricId "prev") (Map.singleton (MonthKey 2025 2) (krw spend))}
+  it "resolves the count from the period's metric value" $ do
+    length (rewardedAmounts (evalOkWith (env 399999) p (ledgerOf (map dine [1 .. 7])))) `shouldBe` 2
+    length (rewardedAmounts (evalOkWith (env 400000) p (ledgerOf (map dine [1 .. 7])))) `shouldBe` 5
+    outcomeFor "d3" "dining" (evalOkWith (env 399999) p (ledgerOf (map dine [1 .. 7]))) `shouldBe` Just (CountExhausted (SelectionTrace Chronological 3 2 CalendarMonth))
+  it "rejects unknown metrics and bad brackets" $ do
+    let bad = simpleCardHeader <> ["benefits:", "  - {id: r, when: {merchant: shop}, reward: {percentage_off: 0.1}, limits: {eligible_transactions: {period: calendar_month, max_count: {tiered: {metric: ghost, tiers: [{min_inclusive: {KRW: 0}, count: 1}]}}, selection: chronological}}}"]
+    case compileYaml defaultCompileOptions (BS8.pack (unlines bad)) of
+      Left errs -> map ceKind errs `shouldBe` [UnknownSpendMetric (MetricId "ghost")]
       Right _ -> expectationFailure "compiled"

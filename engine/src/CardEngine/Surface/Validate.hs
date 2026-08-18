@@ -83,6 +83,11 @@ validateSurface c =
        in predicateRefs (p /. "when") (Just (sbWhen b))
             <> [mkError (p /. "consumes_pool") (UnknownPoolReference pool) | Just pool <- [sbConsumesPool b], not (Set.member pool poolIds)]
             <> [mkError (p /. "requires" /. "metric_at_least" /. "metric") (UnknownSpendMetric m) | Just (RequireMetricAtLeast m _) <- [sbRequires b], not (Set.member m metricIds)]
+            <> [ mkError (p /. "limits" /. "eligible_transactions" /. "max_count" /. "tiered" /. "metric") (UnknownSpendMetric m)
+               | cl <- maybe [] slEligibleTransactions (sbLimits b)
+               , Resolved (CountTiered m _) <- [sclMaxCount cl]
+               , not (Set.member m metricIds)
+               ]
             <> provRefs p (sbProvenance b)
 
     feeRefs f =

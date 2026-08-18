@@ -21,6 +21,9 @@ module CardEngine.Core.Program
   , rewardCurrency
   , PointsDefinition (..)
   , CountLimit (..)
+  , CountSpec (..)
+  , CountTier (..)
+  , countForMetrics
   , PeriodCap (..)
   , Gate (..)
   , BenefitRule (..)
@@ -283,9 +286,40 @@ data PointsDefinition = PointsDefinition
 instance ToJSON PointsDefinition where
   toJSON p = object ["id" .= pdId p, "display_name" .= pdDisplayName p, "value_per_point" .= pdValuePerPoint p, "provenance" .= pdProvenance p]
 
+data CountTier = CountTier
+  { ctMinInclusive :: Money
+  , ctMaxExclusive :: Maybe Money
+  , ctCount :: Int
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON CountTier where
+  toJSON t = object ["min_inclusive" .= ctMinInclusive t, "max_exclusive" .= ctMaxExclusive t, "count" .= ctCount t]
+
+-- | A count, fixed or by spend-metric bracket (below the first bracket: 0).
+data CountSpec
+  = FixedCount Int
+  | TieredCount MetricId [CountTier]
+  deriving stock (Eq, Show)
+
+instance ToJSON CountSpec where
+  toJSON = \case
+    FixedCount n -> toJSON n
+    TieredCount m ts -> object ["tiered" .= object ["metric" .= m, "tiers" .= ts]]
+
+-- | Resolve a count spec against the period's metric values.
+countForMetrics :: Map MetricId Money -> CountSpec -> Int
+countForMetrics metrics = \case
+  FixedCount n -> n
+  TieredCount mid tiers -> case Map.lookup mid metrics of
+    Nothing -> 0
+    Just v -> case [ctCount t | t <- tiers, moneyMinorUnits v >= moneyMinorUnits (ctMinInclusive t), maybe True ((moneyMinorUnits v <) . moneyMinorUnits) (ctMaxExclusive t)] of
+      (n : _) -> n
+      [] -> 0
+
 data CountLimit = CountLimit
   { clPeriod :: Period
-  , clMaxCount :: Int
+  , clMaxCount :: CountSpec
   , clSelection :: SelectionPolicy
   }
   deriving stock (Eq, Show)

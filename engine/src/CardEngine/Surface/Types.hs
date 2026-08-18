@@ -25,6 +25,8 @@ module CardEngine.Surface.Types
   , SurfaceLimits (..)
   , SurfacePeriodCap (..)
   , SurfaceCountLimit (..)
+  , SurfaceCountSpec (..)
+  , SurfaceCountTier (..)
   , SelectionPolicy (..)
   , SurfaceRequirement (..)
   , SurfaceFee (..)
@@ -520,9 +522,43 @@ instance FromJSON SelectionPolicy where
     String "highest_reward" -> pure HighestReward
     v -> typeMismatch "SelectionPolicy (chronological | highest_transaction_amount | highest_reward)" v
 
+-- | A count that depends on a spend metric bracket (Point Plan: 전월 40만원
+-- 미만 2회 / 이상 5회).
+data SurfaceCountTier = SurfaceCountTier
+  { sctMinInclusive :: Money
+  , sctMaxExclusive :: Maybe Money
+  , sctCount :: Int
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON SurfaceCountTier where
+  parseJSON = strictObject "count tier" ["min_inclusive", "max_exclusive", "count"] $ \o ->
+    SurfaceCountTier <$> field o "min_inclusive" <*> optField o "max_exclusive" <*> field o "count"
+
+instance ToJSON SurfaceCountTier where
+  toJSON t = object ["min_inclusive" .= sctMinInclusive t, "max_exclusive" .= sctMaxExclusive t, "count" .= sctCount t]
+
+data SurfaceCountSpec
+  = CountFixed Int
+  | CountTiered MetricId [SurfaceCountTier]
+  deriving stock (Eq, Show)
+
+instance FromJSON SurfaceCountSpec where
+  parseJSON = \case
+    Number n -> CountFixed <$> parseJSON (Number n)
+    v@(Object _) -> flip (strictObject "max_count" ["tiered"]) v $ \o -> do
+      t <- field o "tiered"
+      flip (strictObject "tiered" ["metric", "tiers"]) t $ \to -> CountTiered <$> field to "metric" <*> field to "tiers"
+    v -> typeMismatch "max_count (integer or {tiered: {metric, tiers}})" v
+
+instance ToJSON SurfaceCountSpec where
+  toJSON = \case
+    CountFixed n -> toJSON n
+    CountTiered m ts -> object ["tiered" .= object ["metric" .= m, "tiers" .= ts]]
+
 data SurfaceCountLimit = SurfaceCountLimit
   { sclPeriod :: Period
-  , sclMaxCount :: Resolved Int
+  , sclMaxCount :: Resolved SurfaceCountSpec
   , sclSelection :: Maybe (Resolved SelectionPolicy)
   -- ^ Optional at parse time so that a missing policy is a typed compile
   -- error ('MissingSelectionPolicy') rather than a parse failure. It is

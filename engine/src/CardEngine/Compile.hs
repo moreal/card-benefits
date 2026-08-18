@@ -417,7 +417,7 @@ compileRule ctx card b =
           dupErrs = [mkError base (DuplicateCountLimitPeriod (T.pack (show per))) | (i, per) <- zip [0 :: Int ..] periods, per `elem` take i periods]
           one c =
             (\(n, a1) (sel, a2) -> (CountLimit (sclPeriod c) n sel, a1 <> a2))
-              <$> (resolve ctx (base /. "max_count") (sclMaxCount c) `andThen` \n -> checks [mkError (base /. "max_count") (NonPositiveCount n) | n <= 0] (pure n))
+              <$> (resolve ctx (base /. "max_count") (sclMaxCount c) `andThen` compileCountSpec (base /. "max_count"))
               <*> ( case sclSelection c of
                       Nothing -> failV (base /. "selection") MissingSelectionPolicy
                       Just selR ->
@@ -425,6 +425,16 @@ compileRule ctx card b =
                           checks [mkError (base /. "selection") MissingDateBasisForChronologicalRule | sel == Chronological, not dateBasisKnown] (pure sel)
                   )
        in checks dupErrs ((\xs -> (map fst xs, concatMap snd xs)) <$> traverse one cls)
+
+    compileCountSpec path = \case
+      CountFixed n -> checks [mkError path (NonPositiveCount n) | n <= 0] (pure (FixedCount n))
+      CountTiered mid tiers ->
+        checks
+          ( currencyErrors ctx path (concat [sctMinInclusive t : maybe [] pure (sctMaxExclusive t) | t <- tiers])
+              <> [mkError path (NonPositiveCount (sctCount t)) | t <- tiers, sctCount t < 0]
+              <> tierErrors path [SurfaceTier (sctMinInclusive t) (sctMaxExclusive t) (zeroMoney (ctxCurrency ctx)) | t <- tiers]
+          )
+          (pure (TieredCount mid [CountTier (sctMinInclusive t) (sctMaxExclusive t) (sctCount t) | t <- tiers]))
 
     gate :: V (Maybe Gate, Applied)
     gate = case sbRequires b of
