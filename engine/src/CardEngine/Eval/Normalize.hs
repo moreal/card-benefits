@@ -1,0 +1,102 @@
+-- | Ledger normalisation for one card program: currency check, reversal
+-- classification, deterministic event ordering (ARCHITECTURE.md §21 steps 1–3).
+module CardEngine.Eval.Normalize
+  ( EvalEvent (..)
+  , NormalizedLedger (..)
+  , normalizeLedger
+  , transactionMonth
+  , reversalInstant
+  ) where
+
+import CardEngine.Core.Program
+import CardEngine.Eval.Error
+import CardEngine.Surface.Types (ReversalHandling (..))
+import CardEngine.Types.Ids
+import CardEngine.Types.Ledger
+import CardEngine.Types.Money (moneyCurrency)
+import CardEngine.Types.Time
+import CardEngine.Types.Transaction
+import Data.List (sortOn)
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
+import Data.Maybe (fromMaybe)
+
+-- | Events the evaluator steps over, already in canonical order.
+data EvalEvent
+  = EvPurchase Transaction
+  | -- | A clawback of the reward previously granted to the transaction,
+    -- booked in the reversal's period.
+    EvClawback Transaction Reversal
+  deriving stock (Eq, Show)
+
+data NormalizedLedger = NormalizedLedger
+  { nlEvents :: [EvalEvent]
+  -- ^ Ordered events for reward evaluation.
+  , nlRemoved :: [(Transaction, Reversal, MonthKey)]
+  -- ^ Purchases removed under 'RestoreOriginalPeriod' (with their reversal
+  -- and the purchase's period).
+  , nlAllPurchases :: [Transaction]
+  -- ^ Every purchase, reversed or not (spend metrics decide themselves).
+  , nlReversalOf :: Map TransactionId Reversal
+  }
+  deriving stock (Eq, Show)
+
+-- | The month a transaction belongs to under the card's date basis.
+transactionMonth :: CoreProgram -> Transaction -> Either EvalError MonthKey
+transactionMonth p t = case dateFor (cpDateBasis p) t of
+  Nothing -> Left (MissingTransactionDate (txId t) (cpDateBasis p))
+  Just i -> Right (monthKeyOf (cpTimezone p) i)
+
+-- | Instant of a reversal under the card's date basis: occurred date, or the
+-- posted date when the card uses posted/settled dates and it is recorded.
+-- (Documented engine convention; see docs/decisions/0003.)
+reversalInstant :: CoreProgram -> Reversal -> Instant
+reversalInstant p r = case cpDateBasis p of
+  OccurredDate -> revOccurredAt r
+  _ -> fromMaybe (revOccurredAt r) (revPostedAt r)
+
+normalizeLedger :: CoreProgram -> Ledger -> Either EvalError NormalizedLedger
+normalizeLedger p ledger = do
+  either (Left . LedgerInvalid) Right (validateLedger ledger)
+  let purchases = ledgerTransactions ledger
+      reversals = ledgerReversals ledger
+      byId = Map.fromList [(txId t, t) | t <- purchases]
+  mapM_ checkCurrency purchases
+  classified <- mapM (classify byId) reversals
+  let reversalOf = Map.fromList [(revReverses r, r) | r <- reversals]
+      removedIds = Map.fromList [(txId t, ()) | (t, _, _, RestoreOriginalPeriod) <- classified]
+      removed = [(t, r, m) | (t, r, m, RestoreOriginalPeriod) <- classified]
+      clawbacks = [(t, r) | (t, r, _, ClawbackInReversalPeriod) <- classified]
+  keyedPurchases <-
+    mapM
+      (\t -> (\i -> ((i, 0 :: Int, unTransactionId (txId t)), EvPurchase t)) <$> instantOf t)
+      [t | t <- purchases, not (Map.member (txId t) removedIds)]
+  let keyedClawbacks = [((reversalInstant p r, 1, unReversalId (revId r)), EvClawback t r) | (t, r) <- clawbacks]
+      events = map snd (sortOn fst (keyedPurchases <> keyedClawbacks))
+  pure
+    NormalizedLedger
+      { nlEvents = events
+      , nlRemoved = removed
+      , nlAllPurchases = purchases
+      , nlReversalOf = reversalOf
+      }
+  where
+    checkCurrency t
+      | moneyCurrency (txBilledAmount t) == cpBillingCurrency p = Right ()
+      | otherwise = Left (LedgerCurrencyMismatch (txId t) (cpBillingCurrency p) (moneyCurrency (txBilledAmount t)))
+
+    instantOf t = case dateFor (cpDateBasis p) t of
+      Nothing -> Left (MissingTransactionDate (txId t) (cpDateBasis p))
+      Just i -> Right i
+
+    classify byId r = do
+      -- validateLedger guarantees the target exists
+      let t = byId Map.! revReverses r
+      purchaseMonth <- transactionMonth p t
+      let reversalMonth = monthKeyOf (cpTimezone p) (reversalInstant p r)
+          policy = cpReversalPolicy p
+      handling <-
+        if reversalMonth == purchaseMonth
+          then maybe (Left (UnsupportedReversal (revId r) (txId t) SamePeriodPolicyUnspecified)) Right (rpSamePeriod policy)
+          else maybe (Left (UnsupportedReversal (revId r) (txId t) LaterPeriodPolicyUnspecified)) Right (rpLaterPeriod policy)
+      pure (t, r, purchaseMonth, handling)

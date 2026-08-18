@@ -1,0 +1,413 @@
+-- | Deterministic evaluator (ARCHITECTURE.md §20–§22).
+--
+-- Evaluation is an event/state transition system: the normalised ledger is
+-- stepped in canonical order; period state (pool remaining, per-rule counts
+-- and totals, metrics) is opened and closed per calendar month; every
+-- transaction/rule pair leaves a trace.
+module CardEngine.Eval.Evaluate
+  ( evaluate
+  , evaluateVerified
+  , checkSupported
+  ) where
+
+import CardEngine.Core.Expr
+import CardEngine.Core.Program
+import CardEngine.Eval.Environment
+import CardEngine.Eval.Error
+import CardEngine.Eval.Metrics (computeMetrics)
+import CardEngine.Eval.Normalize
+import CardEngine.Eval.Result
+import CardEngine.Eval.Trace
+import CardEngine.Surface.Types (BenefitStacking (..), ReversalHandling (..), SelectionPolicy (..))
+import CardEngine.Types.Ids
+import CardEngine.Types.Ledger (Ledger, Reversal (..))
+import CardEngine.Types.Money
+import CardEngine.Types.Predicate (evalPredicate)
+import CardEngine.Types.Provenance (VerificationStatus (..))
+import CardEngine.Types.Time
+import CardEngine.Types.Transaction
+import CardEngine.Version (engineVersion, surfaceDslVersion)
+import Crypto.Hash.SHA256 qualified as SHA256
+import Data.Aeson (encode)
+import Data.ByteString.Base16 qualified as B16
+import Data.Foldable (foldlM)
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
+import Data.Maybe (mapMaybe)
+import Data.Text (Text)
+import Data.Text.Encoding (decodeUtf8)
+import Data.Time (Day, fromGregorian, toGregorian)
+
+-- ---------------------------------------------------------------------------
+-- Public API
+
+-- | Exploratory evaluation: accepts any compiled program (including
+-- assumption-based and unverified-provenance ones). Assumptions are echoed
+-- in the trace and meta.
+evaluate :: EvalEnvironment -> CoreProgram -> Ledger -> Either EvalError Evaluation
+evaluate env p ledger = do
+  checkSupported p
+  nl <- normalizeLedger p ledger
+  range@(start, end) <- analysisRange env p nl
+  let ctx = Ctx env p nl
+      st0 =
+        EvalState
+          { esCurrent = Nothing
+          , esClosed = []
+          , esGrants = Map.empty
+          , esTrace = []
+          , esForeignFees = 0
+          }
+      st1 = st0{esTrace = reverse (map AssumptionApplied (cpAssumptions p) <> [TransactionRemovedByReversal (txId t) (revId r) m RestoreOriginalPeriod | (t, r, m) <- nlRemoved nl])}
+  (_, st2) <- ensurePeriod ctx start st1
+  st3 <- foldlM (step ctx range) st2 (nlEvents nl)
+  st4 <- closeThrough ctx end st3
+  let periods = reverse (esClosed st4)
+      cur = cpBillingCurrency p
+      total f = Money cur (sum [moneyMinorUnits (f s) | s <- periods])
+      gross = total psGrossRewards
+      discounts = total psDiscounts
+      cashback = total psCashback
+      (cardFees, feeTrace) = cardFeeCharges env range p
+      foreignFees = Money cur (esForeignFees st4)
+      net = Money cur (moneyMinorUnits gross - moneyMinorUnits cardFees - moneyMinorUnits foreignFees)
+  pure
+    Evaluation
+      { evGrossRewards = gross
+      , evDiscounts = discounts
+      , evCashback = cashback
+      , evCardFees = cardFees
+      , evForeignFees = foreignFees
+      , evNetCardValue = net
+      , evPeriods = periods
+      , evTrace = reverse (esTrace st4) <> feeTrace
+      , evMeta =
+          EvalMeta
+            { emEngineVersion = engineVersion
+            , emSurfaceDslVersion = surfaceDslVersion
+            , emCoreSemanticsVersion = pvCoreSemanticsVersion (cpVersion p)
+            , emCardProgramVersion = pvSpecHash (cpVersion p)
+            , emCardId = cpCardId p
+            , emVerificationStatus = cpStatus p
+            , emSourceSnapshotIds = pvSourceSnapshotIds (cpVersion p)
+            , emAssumptions = cpAssumptions p
+            , emAnalysisPeriod = range
+            , emLedgerHash = ledgerHash ledger
+            , emFxSnapshotIds = mapMaybe fxSnapshotId (envFxQuotes env)
+            }
+      }
+
+-- | Verified evaluation refuses programs that are not 'Verified'.
+evaluateVerified :: EvalEnvironment -> CoreProgram -> Ledger -> Either EvalError Evaluation
+evaluateVerified env p ledger
+  | cpStatus p == Verified = evaluate env p ledger
+  | otherwise = Left (ProgramNotVerified (cpStatus p))
+
+-- | Constructs the DSL can express but this engine version does not yet
+-- evaluate. Rejected up front, explicitly.
+checkSupported :: CoreProgram -> Either EvalError ()
+checkSupported p = do
+  mapM_ ruleOk (cpRules p)
+  mapM_ poolOk (Map.elems (cpPools p))
+  where
+    ruleOk r = case brCountLimit r of
+      Just cl | clSelection cl /= Chronological -> Left (UnsupportedSelectionPolicy (brId r) (clSelection cl))
+      _ -> Right ()
+    poolOk pool = case bpAllocation pool of
+      ByRulePriority _ -> Left (UnsupportedAllocationPolicy (bpId pool))
+      ByTransactionChronology -> Right ()
+
+ledgerHash :: Ledger -> Text
+ledgerHash = decodeUtf8 . B16.encode . SHA256.hashlazy . encode
+
+-- ---------------------------------------------------------------------------
+-- State
+
+data Ctx = Ctx
+  { ctxEnv :: EvalEnvironment
+  , ctxProgram :: CoreProgram
+  , ctxLedger :: NormalizedLedger
+  }
+
+data PeriodState = PeriodState
+  { psMonth :: MonthKey
+  , psMetrics :: Map MetricId MetricTrace
+  , psPoolCapacity :: Map PoolId Integer
+  , psPoolRemaining :: Map PoolId Integer
+  , psRuleCount :: Map RuleId Int
+  , psRuleTotal :: Map RuleId Integer
+  , psGross :: Integer
+  , psDiscount :: Integer
+  , psCashbackTotal :: Integer
+  }
+
+data EvalState = EvalState
+  { esCurrent :: Maybe PeriodState
+  , esClosed :: [PeriodSummary]
+  , esGrants :: Map TransactionId [(RuleId, RewardKind, Integer)]
+  -- ^ Rewards granted per transaction (for clawbacks).
+  , esTrace :: [TraceEvent]
+  , esForeignFees :: Integer
+  }
+
+emit :: TraceEvent -> EvalState -> EvalState
+emit e st = st{esTrace = e : esTrace st}
+
+-- ---------------------------------------------------------------------------
+-- Analysis range
+
+analysisRange :: EvalEnvironment -> CoreProgram -> NormalizedLedger -> Either EvalError (MonthKey, MonthKey)
+analysisRange env p nl = case envAnalysisPeriod env of
+  Just (a, b)
+    | a <= b -> Right (a, b)
+    | otherwise -> Left EmptyAnalysisPeriod
+  Nothing -> do
+    months <- mapM (transactionMonth p) [t | EvPurchase t <- nlEvents nl]
+    case months of
+      [] -> Left EmptyAnalysisPeriod
+      _ -> Right (minimum months, maximum months)
+
+-- ---------------------------------------------------------------------------
+-- Periods
+
+openPeriod :: Ctx -> MonthKey -> Either EvalError PeriodState
+openPeriod ctx month = do
+  metrics <- computeMetrics p (ctxEnv ctx) (ctxLedger ctx) month
+  let exprEnv = ExprEnv Nothing (Map.map mtValue metrics)
+  capacities <- traverse (\pool -> either (Left . CapacityFailure (bpId pool)) (Right . moneyMinorUnits) (evalExpr exprEnv (capacityExpr (cpBillingCurrency p) (bpCapacity pool)))) (cpPools p)
+  pure
+    PeriodState
+      { psMonth = month
+      , psMetrics = metrics
+      , psPoolCapacity = capacities
+      , psPoolRemaining = capacities
+      , psRuleCount = Map.empty
+      , psRuleTotal = Map.empty
+      , psGross = 0
+      , psDiscount = 0
+      , psCashbackTotal = 0
+      }
+  where
+    p = ctxProgram ctx
+
+closePeriod :: Ctx -> PeriodState -> EvalState -> EvalState
+closePeriod ctx ps st =
+  emit (PeriodClosed (psMonth ps) (m (psGross ps)) [(pid, m (cap - rem'), m cap) | (pid, cap) <- Map.toList (psPoolCapacity ps), let rem' = psPoolRemaining ps Map.! pid]) $
+    st{esCurrent = Nothing, esClosed = summary : esClosed st}
+  where
+    cur = cpBillingCurrency (ctxProgram ctx)
+    m = Money cur
+    summary =
+      PeriodSummary
+        { psPeriod = psMonth ps
+        , psGrossRewards = m (psGross ps)
+        , psDiscounts = m (psDiscount ps)
+        , psCashback = m (psCashbackTotal ps)
+        , psRuleTotals = Map.map m (psRuleTotal ps)
+        , psPools = [PoolUsage pid (m (cap - psPoolRemaining ps Map.! pid)) (m cap) | (pid, cap) <- Map.toList (psPoolCapacity ps)]
+        }
+
+-- | Make @month@ the current period, closing/opening intermediate months.
+-- Returns the (possibly new) current period state alongside the state.
+ensurePeriod :: Ctx -> MonthKey -> EvalState -> Either EvalError (PeriodState, EvalState)
+ensurePeriod ctx month st = case esCurrent st of
+  Just ps
+    | psMonth ps >= month -> Right (ps, st) -- events are ordered, so > cannot happen
+    | otherwise -> ensurePeriod ctx month (closePeriod ctx ps st)
+  Nothing -> do
+    let target = case esClosed st of
+          (last' : _) -> addMonths 1 (psPeriod last')
+          [] -> month
+        firstMonth = if target < month then target else month
+    ps <- openPeriod ctx firstMonth
+    let st' = emit (periodOpenedTrace' ctx ps) st{esCurrent = Just ps}
+    if firstMonth == month then Right (ps, st') else ensurePeriod ctx month st'
+
+periodOpenedTrace' :: Ctx -> PeriodState -> TraceEvent
+periodOpenedTrace' ctx ps =
+  PeriodOpened
+    (psMonth ps)
+    (Map.elems (psMetrics ps))
+    [PoolCapacityTrace pid (Money cur cap) | (pid, cap) <- Map.toList (psPoolCapacity ps)]
+  where
+    cur = cpBillingCurrency (ctxProgram ctx)
+
+-- | Close every period up to and including @end@.
+closeThrough :: Ctx -> MonthKey -> EvalState -> Either EvalError EvalState
+closeThrough ctx end st = do
+  (ps, st') <- ensurePeriod ctx end st
+  Right (closePeriod ctx ps st')
+
+-- ---------------------------------------------------------------------------
+-- Stepping
+
+step :: Ctx -> (MonthKey, MonthKey) -> EvalState -> EvalEvent -> Either EvalError EvalState
+step ctx (start, end) st = \case
+  EvPurchase t -> do
+    month <- transactionMonth p t
+    if month < start || month > end
+      then Right (emit (TransactionSkipped (txId t) OutsideAnalysisPeriod) st)
+      else do
+        (ps, st1) <- ensurePeriod ctx month st
+        (ps', traces, grants) <- applyRules ctx t ps
+        let st2 = foldl (flip emit) st1 (map RuleEvaluated traces)
+            st3 = st2{esCurrent = Just ps', esGrants = if null grants then esGrants st2 else Map.insert (txId t) grants (esGrants st2)}
+        Right (chargeTransactionFees ctx t st3)
+  EvClawback t r -> do
+    let month = monthKeyOf (cpTimezone p) (reversalInstant p r)
+    if month < start || month > end
+      then Right (emit (TransactionSkipped (txId t) OutsideAnalysisPeriod) st)
+      else do
+        (ps, st1) <- ensurePeriod ctx month st
+        case Map.lookup (txId t) (esGrants st1) of
+          Nothing -> Right (emit (ClawbackWithoutRecordedReward (txId t) (revId r) month) st1)
+          Just grants ->
+            let apply (psAcc, stAcc) (rule, kind, amt) =
+                  ( psAcc
+                      { psGross = psGross psAcc - amt
+                      , psDiscount = psDiscount psAcc - (if kind == Discount then amt else 0)
+                      , psCashbackTotal = psCashbackTotal psAcc - (if kind == Cashback then amt else 0)
+                      , psRuleTotal = Map.insertWith (+) rule (negate amt) (psRuleTotal psAcc)
+                      }
+                  , emit (Clawback (txId t) (revId r) month rule (Money cur (negate amt))) stAcc
+                  )
+                (ps', st2) = foldl apply (ps, st1) grants
+             in Right st2{esCurrent = Just ps', esGrants = Map.delete (txId t) (esGrants st2)}
+  where
+    p = ctxProgram ctx
+    cur = cpBillingCurrency p
+
+-- | Evaluate every rule against one purchase, in declaration order.
+applyRules :: Ctx -> Transaction -> PeriodState -> Either EvalError (PeriodState, [RuleTrace], [(RuleId, RewardKind, Integer)])
+applyRules ctx t ps0 = go ps0 Nothing [] [] (cpRules p)
+  where
+    p = ctxProgram ctx
+    cur = cpBillingCurrency p
+    month = psMonth ps0
+    go ps _ traces grants [] = Right (ps, reverse traces, reverse grants)
+    go ps rewardedBy traces grants (rule : rest) = do
+      matches <- either (Left . PredicateFailure (txId t)) Right (evalPredicate (cpMerchantGroups p) (brPredicate rule) t)
+      let trace o = RuleTrace (txId t) (brId rule) month o
+      if not matches
+        then go ps rewardedBy (trace NotMatched : traces) grants rest
+        else case gateOutcome ps rule of
+          Just o -> go ps rewardedBy (trace o : traces) grants rest
+          Nothing -> case (cpStacking p, rewardedBy) of
+            (ExclusiveFirstRewarded, Just by) -> go ps rewardedBy (trace (ExcludedByStacking by) : traces) grants rest
+            _ -> case countOutcome ps rule of
+              Just o -> go ps rewardedBy (trace o : traces) grants rest
+              Nothing ->
+                let (outcome, ps') = reward ps rule
+                 in case outcome of
+                      Rewarded d ->
+                        go ps' (Just (brId rule)) (trace outcome : traces) ((brId rule, rdKind d, moneyMinorUnits (rdFinalReward d)) : grants) rest
+                      _ -> go ps rewardedBy (trace outcome : traces) grants rest
+
+    gateOutcome ps rule = case brGate rule of
+      Nothing -> Nothing
+      Just (MetricAtLeast mid threshold) ->
+        let value = maybe (zeroMoney cur) mtValue (Map.lookup mid (psMetrics ps))
+         in if moneyMinorUnits value < moneyMinorUnits threshold then Just (GateNotMet mid value threshold) else Nothing
+
+    countOutcome ps rule = case brCountLimit rule of
+      Nothing -> Nothing
+      Just cl ->
+        let used = Map.findWithDefault 0 (brId rule) (psRuleCount ps)
+         in if used >= clMaxCount cl then Just (CountExhausted (SelectionTrace (clSelection cl) (used + 1) (clMaxCount cl))) else Nothing
+
+    reward ps rule =
+      let base = moneyMinorUnits (txBilledAmount t)
+          raw0 = case brReward rule of
+            PercentageOff r -> moneyMinorUnits (applyRate (brRounding rule) r (txBilledAmount t))
+            FixedDiscount m -> moneyMinorUnits m
+            FixedCashback m -> moneyMinorUnits m
+          -- a reward never exceeds the billed amount (documented engine rule)
+          raw = max 0 (min raw0 base)
+          afterTx = maybe raw (min raw . moneyMinorUnits) (brPerTransactionCap rule)
+          periodRemaining = fmap (\pc -> max 0 (moneyMinorUnits (pcMax pc) - Map.findWithDefault 0 (brId rule) (psRuleTotal ps))) (brPeriodCap rule)
+          afterPeriod = maybe afterTx (min afterTx) periodRemaining
+          poolRemaining = fmap (\pid -> Map.findWithDefault 0 pid (psPoolRemaining ps)) (brPool rule)
+          final = maybe afterPeriod (min afterPeriod) poolRemaining
+          used = Map.findWithDefault 0 (brId rule) (psRuleCount ps)
+          selection = fmap (\cl -> SelectionTrace (clSelection cl) (used + 1) (clMaxCount cl)) (brCountLimit rule)
+          detail =
+            RewardDetail
+              { rdKind = rewardKind (brReward rule)
+              , rdReward = brReward rule
+              , rdBaseAmount = txBilledAmount t
+              , rdRawReward = Money cur raw
+              , rdPerTransactionCap = brPerTransactionCap rule
+              , rdAfterTransactionCap = Money cur afterTx
+              , rdPeriodCapRemainingBefore = Money cur <$> periodRemaining
+              , rdAfterPeriodCap = Money cur afterPeriod
+              , rdPool = brPool rule
+              , rdPoolRemainingBefore = Money cur <$> poolRemaining
+              , rdPoolConsumed = fmap (const (Money cur final)) (brPool rule)
+              , rdFinalReward = Money cur final
+              , rdSelection = selection
+              }
+       in if final > 0
+            then
+              ( Rewarded detail
+              , ps
+                  { psPoolRemaining = maybe (psPoolRemaining ps) (\pid -> Map.adjust (subtract final) pid (psPoolRemaining ps)) (brPool rule)
+                  , psRuleCount = Map.insertWith (+) (brId rule) 1 (psRuleCount ps)
+                  , psRuleTotal = Map.insertWith (+) (brId rule) final (psRuleTotal ps)
+                  , psGross = psGross ps + final
+                  , psDiscount = psDiscount ps + (if rewardKind (brReward rule) == Discount then final else 0)
+                  , psCashbackTotal = psCashbackTotal ps + (if rewardKind (brReward rule) == Cashback then final else 0)
+                  }
+              )
+            else
+              let reason
+                    | raw == 0 = RawRewardZero
+                    | afterPeriod == 0 && afterTx > 0 = PeriodCapExhausted
+                    | otherwise = PoolExhausted
+               in (ZeroReward reason detail, ps)
+
+-- ---------------------------------------------------------------------------
+-- Fees
+
+-- | Rate-based (foreign) fees attributable to a single transaction.
+chargeTransactionFees :: Ctx -> Transaction -> EvalState -> EvalState
+chargeTransactionFees ctx t st0 = foldl charge st0 (cpFees p)
+  where
+    p = ctxProgram ctx
+    cur = cpBillingCurrency p
+    charge st cost = case ccKind cost of
+      ForeignBrandFee rate pr -> rateFee st cost "foreign_brand_fee" rate pr
+      IssuerForeignServiceFee rate pr -> rateFee st cost "issuer_foreign_service_fee" rate pr
+      _ -> st
+    rateFee st cost kind rate pr =
+      case evalPredicate (cpMerchantGroups p) pr t of
+        Right True ->
+          let fee = moneyMinorUnits (applyRate RoundDown rate (txBilledAmount t))
+           in if fee > 0
+                then emit (TransactionFeeCharged (txId t) (ccId cost) kind (Money cur fee)) st{esForeignFees = esForeignFees st + fee}
+                else st
+        _ -> st
+
+-- | Ownership costs over the analysis horizon (ARCHITECTURE.md §16).
+cardFeeCharges :: EvalEnvironment -> (MonthKey, MonthKey) -> CoreProgram -> (Money, [TraceEvent])
+cardFeeCharges env (start, end) p = (Money cur total, traces)
+  where
+    cur = cpBillingCurrency p
+    months = length (monthKeysBetween start end)
+    startedYears = (months + 11) `div` 12
+    charges = mapMaybe chargeOf (cpFees p)
+    total = sum [moneyMinorUnits amt * fromIntegral n | (_, _, amt, n) <- charges]
+    traces = [FeeCharged fid kind (Money cur (moneyMinorUnits amt * fromIntegral n)) n | (fid, kind, amt, n) <- charges]
+    chargeOf cost = case ccKind cost of
+      AnnualFee amt -> Just (ccId cost, "annual_fee", amt, annualOccurrences)
+      FixedFee amt -> Just (ccId cost, "fixed_fee", amt, if envFeeMode env == AcquisitionMode then 1 else 0)
+      _ -> Nothing
+    annualOccurrences = case envFeeMode env of
+      AcquisitionMode -> startedYears
+      ExistingPortfolioMode -> maybe 0 renewalsInHorizon (envCardAnniversary env)
+    -- number of anniversaries (same month/day each year) falling inside the horizon
+    renewalsInHorizon :: Day -> Int
+    renewalsInHorizon anniversary =
+      let (_, am, ad) = toGregorian anniversary
+          years = [mkYear start - 1 .. mkYear end + 1]
+          inRange d = let k = monthKeyOfDay d in k >= start && k <= end
+       in length [() | y <- years, let d = fromGregorian y am ad, inRange d, d > anniversary || y > mkYear (monthKeyOfDay anniversary)]

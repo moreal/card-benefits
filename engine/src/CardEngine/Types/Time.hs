@@ -25,8 +25,8 @@ module CardEngine.Types.Time
   , renderTimeZoneOffset
   ) where
 
-import Data.Aeson (FromJSON (..), ToJSON (..), Value (..))
-import Data.Aeson.Types (typeMismatch)
+import Data.Aeson (FromJSON (..), FromJSONKey (..), FromJSONKeyFunction (..), ToJSON (..), ToJSONKey (..), Value (..))
+import Data.Aeson.Types (toJSONKeyText, typeMismatch)
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Time
@@ -168,9 +168,15 @@ parseMonthKey t = case T.splitOn "-" (T.strip t) of
 instance ToJSON MonthKey where
   toJSON = String . renderMonthKey
 
+instance ToJSONKey MonthKey where
+  toJSONKey = toJSONKeyText renderMonthKey
+
 instance FromJSON MonthKey where
   parseJSON (String s) = either (fail . T.unpack) pure (parseMonthKey s)
   parseJSON v = typeMismatch "MonthKey" v
+
+instance FromJSONKey MonthKey where
+  fromJSONKey = FromJSONKeyTextParser (either (fail . T.unpack) pure . parseMonthKey)
 
 -- ---------------------------------------------------------------------------
 -- Date bases, periods, windows

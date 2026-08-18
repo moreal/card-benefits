@@ -34,6 +34,13 @@ library
     CardEngine.Compile.Error
     CardEngine.Core.Expr
     CardEngine.Core.Program
+    CardEngine.Eval.Environment
+    CardEngine.Eval.Error
+    CardEngine.Eval.Evaluate
+    CardEngine.Eval.Metrics
+    CardEngine.Eval.Normalize
+    CardEngine.Eval.Result
+    CardEngine.Eval.Trace
     CardEngine.Surface.Json
     CardEngine.Surface.Parse
     CardEngine.Surface.Types
@@ -64,6 +71,8 @@ test-suite spec
   main-is:          Spec.hs
   other-modules:
     CardEngine.CompileSpec
+    CardEngine.Eval.BasicSpec
+    EvalTestUtil
     CardEngine.Surface.ParseSpec
     CardEngine.Types.LedgerSpec
     CardEngine.Types.MoneySpec

@@ -1,0 +1,207 @@
+-- | Explanation trace (ARCHITECTURE.md §22). Every evaluated transaction is
+-- explainable, matched or not; the UI renders these without reverse
+-- engineering the engine.
+module CardEngine.Eval.Trace
+  ( TraceEvent (..)
+  , MetricSource (..)
+  , MetricTrace (..)
+  , PoolCapacityTrace (..)
+  , SelectionTrace (..)
+  , RewardDetail (..)
+  , ZeroReason (..)
+  , RuleOutcome (..)
+  , RuleTrace (..)
+  , SkipReason (..)
+  , traceRewardDelta
+  ) where
+
+import CardEngine.Core.Program (AppliedAssumption, Reward, RewardKind)
+import CardEngine.Surface.Types (ReversalHandling, SelectionPolicy)
+import CardEngine.Types.Ids
+import CardEngine.Types.Money (Money)
+import CardEngine.Types.Time (MonthKey)
+import Data.Aeson (ToJSON (..), Value (..), object, (.=))
+import Data.Aeson.Key (Key)
+import Data.Aeson.KeyMap qualified as KM
+import Data.Text (Text)
+
+data MetricSource = FromLedger | FromEnvironment
+  deriving stock (Eq, Show)
+
+instance ToJSON MetricSource where
+  toJSON = \case
+    FromLedger -> "from_ledger"
+    FromEnvironment -> "from_environment"
+
+data MetricTrace = MetricTrace
+  { mtMetric :: MetricId
+  , mtMeasuredMonth :: MonthKey
+  , mtValue :: Money
+  , mtSource :: MetricSource
+  , mtLedgerValue :: Money
+  -- ^ Value computed from the ledger even when an override won.
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON MetricTrace where
+  toJSON m =
+    object
+      [ "metric_id" .= mtMetric m
+      , "measured_month" .= mtMeasuredMonth m
+      , "value" .= mtValue m
+      , "source" .= mtSource m
+      , "ledger_value" .= mtLedgerValue m
+      ]
+
+data PoolCapacityTrace = PoolCapacityTrace
+  { pctPool :: PoolId
+  , pctCapacity :: Money
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON PoolCapacityTrace where
+  toJSON p = object ["pool_id" .= pctPool p, "capacity" .= pctCapacity p]
+
+data SelectionTrace = SelectionTrace
+  { stPolicy :: SelectionPolicy
+  , stPosition :: Int
+  -- ^ 1-based position among rewarded transactions of this rule in the period.
+  , stLimit :: Int
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON SelectionTrace where
+  toJSON s = object ["policy" .= stPolicy s, "position" .= stPosition s, "limit" .= stLimit s]
+
+data ZeroReason
+  = -- | The reward formula itself yields nothing (zero base, or a
+    -- percentage that rounds to zero).
+    RawRewardZero
+  | PeriodCapExhausted
+  | PoolExhausted
+  deriving stock (Eq, Show)
+
+instance ToJSON ZeroReason where
+  toJSON = \case
+    RawRewardZero -> "raw_reward_zero"
+    PeriodCapExhausted -> "period_cap_exhausted"
+    PoolExhausted -> "pool_exhausted"
+
+data RewardDetail = RewardDetail
+  { rdKind :: RewardKind
+  , rdReward :: Reward
+  , rdBaseAmount :: Money
+  , rdRawReward :: Money
+  , rdPerTransactionCap :: Maybe Money
+  , rdAfterTransactionCap :: Money
+  , rdPeriodCapRemainingBefore :: Maybe Money
+  , rdAfterPeriodCap :: Money
+  , rdPool :: Maybe PoolId
+  , rdPoolRemainingBefore :: Maybe Money
+  , rdPoolConsumed :: Maybe Money
+  , rdFinalReward :: Money
+  , rdSelection :: Maybe SelectionTrace
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON RewardDetail where
+  toJSON d =
+    object
+      [ "kind" .= rdKind d
+      , "reward" .= rdReward d
+      , "base_amount" .= rdBaseAmount d
+      , "raw_reward" .= rdRawReward d
+      , "per_transaction_cap" .= rdPerTransactionCap d
+      , "after_transaction_cap" .= rdAfterTransactionCap d
+      , "period_cap_remaining_before" .= rdPeriodCapRemainingBefore d
+      , "after_period_cap" .= rdAfterPeriodCap d
+      , "pool_id" .= rdPool d
+      , "pool_remaining_before" .= rdPoolRemainingBefore d
+      , "pool_consumed" .= rdPoolConsumed d
+      , "final_reward" .= rdFinalReward d
+      , "selection" .= rdSelection d
+      ]
+
+data RuleOutcome
+  = NotMatched
+  | GateNotMet MetricId Money Money
+  | ExcludedByStacking RuleId
+  | CountExhausted SelectionTrace
+  | ZeroReward ZeroReason RewardDetail
+  | Rewarded RewardDetail
+  deriving stock (Eq, Show)
+
+data RuleTrace = RuleTrace
+  { rtTransaction :: TransactionId
+  , rtRule :: RuleId
+  , rtPeriod :: MonthKey
+  , rtOutcome :: RuleOutcome
+  }
+  deriving stock (Eq, Show)
+
+instance ToJSON RuleTrace where
+  toJSON r =
+    object $
+      [ "transaction_id" .= rtTransaction r
+      , "rule_id" .= rtRule r
+      , "period" .= rtPeriod r
+      , "matched" .= matched
+      , "rewarded" .= rewarded
+      ]
+        <> details
+    where
+      (matched, rewarded, details) = case rtOutcome r of
+        NotMatched -> (False, False, ["reason" .= ("not_matched" :: Text)])
+        GateNotMet m v t -> (True, False, ["reason" .= ("spend_requirement_not_met" :: Text), "metric_id" .= m, "metric_value" .= v, "threshold" .= t])
+        ExcludedByStacking by -> (True, False, ["reason" .= ("already_rewarded_by_other_rule" :: Text), "rewarded_by" .= by])
+        CountExhausted s -> (True, False, ["reason" .= ("eligible_transaction_count_exhausted" :: Text), "selection" .= s])
+        ZeroReward z d -> (True, False, ["reason" .= z, "reward" .= d])
+        Rewarded d -> (True, True, ["reward" .= d])
+
+data SkipReason
+  = OutsideAnalysisPeriod
+  deriving stock (Eq, Show)
+
+instance ToJSON SkipReason where
+  toJSON OutsideAnalysisPeriod = "outside_analysis_period"
+
+data TraceEvent
+  = AssumptionApplied AppliedAssumption
+  | TransactionRemovedByReversal TransactionId ReversalId MonthKey ReversalHandling
+  | PeriodOpened MonthKey [MetricTrace] [PoolCapacityTrace]
+  | TransactionSkipped TransactionId SkipReason
+  | RuleEvaluated RuleTrace
+  | Clawback TransactionId ReversalId MonthKey RuleId Money
+  | ClawbackWithoutRecordedReward TransactionId ReversalId MonthKey
+  | PeriodClosed MonthKey Money [(PoolId, Money, Money)]
+  | FeeCharged FeeId Text Money Int
+  | TransactionFeeCharged TransactionId FeeId Text Money
+  deriving stock (Eq, Show)
+
+instance ToJSON TraceEvent where
+  toJSON = \case
+    AssumptionApplied a -> tagged "assumption_applied" ["assumption" .= a]
+    TransactionRemovedByReversal t r m h -> tagged "transaction_removed_by_reversal" ["transaction_id" .= t, "reversal_id" .= r, "period" .= m, "handling" .= h]
+    PeriodOpened m metrics pools -> tagged "period_opened" ["period" .= m, "metrics" .= metrics, "pool_capacities" .= pools]
+    TransactionSkipped t why -> tagged "transaction_skipped" ["transaction_id" .= t, "reason" .= why]
+    RuleEvaluated rt -> mergeTag "rule_evaluated" (toJSON rt)
+    Clawback t r m rule amt -> tagged "clawback" ["transaction_id" .= t, "reversal_id" .= r, "period" .= m, "rule_id" .= rule, "amount" .= amt]
+    ClawbackWithoutRecordedReward t r m -> tagged "clawback_without_recorded_reward" ["transaction_id" .= t, "reversal_id" .= r, "period" .= m]
+    PeriodClosed m total pools -> tagged "period_closed" ["period" .= m, "gross_rewards" .= total, "pools" .= [object ["pool_id" .= p, "used" .= u, "capacity" .= c] | (p, u, c) <- pools]]
+    FeeCharged f kind amt n -> tagged "fee_charged" ["fee_id" .= f, "kind" .= kind, "amount" .= amt, "occurrences" .= n]
+    TransactionFeeCharged t f kind amt -> tagged "transaction_fee_charged" ["transaction_id" .= t, "fee_id" .= f, "kind" .= kind, "amount" .= amt]
+    where
+      tagged :: Text -> [(Key, Value)] -> Value
+      tagged t kvs = object (("event" .= t) : kvs)
+      mergeTag :: Text -> Value -> Value
+      mergeTag t v = case v of
+        Object o -> Object (KM.insert "event" (toJSON t) o)
+        other -> other
+
+-- | Signed reward money contributed by a trace event (for the
+-- evaluation/trace consistency property).
+traceRewardDelta :: TraceEvent -> Maybe Money
+traceRewardDelta = \case
+  RuleEvaluated (RuleTrace _ _ _ (Rewarded d)) -> Just (rdFinalReward d)
+  Clawback _ _ _ _ amt -> Just amt
+  _ -> Nothing
