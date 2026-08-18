@@ -2,11 +2,15 @@
 
 module CardApiSpec (spec) where
 
-import CardApi (app)
+import CardApi (app, appWithCatalog)
+import CardApi.Catalog (loadCatalog)
 import Data.Aeson (Value (..), decode)
 import Data.Aeson.KeyMap qualified as KM
 import Data.ByteString.Lazy qualified as BL
 import Network.HTTP.Types (hContentType)
+import Network.Wai (Application)
+import System.Directory (doesDirectoryExist, getCurrentDirectory)
+import System.FilePath (takeDirectory, (</>))
 import Test.Hspec
 import Test.Hspec.Wai
 import Test.Hspec.Wai.JSON (json)
@@ -14,37 +18,81 @@ import Test.Hspec.Wai.JSON (json)
 postJson :: BL.ByteString -> BL.ByteString -> WaiSession st SResponse
 postJson path = request "POST" (BL.toStrict path) [(hContentType, "application/json")]
 
+catalogApp :: IO Application
+catalogApp = do
+  dir <- fixturesDir
+  (catalog, failures) <- loadCatalog (dir </> "cards")
+  if null failures then pure (appWithCatalog catalog) else fail (show failures)
+
+fixturesDir :: IO FilePath
+fixturesDir = getCurrentDirectory >>= go (6 :: Int)
+  where
+    go 0 _ = fail "fixtures/ not found"
+    go n d = do
+      ok <- doesDirectoryExist (d </> "fixtures")
+      if ok then pure (d </> "fixtures") else go (n - 1) (takeDirectory d)
+
 spec :: Spec
-spec = with (pure app) $ do
-  describe "GET /health"
-    $ it "responds ok"
-    $ get "/health" `shouldRespondWith` [json|{status: "ok"}|]
-  describe "GET /version"
-    $ it "reports engine and DSL versions"
-    $ get "/version"
-      `shouldRespondWith` [json|{engine_version: "0.1.0", surface_dsl_version: 1, core_semantics_version: 1, compiler_version: "0.1.0"}|]
-  describe "unknown route"
-    $ it "returns 404"
-    $ get "/nope" `shouldRespondWith` 404
-  describe "POST /cards/compile" $ do
-    it "compiles a valid spec and reports verification status" $ do
-      r <- postJson "/cards/compile" "{\"spec_yaml\": \"dsl_version: 1\\ncard:\\n  id: t\\n  display_name: T\\nbenefits:\\n  - id: b\\n    when: {merchant: x}\\n    reward: {percentage_off: 0.05}\\n\"}"
+spec = do
+  with catalogApp $ describe "catalog" $ do
+    it "lists the seed cards with their verification status" $ do
+      r <- get "/cards"
       liftIO $ do
         let Just (Object o) = decode (simpleBody r)
-        KM.lookup "status" o `shouldBe` Just (String "compiled")
+        case KM.lookup "cards" o of
+          Just (Array cards) -> length cards `shouldSatisfy` (>= 2)
+          other -> expectationFailure (show other)
+    it "returns a card's surface and compiled program" $ do
+      r <- get "/cards/shinhan-happy"
+      liftIO $ do
+        let Just (Object o) = decode (simpleBody r)
         KM.lookup "verification_status" o `shouldBe` Just (String "unverified_provenance")
-    it "returns typed errors for unresolved semantics" $ do
-      r <- postJson "/cards/compile" "{\"spec_yaml\": \"dsl_version: 1\\ncard:\\n  id: t\\n  display_name: T\\nbenefits:\\n  - id: b\\n    when: {merchant: x}\\n    reward: {unresolved: {reason: illegible}}\\n\"}"
+    it "404s on unknown cards" $
+      get "/cards/nope" `shouldRespondWith` 404
+    it "evaluates a ledger against a catalog card" $ do
+      r <- postJson "/evaluate" "{\"card_id\":\"shinhan-simple-plan\",\"environment\":{\"analysis_period\":{\"from\":\"2025-03\",\"to\":\"2025-03\"},\"fee_mode\":\"existing_portfolio\"},\"ledger\":{\"ledger_version\":1,\"events\":[{\"type\":\"purchase\",\"transaction\":{\"id\":\"t1\",\"occurred_at\":\"2025-03-05T10:00:00+09:00\",\"merchant\":\"grocery\",\"billed_amount\":{\"KRW\":100000}}}]}}"
+      liftIO $ do
+        let Just (Object o) = decode (simpleBody r)
+        KM.lookup "status" o `shouldBe` Just (String "evaluated")
+        case KM.lookup "evaluation" o of
+          Just (Object ev) -> KM.lookup "gross_rewards" ev `shouldBe` Just (Object (KM.fromList [("KRW", Number 1000)]))
+          other -> expectationFailure (show other)
+    it "refuses verified-mode evaluation of an unverified card" $ do
+      r <- postJson "/evaluate" "{\"card_id\":\"shinhan-simple-plan\",\"mode\":\"verified\",\"ledger\":{\"ledger_version\":1,\"events\":[]}}"
       liftIO $ do
         let Just (Object o) = decode (simpleBody r)
         KM.lookup "status" o `shouldBe` Just (String "failed")
-        case KM.lookup "errors" o of
-          Just (Array errs) -> length errs `shouldBe` 1
-          other -> expectationFailure (show other)
       pure ()
-    it "rejects requests without a spec" $
-      postJson "/cards/compile" "{}" `shouldRespondWith` 422
-    it "rejects malformed request bodies" $
-      postJson "/cards/compile" "not json" `shouldRespondWith` 400
-    it "only accepts POST" $
-      get "/cards/compile" `shouldRespondWith` 405
+  with (pure app) $ do
+    describe "GET /health"
+      $ it "responds ok"
+      $ get "/health" `shouldRespondWith` [json|{status: "ok"}|]
+    describe "GET /version"
+      $ it "reports engine and DSL versions"
+      $ get "/version"
+        `shouldRespondWith` [json|{engine_version: "0.1.0", surface_dsl_version: 1, core_semantics_version: 1, compiler_version: "0.1.0"}|]
+    describe "unknown route"
+      $ it "returns 404"
+      $ get "/nope" `shouldRespondWith` 404
+    describe "POST /cards/compile" $ do
+      it "compiles a valid spec and reports verification status" $ do
+        r <- postJson "/cards/compile" "{\"spec_yaml\": \"dsl_version: 1\\ncard:\\n  id: t\\n  display_name: T\\nbenefits:\\n  - id: b\\n    when: {merchant: x}\\n    reward: {percentage_off: 0.05}\\n\"}"
+        liftIO $ do
+          let Just (Object o) = decode (simpleBody r)
+          KM.lookup "status" o `shouldBe` Just (String "compiled")
+          KM.lookup "verification_status" o `shouldBe` Just (String "unverified_provenance")
+      it "returns typed errors for unresolved semantics" $ do
+        r <- postJson "/cards/compile" "{\"spec_yaml\": \"dsl_version: 1\\ncard:\\n  id: t\\n  display_name: T\\nbenefits:\\n  - id: b\\n    when: {merchant: x}\\n    reward: {unresolved: {reason: illegible}}\\n\"}"
+        liftIO $ do
+          let Just (Object o) = decode (simpleBody r)
+          KM.lookup "status" o `shouldBe` Just (String "failed")
+          case KM.lookup "errors" o of
+            Just (Array errs) -> length errs `shouldBe` 1
+            other -> expectationFailure (show other)
+        pure ()
+      it "rejects requests without a spec" $
+        postJson "/cards/compile" "{}" `shouldRespondWith` 422
+      it "rejects malformed request bodies" $
+        postJson "/cards/compile" "not json" `shouldRespondWith` 400
+      it "only accepts POST" $
+        get "/cards/compile" `shouldRespondWith` 405
