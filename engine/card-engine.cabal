@@ -1,0 +1,45 @@
+cabal-version:      3.0
+name:               card-engine
+version:            0.1.0.0
+synopsis:           Typed credit-card benefit DSL, compiler, and deterministic evaluator
+description:
+  The Haskell engine is the source of truth for financial semantics:
+  Surface DSL parsing, compilation into a closed typed Core Program, and a
+  pure deterministic evaluator with explanation traces.
+  It must never depend on any LLM SDK, network, or database.
+license:            MIT
+build-type:         Simple
+extra-doc-files:    README.md
+
+common shared
+  default-language: GHC2021
+  default-extensions:
+    DerivingStrategies
+    LambdaCase
+    OverloadedStrings
+    StrictData
+  build-depends:
+    base >=4.16 && <5
+
+library
+  import:           shared
+  hs-source-dirs:   src
+  exposed-modules:
+    CardEngine
+    CardEngine.Version
+  build-depends:
+    text >=2.0
+
+test-suite spec
+  import:           shared
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   test
+  main-is:          Spec.hs
+  other-modules:
+    CardEngine.VersionSpec
+  build-depends:
+    card-engine,
+    hspec >=2.10
+  build-tool-depends:
+    hspec-discover:hspec-discover
+  ghc-options:      -threaded -rtsopts -with-rtsopts=-N

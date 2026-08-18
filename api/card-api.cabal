@@ -1,0 +1,55 @@
+cabal-version:      3.0
+name:               card-api
+version:            0.1.0.0
+synopsis:           HTTP application boundary around the card-engine
+description:
+  Thin JSON API in front of the deterministic engine. It performs no
+  financial calculation itself and accepts no arbitrary code or formulas.
+license:            MIT
+build-type:         Simple
+
+common shared
+  default-language: GHC2021
+  default-extensions:
+    DerivingStrategies
+    LambdaCase
+    OverloadedStrings
+    StrictData
+  build-depends:
+    base >=4.16 && <5
+
+library
+  import:           shared
+  hs-source-dirs:   src
+  exposed-modules:
+    CardApi
+  build-depends:
+    aeson >=2.1,
+    card-engine,
+    http-types >=0.12,
+    text >=2.0,
+    wai >=3.2
+
+executable card-api
+  import:           shared
+  hs-source-dirs:   app
+  main-is:          Main.hs
+  build-depends:
+    card-api,
+    warp >=3.3
+  ghc-options:      -threaded -rtsopts -with-rtsopts=-N
+
+test-suite spec
+  import:           shared
+  type:             exitcode-stdio-1.0
+  hs-source-dirs:   test
+  main-is:          Spec.hs
+  other-modules:
+    CardApiSpec
+  build-depends:
+    card-api,
+    hspec >=2.10,
+    hspec-wai >=0.11,
+    hspec-wai-json >=0.11
+  build-tool-depends:
+    hspec-discover:hspec-discover
