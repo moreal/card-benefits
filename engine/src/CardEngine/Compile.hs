@@ -372,9 +372,10 @@ compileRule ctx card b =
       Nothing -> pure (Nothing, [])
       Just c ->
         let base = p /. "limits" /. "eligible_transactions"
+            -- an unresolved date basis is already reported as unresolved_source_value
+            -- (or resolved by an assumption); only a missing field is this error
             dateBasisKnown = case cmDateBasis (scCard card) of
-              Just (Resolved _) -> True
-              Just (Unresolved _) -> Map.member (SpecPath ["card", "date_basis"]) (ctxAssumptions ctx)
+              Just _ -> True
               Nothing -> False
          in (\(n, a1) (sel, a2) -> (Just (CountLimit (sclPeriod c) n sel), a1 <> a2))
               <$> (resolve ctx (base /. "max_count") (sclMaxCount c) `andThen` \n -> checks [mkError (base /. "max_count") (NonPositiveCount n) | n <= 0] (pure n))

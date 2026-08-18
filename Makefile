@@ -2,14 +2,14 @@
 CABAL ?= cabal
 NPM   ?= npm
 
-.PHONY: all build test test-engine test-api test-web lint format format-check ci
+.PHONY: all build test test-engine test-api test-web test-extractor lint format format-check ci
 
 all: build
 
 build:
 	$(CABAL) build all
 
-test: test-engine test-api test-web
+test: test-engine test-api test-web test-extractor
 
 test-engine:
 	$(CABAL) test card-engine --test-show-details=direct
@@ -19,6 +19,9 @@ test-api:
 
 test-web:
 	cd web && $(NPM) test
+
+test-extractor:
+	python3 -m unittest discover -s extractor/tests -t extractor
 
 lint: format-check
 	$(CABAL) build all --ghc-options=-Werror

@@ -1,0 +1,288 @@
+# DRAFT — produced by the LLM extractor; NOT reviewed, NOT verified.
+# Unresolved values need assumptions or a reviewer; every provenance entry is unverified.
+dsl_version: 1
+card:
+  id: "shinhan-happy-draft"
+  display_name: "신한카드 국민행복"
+  billing_currency: "KRW"
+  timezone: "+09:00"
+  issuer: "신한카드"
+  reversal_policy:
+    same_period: "restore_original_period"
+  provenance:
+    - source_id: "shinhan-happy-page"
+      locator: "cancellation (segments 171)"
+      status: "unverified"
+      excerpt: "할인 서비스 이용 후 할인 적용된 거래 건이 해당월에 취소된 경우 할인 서비스 횟수 및 한도가 복원됩니다."
+    - source_id: "shinhan-happy-page"
+      locator: "date basis (segments 167)"
+      status: "unverified"
+      excerpt: "전월(1일~말일) 이용금액에 따른 월간 통합할인 한도 내에서 당월(1일~말일) 기준으로 적용됩니다."
+  date_basis: "occurred_date"
+sources:
+  - id: "shinhan-happy-page"
+    url: "https://www.shinhancard.com/pconts/html/card/apply/credit/1200235_2207.html"
+    fetched_at: "2026-08-18T09:49:22Z"
+    content_hash: "sha256:02a359445943182e2501d1789db7740b20e0752f28745c643185ec4ade40f12c"
+    snapshot_path: "fixtures/sources/shinhan-happy-page/snapshot.html"
+    content_type: "text/html"
+    note: "Snapshot taken by extractor/snapshot.py; draft produced by the LLM extractor and NOT reviewed."
+notes: "DRAFT produced by the LLM extractor. Every provenance entry is unverified until a reviewer confirms it; unresolved values need assumptions or review."
+merchant_groups:
+  - id: "major-online-malls"
+    members:
+      - "coupang"
+      - "ssg"
+      - "lotteon"
+      - "elevenst"
+      - "gmarket"
+    provenance:
+      - source_id: "shinhan-happy-page"
+        locator: "merchant group (segments 93)"
+        status: "unverified"
+        excerpt: "쿠팡, SSG닷컴, 롯데ON,11번가, G마켓 5% 결제일 할인"
+  - id: "internet-bookstores"
+    members:
+      - "yes24"
+      - "aladin"
+      - "kyobobook"
+    provenance:
+      - source_id: "shinhan-happy-page"
+        locator: "merchant group (segments 103)"
+        status: "unverified"
+        excerpt: "인터넷서점(YES24, 알라딘, 교보문고) 10% 결제일 할인"
+  - id: "meal-delivery-apps"
+    members:
+      - "baemin"
+      - "yogiyo"
+    provenance:
+      - source_id: "shinhan-happy-page"
+        locator: "merchant group (segments 113)"
+        status: "unverified"
+        excerpt: "배달의민족, 요기요 10% 결제일 할인"
+  - id: "ott-services"
+    members:
+      - "netflix"
+      - "youtube-premium"
+    provenance:
+      - source_id: "shinhan-happy-page"
+        locator: "merchant group (segments 123)"
+        status: "unverified"
+        excerpt: "넷플릭스, 유튜브프리미엄 50% 할인"
+  - id: "online-memberships"
+    members:
+      - "naver-plus-membership"
+      - "coupang-wow"
+      - "lotte-oners"
+    provenance:
+      - source_id: "shinhan-happy-page"
+        locator: "merchant group (segments 133)"
+        status: "unverified"
+        excerpt: "네이버-플러스멤버십, 쿠팡-로켓와우, 롯데ON-롯데오너스 3천원 할인"
+spend_metrics:
+  - id: "previous-month-eligible-spend"
+    window: "previous_calendar_month"
+    domestic_date_basis: "occurred_date"
+    overseas_date_basis: "posted_date"
+    provenance:
+      - source_id: "shinhan-happy-page"
+        locator: "previous-month spend (segments 184)"
+        status: "unverified"
+        excerpt: "해외 이용 금액은 매입일자 기준으로, 교통카드 이용금액은 전전월 이용금액 기준으로 전월 실적에 반영됩니다."
+    exclude:
+      any_of:
+        - category: "cash_advance"
+        - category: "card_loan"
+        - category: "annual_fee"
+        - category: "fees_and_interest"
+        - category: "gift_card"
+        - category: "taxes"
+        - category: "utilities"
+        - category: "national_insurance"
+        - category: "childcare"
+benefit_pools:
+  - id: "integrated-discount"
+    period: "calendar_month"
+    capacity:
+      tiered:
+        metric: "previous-month-eligible-spend"
+        tiers:
+          - min_inclusive:
+              KRW: 300000
+            max_exclusive:
+              KRW: 600000
+            value:
+              KRW: 10000
+          - min_inclusive:
+              KRW: 600000
+            max_exclusive:
+              KRW: 1000000
+            value:
+              KRW: 20000
+          - min_inclusive:
+              KRW: 1000000
+            value:
+              KRW: 40000
+    allocation: "by_transaction_chronology"
+    provenance:
+      - source_id: "shinhan-happy-page"
+        locator: "shared limit (segments 170)"
+        status: "unverified"
+        excerpt: "통합할인한도 적용대상 할인 서비스는 서비스 영역별 고객님이 이용하신 거래 순서대로 결제일 할인이 적용됩니다."
+benefits:
+  - id: "hospital-pharmacy"
+    display_name: "병원/약국/산후조리원 5% 할인"
+    when:
+      any_of:
+        - category: "hospital"
+        - category: "pharmacy"
+        - category: "postpartum_care"
+    reward:
+      percentage_off: 0.05
+    limits:
+      per_transaction_reward:
+        KRW: 5000
+      eligible_transactions:
+        period: "calendar_month"
+        max_count: 2
+        selection: "chronological"
+    consumes_pool: "integrated-discount"
+    provenance:
+      - source_id: "shinhan-happy-page"
+        locator: "benefit hospital-pharmacy (segments 83, 84)"
+        status: "unverified"
+        excerpt: "병원/약국/산후조리원 5% 결제일 할인 통합 월 2회, 건당 최대 5천원 할인"
+  - id: "online-shopping"
+    display_name: "온라인몰 5% 할인"
+    when:
+      all_of:
+        - merchant_group: "major-online-malls"
+        - channel: "direct_card"
+    reward:
+      percentage_off: 0.05
+    limits:
+      per_transaction_reward:
+        KRW: 5000
+      eligible_transactions:
+        period: "calendar_month"
+        max_count: 2
+        selection: "chronological"
+    consumes_pool: "integrated-discount"
+    provenance:
+      - source_id: "shinhan-happy-page"
+        locator: "benefit online-shopping (segments 93, 94)"
+        status: "unverified"
+        excerpt: "쿠팡, SSG닷컴, 롯데ON,11번가, G마켓 5% 결제일 할인 통합 월 2회, 건당 최대 5천원 할인"
+  - id: "education"
+    display_name: "교육 10% 할인"
+    when:
+      all_of:
+        - merchant_group: "internet-bookstores"
+        - any_of:
+            - category: "academy"
+            - category: "childcare_parent_fee"
+    reward:
+      percentage_off: 0.1
+    limits:
+      per_transaction_reward:
+        KRW: 5000
+      eligible_transactions:
+        period: "calendar_month"
+        max_count: 2
+        selection: "chronological"
+    consumes_pool: "integrated-discount"
+    provenance:
+      - source_id: "shinhan-happy-page"
+        locator: "benefit education (segments 103, 104)"
+        status: "unverified"
+        excerpt: "어린이집/유치원 중 부모부담금, 학원, 인터넷서점(YES24, 알라딘, 교보문고) 10% 결제일 할인 통합 월 2회, 건당 최대 5천원 할인"
+  - id: "meal-delivery"
+    display_name: "밀딜리버리 10% 할인"
+    when:
+      all_of:
+        - merchant_group: "meal-delivery-apps"
+        - channel: "direct_card"
+    reward:
+      percentage_off: 0.1
+    limits:
+      per_transaction_reward:
+        KRW: 5000
+      eligible_transactions:
+        period: "calendar_month"
+        max_count: 2
+        selection: "chronological"
+    consumes_pool: "integrated-discount"
+    provenance:
+      - source_id: "shinhan-happy-page"
+        locator: "benefit meal-delivery (segments 113, 114)"
+        status: "unverified"
+        excerpt: "배달의민족, 요기요 10% 결제일 할인 통합 월 2회, 건당 최대 5천원 할인"
+  - id: "ott"
+    display_name: "OTT 50% 할인"
+    when:
+      all_of:
+        - merchant_group: "ott-services"
+        - channel: "direct_card"
+        - attribute: "recurring"
+    reward:
+      percentage_off: 0.5
+    limits:
+      per_transaction_reward:
+        KRW: 5000
+      eligible_transactions:
+        period: "calendar_month"
+        max_count: 1
+        selection: "chronological"
+    consumes_pool: "integrated-discount"
+    provenance:
+      - source_id: "shinhan-happy-page"
+        locator: "benefit ott (segments 123, 124)"
+        status: "unverified"
+        excerpt: "넷플릭스, 유튜브프리미엄 50% 할인 통합 월 1회, 건당 최대 5천원 할인"
+  - id: "online-membership"
+    display_name: "온라인 월회비 3천원 할인"
+    when:
+      all_of:
+        - merchant_group: "online-memberships"
+        - channel: "direct_card"
+    reward:
+      fixed_discount:
+        KRW: 3000
+    limits:
+      per_transaction_reward:
+        KRW: 3000
+      eligible_transactions:
+        period: "calendar_month"
+        max_count: 1
+        selection: "chronological"
+    consumes_pool: "integrated-discount"
+    provenance:
+      - source_id: "shinhan-happy-page"
+        locator: "benefit online-membership (segments 133, 134)"
+        status: "unverified"
+        excerpt: "네이버-플러스멤버십, 쿠팡-로켓와우, 롯데ON-롯데오너스 3천원 할인 월 1회, 건당 최대 3천원 할인"
+fees:
+  - id: "annual-fee"
+    kind: "annual_fee"
+    amount:
+      unresolved:
+        reason: "The annual fee is rendered by script ({{=$data.wlAfe}}); the static page text does not contain the amount."
+    provenance:
+      - source_id: "shinhan-happy-page"
+        locator: "annual fee"
+        status: "unverified"
+unmodeled_clauses:
+  - id: "new-member-grace"
+    summary: "New members get a ₩10,000 limit until the end of the month after registration regardless of previous-month spend."
+    provenance:
+      - source_id: "shinhan-happy-page"
+        locator: "unmodeled clause (segments 186)"
+        status: "unverified"
+        excerpt: "카드 사용 등록월의 다음달 말(등록월+1개월)까지는 전월 이용금액 충족여부와 무관하게 신용카드 1만원, 체크카드 0.5만원 할인한도가 제공됩니다."
+  - id: "transit-lag"
+    summary: "Transit card spend counts toward the month before last."
+    provenance:
+      - source_id: "shinhan-happy-page"
+        locator: "unmodeled clause (segments 184)"
+        status: "unverified"
+        excerpt: "교통카드 이용금액은 전전월 이용금액 기준으로 전월 실적에 반영됩니다."

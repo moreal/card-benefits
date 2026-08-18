@@ -16,7 +16,7 @@ The design is specified in [`ARCHITECTURE.md`](ARCHITECTURE.md). Read it first.
 engine/     Haskell: typed DSL, compiler, evaluator, optimizer, analysis (source of truth)
 api/        Haskell: thin JSON boundary around the engine
 web/        TypeScript: web application (a projection of the engine)
-extractor/  LLM-assisted source -> Surface DSL pipeline (Phase 13; not yet present)
+extractor/  snapshot tool + LLM-assisted source -> Surface DSL draft pipeline (Python)
 fixtures/   source snapshots, card programs, ledgers, scenarios, golden traces
 docs/       design decisions and experiment log
 ```
@@ -26,11 +26,11 @@ Dependency direction: `web → api → engine`; `extractor → Surface DSL schem
 
 ## Development
 
-Requirements: GHC 9.12, cabal 3.14, Node 22.
+Requirements: GHC 9.12, cabal 3.14, Node 22, Python 3.11+ (extractor, stdlib only).
 
 ```sh
 make build         # cabal build all
-make test          # engine + api + web tests
+make test          # engine + api + web + extractor tests
 make lint          # -Werror build, formatting, tsc
 make format        # fourmolu (if installed) + prettier
 ```
@@ -45,5 +45,16 @@ cd web && npm install && npm run dev
 
 ## Status
 
-Implementation follows the phases in ARCHITECTURE.md §42. See the git log for
-the current phase; each phase ends with passing tests and a coherent commit.
+Phases 0–13 of ARCHITECTURE.md §42 are implemented (see the git log; each
+phase is one commit with passing tests). Highlights:
+
+- typed Surface/Core DSL, compiler with typed errors, unresolved values and
+  path-addressed assumptions (docs/decisions/0001–0002)
+- deterministic event/state evaluator with explanation traces (0003)
+- verified seed cards 신한카드 국민행복 and Simple Plan with snapshot-hashed
+  sources and excerpt-checked provenance (0005), golden scenarios G1–G12
+- comparison, scenario DSL, finite optimizer that never invents spend (0006–0007),
+  1D/2D break-even range analysis, web UI, and an LLM extractor prototype (0008)
+- experiment log in docs/experiments/
+
+Run it: `cabal run card-api` (port 8080) and `cd web && npm run dev` (port 5173).

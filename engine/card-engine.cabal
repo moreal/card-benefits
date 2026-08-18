@@ -80,6 +80,7 @@ test-suite spec
   other-modules:
     CardEngine.CompareSpec
     CardEngine.CompileSpec
+    CardEngine.DraftSpec
     CardEngine.Eval.BasicSpec
     CardEngine.Eval.FxSpec
     CardEngine.Eval.PropertiesSpec
