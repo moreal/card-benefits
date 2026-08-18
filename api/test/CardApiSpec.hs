@@ -48,6 +48,7 @@ spec = do
       liftIO $ do
         let Just (Object o) = decode (simpleBody r)
         KM.lookup "verification_status" o `shouldBe` Just (String "verified")
+        KM.lookup "source_status" o `shouldBe` Just (String "current")
     it "404s on unknown cards" $
       get "/cards/nope" `shouldRespondWith` 404
     it "evaluates a ledger against a catalog card" $ do

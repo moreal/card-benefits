@@ -2,7 +2,12 @@ import { api } from "../api";
 import { escapeHtml, formatMoney, statusLabel } from "../format";
 import type { CardDetail, SurfaceBenefit } from "../types";
 
-function statusBadge(status: string | null | undefined): string {
+function statusBadge(
+  status: string | null | undefined,
+  sourceStatus?: string,
+): string {
+  if (sourceStatus === "outdated_or_missing_source")
+    return `<span class="badge draft">Outdated source</span>`;
   const cls =
     status === "verified"
       ? "verified"
@@ -40,7 +45,7 @@ export async function renderCardList(): Promise<string> {
       ${cards
         .map(
           (c) =>
-            `<tr><td><a href="#/cards/${encodeURIComponent(c.card_id)}">${escapeHtml(c.display_name)}</a></td><td>${escapeHtml(c.issuer ?? "")}</td><td>${statusBadge(c.verification_status)}</td><td class="muted">${escapeHtml(c.card_id)}</td></tr>`,
+            `<tr><td><a href="#/cards/${encodeURIComponent(c.card_id)}">${escapeHtml(c.display_name)}</a></td><td>${escapeHtml(c.issuer ?? "")}</td><td>${statusBadge(c.verification_status, c.source_status)}</td><td class="muted">${escapeHtml(c.card_id)}</td></tr>`,
         )
         .join("")}
     </tbody></table>`;
@@ -52,7 +57,8 @@ export async function renderCardDetail(id: string): Promise<string> {
   const annual = s.fees.find((f) => f.kind === "annual_fee");
   const foreign = s.fees.filter((f) => f.kind !== "annual_fee");
   return `
-    <h2>${escapeHtml(s.card.display_name)} ${statusBadge(d.verification_status)}</h2>
+    <h2>${escapeHtml(s.card.display_name)} ${statusBadge(d.verification_status, d.source_status)}</h2>
+    ${d.provenance_issues.length ? `<p class="error">Source problems: ${d.provenance_issues.map((i) => `${escapeHtml(i.source_id)} — ${escapeHtml(i.kind)} at ${escapeHtml(i.path)}`).join("; ")}. Rules may be based on an outdated snapshot; re-verify before trusting results.</p>` : ""}
     <div class="kv">
       <span class="muted">Issuer</span><span>${escapeHtml(s.card.issuer ?? "—")}</span>
       <span class="muted">Annual fee</span><span>${annual ? formatMoney(annual.amount) : "—"}</span>

@@ -15,10 +15,12 @@ module CardApi.Catalog
 import CardEngine.Compile (CompileOptions (..), compile)
 import CardEngine.Compile.Error (CompileError)
 import CardEngine.Core.Program (CoreProgram (..))
+import CardEngine.Provenance.Verify (ProvenanceIssue, verifyCardProvenance)
 import CardEngine.Scenario.Types (Scenario (..))
 import CardEngine.Surface.Parse (parseSurfaceYaml)
 import CardEngine.Surface.Types (CardMeta (..), SurfaceCard (..))
 import CardEngine.Types.Ids (CardId (..))
+import CardEngine.Types.Provenance (SourceRef (..))
 import Data.ByteString qualified as BS
 import Data.List (isSuffixOf, sort)
 import Data.Map.Strict (Map)
@@ -26,8 +28,8 @@ import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Yaml qualified as Yaml
-import System.Directory (doesDirectoryExist, listDirectory)
-import System.FilePath (takeBaseName, (</>))
+import System.Directory (doesDirectoryExist, doesFileExist, listDirectory)
+import System.FilePath (takeBaseName, takeDirectory, (</>))
 
 data CatalogEntry = CatalogEntry
   { cePath :: FilePath
@@ -35,6 +37,10 @@ data CatalogEntry = CatalogEntry
   , ceProgram :: Either [CompileError] CoreProgram
   -- ^ Compiled without assumptions; 'Left' when the spec has unresolved
   -- values or errors (still listed, as a draft).
+  , ceProvenanceIssues :: [ProvenanceIssue]
+  -- ^ Snapshot hash / excerpt problems found at load time. A non-empty list
+  -- means the card's rules may be based on an outdated or missing snapshot
+  -- (ARCHITECTURE.md §47) and the UI must say so.
   }
 
 newtype Catalog = Catalog {catalogEntries :: Map CardId CatalogEntry}
@@ -62,9 +68,25 @@ loadCatalog dir = do
   where
     load path = do
       bs <- BS.readFile path
-      pure $ case parseSurfaceYaml bs of
-        Left err -> Left (path, err)
-        Right surface -> Right (CatalogEntry path surface (compile (CompileOptions []) surface))
+      case parseSurfaceYaml bs of
+        Left err -> pure (Left (path, err))
+        Right surface -> do
+          snapshots <- loadSnapshots (repoRoot path) surface
+          pure (Right (CatalogEntry path surface (compile (CompileOptions []) surface) (verifyCardProvenance snapshots surface)))
+    -- snapshot paths in fixtures are repo-relative ("fixtures/sources/..."):
+    -- the cards directory is <root>/fixtures/cards
+    repoRoot path = takeDirectory (takeDirectory (takeDirectory path))
+    loadSnapshots root surface =
+      Map.fromList . concat
+        <$> mapM
+          ( \src -> case srcSnapshotPath src of
+              Nothing -> pure []
+              Just rel -> do
+                let full = root </> rel
+                exists <- doesFileExist full
+                if exists then (\b -> [(srcId src, b)]) <$> BS.readFile full else pure []
+          )
+          (scSources surface)
 
 -- | Scenario fixtures loaded from a directory (keyed by @id@ or file name).
 newtype ScenarioCatalog = ScenarioCatalog {scenarioEntries :: Map Text (FilePath, Scenario)}

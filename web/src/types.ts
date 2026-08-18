@@ -14,6 +14,7 @@ export interface CardSummary {
   issuer: string | null;
   verification_status: string | null;
   compiled: boolean;
+  source_status: "current" | "outdated_or_missing_source";
 }
 
 export interface Provenance {
@@ -78,6 +79,8 @@ export interface CardDetail {
   } | null;
   compile_errors: unknown[];
   verification_status: string | null;
+  source_status: "current" | "outdated_or_missing_source";
+  provenance_issues: { path: string; source_id: string; kind: string }[];
 }
 
 export interface Demand {

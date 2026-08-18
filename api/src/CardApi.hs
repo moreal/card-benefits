@@ -24,6 +24,7 @@ import CardEngine.Core.Program (CoreProgram (..))
 import CardEngine.Eval.Environment (EvalEnvironment, defaultEnvironment)
 import CardEngine.Eval.Evaluate (evaluate, evaluateVerified)
 import CardEngine.Optimize (OptimizationEnvironment (..), defaultOptimizationEnvironment, optimize)
+import CardEngine.Provenance.Verify (ProvenanceIssue (..))
 import CardEngine.Scenario.Generate (DemandChoice (..), Plan (..), baselinePlan, generateLedger, scenarioEnvironment, validateScenario)
 import CardEngine.Scenario.Types (Scenario (..))
 import CardEngine.Surface.Parse (parseSurfaceValue, parseSurfaceYaml)
@@ -237,7 +238,14 @@ route catalog scenarios method path body
         , "verification_status" .= either (const Nothing) (Just . cpStatus) (ceProgram e)
         , "card_program_version" .= either (const Nothing) (Just . cpVersion) (ceProgram e)
         , "compiled" .= either (const False) (const True) (ceProgram e)
+        , "source_status" .= sourceStatus e
+        , "provenance_issues" .= map issueJson (ceProvenanceIssues e)
         ]
+
+    -- "current" when every snapshot matches its recorded hash and every
+    -- verified excerpt is found; "outdated_or_missing_source" otherwise
+    sourceStatus e = if null (ceProvenanceIssues e) then "current" else "outdated_or_missing_source" :: Text
+    issueJson i = object ["path" .= piPath i, "source_id" .= piSource i, "kind" .= T.pack (show (piKind i))]
 
     cardDetail cid = case lookupCard cid catalog of
       Nothing -> json status404 (object ["error" .= ("unknown_card" :: Text), "card_id" .= cid])
@@ -250,6 +258,8 @@ route catalog scenarios method path body
               , "program" .= either (const Nothing) Just (ceProgram e)
               , "compile_errors" .= either id (const []) (ceProgram e)
               , "verification_status" .= either (const Nothing) (Just . cpStatus) (ceProgram e)
+              , "source_status" .= sourceStatus e
+              , "provenance_issues" .= map issueJson (ceProvenanceIssues e)
               , "engine" .= versionInfo
               ]
           )
