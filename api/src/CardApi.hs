@@ -1,19 +1,26 @@
--- | WAI application exposing the engine over JSON.
+-- | WAI application exposing the engine over JSON (ARCHITECTURE.md §36).
 --
--- Phase 0 exposes only health and version endpoints. Domain endpoints
--- (@POST /cards/compile@, @POST /evaluate@, ...) are added once the
--- corresponding engine phases exist (ARCHITECTURE.md §36).
+-- The API performs no financial calculation itself and accepts no arbitrary
+-- code or formulas: request bodies are Surface DSL data plus assumptions.
 module CardApi
   ( app
   , VersionInfo (..)
   , versionInfo
+  , CompileRequest (..)
   ) where
 
+import CardEngine.Compile (Assumption, CompileOptions (..), compile)
+import CardEngine.Compile.Error (CompileError, CompileErrorKind (..), SpecPath (..), mkError)
+import CardEngine.Core.Program (CoreProgram (..))
+import CardEngine.Surface.Parse (parseSurfaceValue, parseSurfaceYaml)
+import CardEngine.Surface.Types (SurfaceCard)
 import CardEngine.Version
-import Data.Aeson (ToJSON (..), encode, object, (.=))
+import Data.Aeson (FromJSON (..), ToJSON (..), Value, eitherDecode', encode, object, withObject, (.!=), (.:?), (.=))
+import Data.ByteString.Lazy qualified as BL
 import Data.Text (Text)
-import Network.HTTP.Types (Method, Status, methodGet, status200, status404, status405)
-import Network.Wai (Application, Response, pathInfo, requestMethod, responseLBS)
+import Data.Text.Encoding (encodeUtf8)
+import Network.HTTP.Types (Method, Status, methodGet, methodPost, status200, status400, status404, status405, status422)
+import Network.Wai (Application, Response, pathInfo, requestMethod, responseLBS, strictRequestBody)
 
 -- | Version metadata returned by @GET /version@ and embedded in every result.
 data VersionInfo = VersionInfo
@@ -42,19 +49,66 @@ versionInfo =
     , viCompilerVersion = compilerVersion
     }
 
-app :: Application
-app req respond = respond $ route (requestMethod req) (pathInfo req)
+-- | @POST /cards/compile@ body: a Surface spec as JSON (@spec@) or YAML text
+-- (@spec_yaml@), plus optional assumptions for unresolved paths.
+data CompileRequest = CompileRequest
+  { crSpec :: Maybe Value
+  , crSpecYaml :: Maybe Text
+  , crAssumptions :: [Assumption]
+  }
+  deriving stock (Show)
 
-route :: Method -> [Text] -> Response
-route method path
+instance FromJSON CompileRequest where
+  parseJSON = withObject "CompileRequest" $ \o ->
+    CompileRequest <$> o .:? "spec" <*> o .:? "spec_yaml" <*> o .:? "assumptions" .!= []
+
+app :: Application
+app req respond = do
+  body <- strictRequestBody req
+  respond $ route (requestMethod req) (pathInfo req) body
+
+route :: Method -> [Text] -> BL.ByteString -> Response
+route method path body
   | path == ["health"] = onlyGet (json status200 (object ["status" .= ("ok" :: Text)]))
   | path == ["version"] = onlyGet (json status200 versionInfo)
+  | path == ["cards", "compile"] = onlyPost compileHandler
   | otherwise = json status404 (object ["error" .= ("not_found" :: Text)])
   where
     onlyGet ok
       | method == methodGet = ok
       | otherwise = json status405 (object ["error" .= ("method_not_allowed" :: Text)])
+    onlyPost ok
+      | method == methodPost = ok
+      | otherwise = json status405 (object ["error" .= ("method_not_allowed" :: Text)])
+
+    compileHandler = case eitherDecode' body of
+      Left err -> json status400 (object ["error" .= ("invalid_request" :: Text), "message" .= err])
+      Right cr -> case loadSpec cr of
+        Left e -> compileFailure [e]
+        Right spec -> case compile (CompileOptions (crAssumptions cr)) spec of
+          Left errs -> compileFailure errs
+          Right program ->
+            json
+              status200
+              ( object
+                  [ "status" .= ("compiled" :: Text)
+                  , "verification_status" .= cpStatus program
+                  , "program" .= program
+                  , "card_program_version" .= cpVersion program
+                  , "engine" .= versionInfo
+                  ]
+              )
+
+    compileFailure :: [CompileError] -> Response
+    compileFailure errs = json status422 (object ["status" .= ("failed" :: Text), "errors" .= errs, "engine" .= versionInfo])
+
+loadSpec :: CompileRequest -> Either CompileError SurfaceCard
+loadSpec cr = case (crSpec cr, crSpecYaml cr) of
+  (Just v, Nothing) -> parseSurfaceValue v
+  (Nothing, Just y) -> parseSurfaceYaml (encodeUtf8 y)
+  (Nothing, Nothing) -> Left (mkError (SpecPath []) (SurfaceParseError "request needs spec (JSON object) or spec_yaml (string)"))
+  (Just _, Just _) -> Left (mkError (SpecPath []) (SurfaceParseError "request must not include both spec and spec_yaml"))
 
 json :: ToJSON a => Status -> a -> Response
-json status body =
-  responseLBS status [("Content-Type", "application/json; charset=utf-8")] (encode body)
+json status v =
+  responseLBS status [("Content-Type", "application/json; charset=utf-8")] (encode v)

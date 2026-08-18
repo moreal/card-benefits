@@ -49,7 +49,7 @@ spec = describe "CardEngine.Surface.Parse" $ do
       let Just online = lookup (RuleId "online-shopping") [(sbId b, b) | b <- scBenefits card]
       sbReward online `shouldBe` Resolved (RewardPercentageOff (Rate (1 / 20)))
       sbWhen online `shouldBe` AllOf [MerchantIn (MerchantGroupId "major-online-malls"), ChannelIs DirectCard]
-      (slEligibleTransactions =<< sbLimits online) `shouldBe` Just (SurfaceCountLimit CalendarMonth (Resolved 2) (Resolved Chronological))
+      (slEligibleTransactions =<< sbLimits online) `shouldBe` Just (SurfaceCountLimit CalendarMonth (Resolved 2) (Just (Resolved Chronological)))
       -- JSON round trip preserves the AST
       (decode (encode card) :: Maybe Value) `shouldSatisfy` maybe False (const True)
       parseSurfaceValue (toJSON card) `shouldBe` Right card
@@ -96,7 +96,7 @@ spec = describe "CardEngine.Surface.Parse" $ do
                      ]
               )
           [b] = scBenefits card
-      (sclSelection <$> (slEligibleTransactions =<< sbLimits b))
+      (sclSelection =<< (slEligibleTransactions =<< sbLimits b))
         `shouldBe` Just (Unresolved (UnresolvedReason "source states a monthly count but not the order" ["chronological", "highest_reward"]))
       map cePath (collectUnresolved card) `shouldBe` [SpecPath ["benefits", "b", "limits", "eligible_transactions", "selection"]]
     it "represents an unresolved reward" $ do

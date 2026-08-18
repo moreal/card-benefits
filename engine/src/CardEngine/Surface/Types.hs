@@ -374,6 +374,24 @@ data SurfaceReward
   | RewardFixedCashback Money
   deriving stock (Eq, Show)
 
+-- | Exactly one reward kind. (Rounding is a sibling key handled by the
+-- benefit parser, so an assumption value can be just the reward.)
+instance FromJSON SurfaceReward where
+  parseJSON = strictObject "reward" ["percentage_off", "fixed_discount", "fixed_cashback"] $ \ro -> do
+    let kinds = [k | k <- ["percentage_off", "fixed_discount", "fixed_cashback"], KM.member k ro]
+    case kinds of
+      ["percentage_off"] -> RewardPercentageOff <$> field ro "percentage_off"
+      ["fixed_discount"] -> RewardFixedDiscount <$> field ro "fixed_discount"
+      ["fixed_cashback"] -> RewardFixedCashback <$> field ro "fixed_cashback"
+      [] -> fail "reward must specify one of: percentage_off, fixed_discount, fixed_cashback"
+      _ -> fail ("reward must specify exactly one kind, got " <> show (map Key.toText kinds))
+
+instance ToJSON SurfaceReward where
+  toJSON = \case
+    RewardPercentageOff rate -> object ["percentage_off" .= rate]
+    RewardFixedDiscount m -> object ["fixed_discount" .= m]
+    RewardFixedCashback m -> object ["fixed_cashback" .= m]
+
 data SelectionPolicy
   = Chronological
   | HighestTransactionAmount
@@ -396,13 +414,16 @@ instance FromJSON SelectionPolicy where
 data SurfaceCountLimit = SurfaceCountLimit
   { sclPeriod :: Period
   , sclMaxCount :: Resolved Int
-  , sclSelection :: Resolved SelectionPolicy
+  , sclSelection :: Maybe (Resolved SelectionPolicy)
+  -- ^ Optional at parse time so that a missing policy is a typed compile
+  -- error ('MissingSelectionPolicy') rather than a parse failure. It is
+  -- never defaulted.
   }
   deriving stock (Eq, Show)
 
 instance FromJSON SurfaceCountLimit where
   parseJSON = strictObject "eligible_transactions" ["period", "max_count", "selection"] $ \o ->
-    SurfaceCountLimit <$> field o "period" <*> resolvedField o "max_count" <*> resolvedField o "selection"
+    SurfaceCountLimit <$> field o "period" <*> resolvedField o "max_count" <*> optResolvedField o "selection"
 
 instance ToJSON SurfaceCountLimit where
   toJSON c = object ["period" .= sclPeriod c, "max_count" .= sclMaxCount c, "selection" .= sclSelection c]
@@ -493,15 +514,9 @@ instance FromJSON SurfaceBenefit where
             case r of
               Unresolved u -> pure (Unresolved u, Nothing)
               Resolved (_ :: Value) -> fail "reward: unresolved marker must be the only key"
-        | otherwise = flip (strictObject "reward" ["percentage_off", "fixed_discount", "fixed_cashback", "rounding"]) v $ \ro -> do
-            rounding <- optField ro "rounding"
-            let kinds = [k | k <- ["percentage_off", "fixed_discount", "fixed_cashback"], KM.member k ro]
-            reward <- case kinds of
-              ["percentage_off"] -> RewardPercentageOff <$> field ro "percentage_off"
-              ["fixed_discount"] -> RewardFixedDiscount <$> field ro "fixed_discount"
-              ["fixed_cashback"] -> RewardFixedCashback <$> field ro "fixed_cashback"
-              [] -> fail "reward must specify one of: percentage_off, fixed_discount, fixed_cashback"
-              _ -> fail ("reward must specify exactly one kind, got " <> show (map Key.toText kinds))
+        | otherwise = do
+            rounding <- optField o "rounding"
+            reward <- parseJSON (Object (KM.delete "rounding" o))
             pure (Resolved reward, rounding)
       parseReward v = typeMismatch "reward" v
 

@@ -1,0 +1,485 @@
+-- | Surface → Core compiler (ARCHITECTURE.md §23):
+--
+-- > Surface AST → structural validation → reference validation
+-- >             → semantic validation → normalisation → Core Program
+--
+-- Unresolved material values are compile errors unless the caller supplies
+-- an explicit assumption for exactly that path; every applied assumption is
+-- recorded in the program and echoed in evaluation traces (§24).
+module CardEngine.Compile
+  ( Assumption (..)
+  , CompileOptions (..)
+  , defaultCompileOptions
+  , compile
+  , compileYaml
+  , compileJson
+  , specHash
+  ) where
+
+import CardEngine.Compile.Error
+import CardEngine.Core.Program
+import CardEngine.Surface.Json (Resolved (..))
+import CardEngine.Surface.Parse (parseSurfaceJson, parseSurfaceYaml)
+import CardEngine.Surface.Types
+import CardEngine.Surface.Validate (validateSurface)
+import CardEngine.Types.Ids
+import CardEngine.Types.Money
+import CardEngine.Types.Predicate (MerchantGroups (..), TxPredicate (..), predicateMoney)
+import CardEngine.Types.Provenance
+import CardEngine.Types.Time
+import CardEngine.Types.Transaction (TransactionGeography (..))
+import CardEngine.Version (compilerVersion, coreSemanticsVersion, surfaceDslVersion)
+import Crypto.Hash.SHA256 qualified as SHA256
+import Data.Aeson (FromJSON (..), ToJSON (..), Value, encode, object, withObject, (.:), (.:?), (.=))
+import Data.Aeson.Types (parseEither)
+import Data.ByteString (ByteString)
+import Data.ByteString.Base16 qualified as B16
+import Data.ByteString.Lazy qualified as BL
+import Data.List (sortOn)
+import Data.Map.Strict (Map)
+import Data.Map.Strict qualified as Map
+import Data.Maybe (isJust)
+import Data.Set qualified as Set
+import Data.Text (Text)
+import Data.Text qualified as T
+import Data.Text.Encoding (decodeUtf8)
+
+-- ---------------------------------------------------------------------------
+-- Assumptions
+
+-- | Caller-supplied value for an unresolved path. Only applies to a path that
+-- is actually unresolved; stale assumptions are errors.
+data Assumption = Assumption
+  { asPath :: SpecPath
+  , asValue :: Value
+  , asNote :: Maybe Text
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON Assumption where
+  parseJSON = withObject "Assumption" $ \o ->
+    Assumption <$> (SpecPath . T.splitOn "." <$> o .: "path") <*> o .: "value" <*> o .:? "note"
+
+instance ToJSON Assumption where
+  toJSON a = object ["path" .= asPath a, "value" .= asValue a, "note" .= asNote a]
+
+newtype CompileOptions = CompileOptions
+  { coAssumptions :: [Assumption]
+  }
+  deriving stock (Eq, Show)
+
+defaultCompileOptions :: CompileOptions
+defaultCompileOptions = CompileOptions []
+
+-- ---------------------------------------------------------------------------
+-- Error-accumulating applicative
+
+newtype V a = V (Either [CompileError] a)
+
+instance Functor V where
+  fmap f (V e) = V (fmap f e)
+
+instance Applicative V where
+  pure = V . Right
+  V (Left e1) <*> V (Left e2) = V (Left (e1 <> e2))
+  V (Left e) <*> V (Right _) = V (Left e)
+  V (Right _) <*> V (Left e) = V (Left e)
+  V (Right f) <*> V (Right x) = V (Right (f x))
+
+failV :: SpecPath -> CompileErrorKind -> V a
+failV p k = V (Left [mkError p k])
+
+-- | Attach independent checks (errors only) to a computation.
+checks :: [CompileError] -> V a -> V a
+checks [] v = v
+checks es (V (Left more)) = V (Left (es <> more))
+checks es (V (Right _)) = V (Left es)
+
+runV :: V a -> Either [CompileError] a
+runV (V e) = e
+
+-- ---------------------------------------------------------------------------
+-- Resolution context
+
+data Ctx = Ctx
+  { ctxAssumptions :: Map SpecPath Assumption
+  , ctxCurrency :: Currency
+  }
+
+type Applied = [AppliedAssumption]
+
+-- | Resolve a possibly-unresolved value, applying an assumption if one was
+-- supplied for exactly this path.
+resolve :: FromJSON a => Ctx -> SpecPath -> Resolved a -> V (a, Applied)
+resolve ctx path = \case
+  Resolved a -> pure (a, [])
+  Unresolved reason -> case Map.lookup path (ctxAssumptions ctx) of
+    Nothing -> failV path (UnresolvedSourceValue reason)
+    Just assumption -> case parseEither parseJSON (asValue assumption) of
+      Left err -> failV path (AssumptionDoesNotApply (T.pack ("assumption value does not parse: " <> err)))
+      Right a -> pure (a, [AppliedAssumption path (asValue assumption) reason (asNote assumption)])
+
+resolveMaybe :: FromJSON a => Ctx -> SpecPath -> Maybe (Resolved a) -> V (Maybe a, Applied)
+resolveMaybe _ _ Nothing = pure (Nothing, [])
+resolveMaybe ctx path (Just r) = (\(a, as) -> (Just a, as)) <$> resolve ctx path r
+
+-- ---------------------------------------------------------------------------
+-- Entry points
+
+compileYaml :: CompileOptions -> ByteString -> Either [CompileError] CoreProgram
+compileYaml opts bs = either (Left . pure) (compile opts) (parseSurfaceYaml bs)
+
+compileJson :: CompileOptions -> BL.ByteString -> Either [CompileError] CoreProgram
+compileJson opts bs = either (Left . pure) (compile opts) (parseSurfaceJson bs)
+
+compile :: CompileOptions -> SurfaceCard -> Either [CompileError] CoreProgram
+compile opts card = do
+  case validateSurface card of
+    [] -> Right ()
+    errs -> Left errs
+  let ctx =
+        Ctx
+          { ctxAssumptions = Map.fromList [(asPath a, a) | a <- coAssumptions opts]
+          , ctxCurrency = cmBillingCurrency (scCard card)
+          }
+  (program, applied) <- runV (compileWith ctx card)
+  let usedPaths = Set.fromList (map aaPath applied)
+      unused = [a | a <- coAssumptions opts, not (Set.member (asPath a) usedPaths)]
+  case unused of
+    [] -> Right program
+    _ -> Left [mkError (asPath a) (AssumptionDoesNotApply "no unresolved value at this path") | a <- unused]
+
+-- | SHA-256 (hex) of the canonical JSON encoding of the Surface spec.
+specHash :: SurfaceCard -> Text
+specHash = decodeUtf8 . B16.encode . SHA256.hashlazy . encode
+
+-- ---------------------------------------------------------------------------
+-- Compilation proper
+
+data MetaC = MetaC
+  { mcDateBasis :: (DateBasis, Bool)
+  , mcStacking :: BenefitStacking
+  , mcReversal :: ReversalPolicy
+  }
+
+compileWith :: Ctx -> SurfaceCard -> V (CoreProgram, Applied)
+compileWith ctx card =
+  build
+    <$> compileMeta ctx meta
+    <*> traverse (compileMetric ctx) (scSpendMetrics card)
+    <*> traverse (compilePool ctx consumersOf) (scBenefitPools card)
+    <*> traverse (compileRule ctx card) (scBenefits card)
+    <*> traverse (compileFee ctx) (scFees card)
+  where
+    meta = scCard card
+    consumersOf pid = [sbId b | b <- scBenefits card, sbConsumesPool b == Just pid]
+
+    build (metaC, metaAs) metrics pools rules fees =
+      let applied = metaAs <> concatMap snd metrics <> concatMap snd pools <> concatMap snd rules <> concatMap snd fees
+          program =
+            CoreProgram
+              { cpCardId = cmId meta
+              , cpDisplayName = cmDisplayName meta
+              , cpIssuer = cmIssuer meta
+              , cpBillingCurrency = cmBillingCurrency meta
+              , cpTimezone = cmTimezone meta
+              , cpDateBasis = fst (mcDateBasis metaC)
+              , cpDateBasisExplicit = snd (mcDateBasis metaC)
+              , cpStacking = mcStacking metaC
+              , cpReversalPolicy = mcReversal metaC
+              , cpMerchantGroups = MerchantGroups (Map.fromList [(smgId g, Set.fromList (smgMembers g)) | g <- scMerchantGroups card])
+              , cpMetrics = Map.fromList [(metricId m, m) | (m, _) <- metrics]
+              , cpPools = Map.fromList [(bpId p, p) | (p, _) <- pools]
+              , cpRules = map fst rules
+              , cpFees = map fst fees
+              , cpSources = scSources card
+              , cpUnmodeledClauses = scUnmodeledClauses card
+              , cpAssumptions = sortOn aaPath applied
+              , cpStatus = verificationStatus card applied
+              , cpVersion =
+                  ProgramVersion
+                    { pvSurfaceDslVersion = surfaceDslVersion
+                    , pvCompilerVersion = compilerVersion
+                    , pvCoreSemanticsVersion = coreSemanticsVersion
+                    , pvSourceSnapshotIds = [srcId s | s <- scSources card, isJust (srcContentHash s)]
+                    , pvSpecHash = specHash card
+                    }
+              }
+       in (program, applied)
+
+-- Card-level semantics -------------------------------------------------------
+
+compileMeta :: Ctx -> CardMeta -> V (MetaC, Applied)
+compileMeta ctx meta =
+  build
+    <$> resolveMaybe ctx (p /. "date_basis") (cmDateBasis meta)
+    <*> resolveMaybe ctx (p /. "benefit_stacking") (cmBenefitStacking meta)
+    <*> resolveMaybe ctx (p /. "reversal_policy" /. "same_period") (srpSamePeriod =<< cmReversalPolicy meta)
+    <*> resolveMaybe ctx (p /. "reversal_policy" /. "later_period") (srpLaterPeriod =<< cmReversalPolicy meta)
+  where
+    p = SpecPath ["card"]
+    build (db, a1) (st, a2) (same, a3) (later, a4) =
+      ( MetaC
+          { -- engine default: occurred date; only chronological rules need
+            -- the source to have stated it (checked in compileRule).
+            mcDateBasis = maybe (OccurredDate, False) (,True) db
+          , mcStacking = maybe Stackable id st
+          , mcReversal = ReversalPolicy same later
+          }
+      , a1 <> a2 <> a3 <> a4
+      )
+
+-- Spend metrics --------------------------------------------------------------
+
+compileMetric :: Ctx -> SurfaceMetric -> V (SpendMetric, Applied)
+compileMetric ctx m =
+  checks (predicateCurrencyErrors ctx (p /. "include") (smInclude m) <> predicateCurrencyErrors ctx (p /. "exclude") (smExclude m)) $
+    build
+      <$> resolve ctx (p /. "window") (smWindow m)
+      <*> bases
+      <*> resolveMaybe ctx (p /. "refund_policy") (smRefundPolicy m)
+  where
+    p = SpecPath ["spend_metrics", unMetricId (smId m)]
+    bases :: V ((DateBasis, DateBasis), Applied)
+    bases = case (smDateBasis m, smDomesticDateBasis m, smOverseasDateBasis m) of
+      (Just single, Nothing, Nothing) -> (\(b, as) -> ((b, b), as)) <$> resolve ctx (p /. "date_basis") single
+      (Nothing, Just dom, Just ovs) ->
+        (\(d, a1) (o, a2) -> ((d, o), a1 <> a2))
+          <$> resolve ctx (p /. "domestic_date_basis") dom
+          <*> resolve ctx (p /. "overseas_date_basis") ovs
+      (Nothing, Nothing, Nothing) -> failV p MissingMetricDateBasis
+      (Nothing, _, _) -> failV p MissingMetricDateBasis
+      _ -> failV p ConflictingMetricDateBasis
+    build (window, a1) ((dom, ovs), a2) (refund, a3) =
+      ( SpendMetric
+          { metricId = smId m
+          , metricDisplayName = smDisplayName m
+          , metricWindow = window
+          , metricDomesticBasis = dom
+          , metricOverseasBasis = ovs
+          , metricPredicate = normalisePredicate (smInclude m) (smExclude m)
+          , metricRefundPolicy = refund
+          , metricProvenance = smProvenance m
+          }
+      , a1 <> a2 <> a3
+      )
+
+-- | @include AND NOT exclude@, dropping trivial parts.
+normalisePredicate :: Maybe TxPredicate -> Maybe TxPredicate -> TxPredicate
+normalisePredicate inc exc = case (inc, exc) of
+  (Nothing, Nothing) -> AllOf []
+  (Just i, Nothing) -> i
+  (Nothing, Just e) -> Not e
+  (Just i, Just e) -> AllOf [i, Not e]
+
+-- Pools -----------------------------------------------------------------------
+
+compilePool :: Ctx -> (PoolId -> [RuleId]) -> SurfacePool -> V (BenefitPool, Applied)
+compilePool ctx consumersOf pool =
+  build
+    <$> (resolve ctx (p /. "capacity") (spCapacity pool) `andThen` compileCapacity ctx (p /. "capacity"))
+    <*> allocation
+  where
+    p = SpecPath ["benefit_pools", unPoolId (spId pool)]
+    consumers = consumersOf (spId pool)
+    allocation :: V (PoolAllocationPolicy, Applied)
+    allocation = case spAllocation pool of
+      Nothing
+        | length consumers <= 1 -> pure (ByTransactionChronology, [])
+        | otherwise -> failV (p /. "allocation") (AmbiguousPoolAllocation (spId pool) consumers)
+      Just r ->
+        resolve ctx (p /. "allocation") r `andThen` \case
+          AllocByTransactionChronology -> pure ByTransactionChronology
+          AllocByRulePriority rs
+            | all (`elem` rs) consumers -> pure (ByRulePriority rs)
+            | otherwise -> failV (p /. "allocation") (AmbiguousPoolAllocation (spId pool) [c | c <- consumers, c `notElem` rs])
+    build (cap, a1) (alloc, a2) =
+      ( BenefitPool
+          { bpId = spId pool
+          , bpDisplayName = spDisplayName pool
+          , bpPeriod = spPeriod pool
+          , bpCapacity = cap
+          , bpAllocation = alloc
+          , bpProvenance = spProvenance pool
+          }
+      , a1 <> a2
+      )
+
+-- | Chain a resolution with a further validation of the resolved value.
+andThen :: V (a, Applied) -> (a -> V b) -> V (b, Applied)
+andThen (V (Left e)) _ = V (Left e)
+andThen (V (Right (a, as))) k = (\b -> (b, as)) <$> k a
+
+compileCapacity :: Ctx -> SpecPath -> SurfaceCapacity -> V PoolCapacity
+compileCapacity ctx p = \case
+  CapacityFixed m -> checks (currencyErrors ctx (p /. "fixed") [m] <> negativeErrors (p /. "fixed") [m]) (pure (FixedCapacity m))
+  CapacityTiered metric tiers ->
+    checks (currencyErrors ctx tp (concatMap tierMoney tiers) <> tierErrors tp tiers) $
+      pure (TieredCapacity metric [Tier (stMinInclusive t) (stMaxExclusive t) (stValue t) | t <- tiers])
+    where
+      tp = p /. "tiered" /. "tiers"
+      tierMoney t = [stMinInclusive t, stValue t] <> maybe [] pure (stMaxExclusive t)
+
+-- | Tiers must be non-empty, ascending, contiguous, open-ended, with
+-- non-negative values.
+tierErrors :: SpecPath -> [SurfaceTier] -> [CompileError]
+tierErrors p tiers = map (mkError p . InvalidTiers) problems
+  where
+    problems =
+      [TiersEmpty | null tiers]
+        <> [TierNegativeValue | any (isNegativeMoney . stValue) tiers]
+        <> [TiersNotOpenEnded | not (null tiers), isJust (stMaxExclusive (last tiers))]
+        <> concat (zipWith pairProblem tiers (drop 1 tiers))
+        <> [TiersNotAscending | any (\t -> maybe False (\hi -> minor hi <= minor (stMinInclusive t)) (stMaxExclusive t)) tiers]
+    minor = moneyMinorUnits
+    pairProblem a b = case stMaxExclusive a of
+      Nothing -> [TiersOverlap] -- an open-ended tier followed by another tier
+      Just hi
+        | minor hi == minor (stMinInclusive b) -> []
+        | minor hi < minor (stMinInclusive b) -> [TiersGap]
+        | otherwise -> [TiersOverlap]
+
+-- Rules -----------------------------------------------------------------------
+
+compileRule :: Ctx -> SurfaceCard -> SurfaceBenefit -> V (BenefitRule, Applied)
+compileRule ctx card b =
+  checks (predicateCurrencyErrors ctx (p /. "when") (Just (sbWhen b))) $
+    build
+      <$> (resolve ctx (p /. "reward") (sbReward b) `andThen` compileReward ctx (p /. "reward"))
+      <*> (resolveMaybe ctx lp1 (slPerTransactionReward =<< lim) `andThen` checkCap lp1)
+      <*> periodCap
+      <*> countLimit
+      <*> gate
+  where
+    p = SpecPath ["benefits", unRuleId (sbId b)]
+    lim = sbLimits b
+    lp1 = p /. "limits" /. "per_transaction_reward"
+
+    checkCap path = \case
+      Nothing -> pure Nothing
+      Just m -> checks (currencyErrors ctx path [m] <> negativeErrors path [m]) (pure (Just m))
+
+    periodCap :: V (Maybe PeriodCap, Applied)
+    periodCap = case slPerPeriodReward =<< lim of
+      Nothing -> pure (Nothing, [])
+      Just c ->
+        let path = p /. "limits" /. "per_period_reward" /. "max"
+         in resolve ctx path (spcMax c) `andThen` \m ->
+              checks (currencyErrors ctx path [m] <> negativeErrors path [m]) (pure (Just (PeriodCap (spcPeriod c) m)))
+
+    countLimit :: V (Maybe CountLimit, Applied)
+    countLimit = case slEligibleTransactions =<< lim of
+      Nothing -> pure (Nothing, [])
+      Just c ->
+        let base = p /. "limits" /. "eligible_transactions"
+            dateBasisKnown = case cmDateBasis (scCard card) of
+              Just (Resolved _) -> True
+              Just (Unresolved _) -> Map.member (SpecPath ["card", "date_basis"]) (ctxAssumptions ctx)
+              Nothing -> False
+         in (\(n, a1) (sel, a2) -> (Just (CountLimit (sclPeriod c) n sel), a1 <> a2))
+              <$> (resolve ctx (base /. "max_count") (sclMaxCount c) `andThen` \n -> checks [mkError (base /. "max_count") (NonPositiveCount n) | n <= 0] (pure n))
+              <*> ( case sclSelection c of
+                      Nothing -> failV (base /. "selection") MissingSelectionPolicy
+                      Just selR ->
+                        resolve ctx (base /. "selection") selR `andThen` \sel ->
+                          checks [mkError (base /. "selection") MissingDateBasisForChronologicalRule | sel == Chronological, not dateBasisKnown] (pure sel)
+                  )
+
+    gate :: V (Maybe Gate, Applied)
+    gate = case sbRequires b of
+      Nothing -> pure (Nothing, [])
+      Just (RequireMetricAtLeast metric amt) ->
+        let path = p /. "requires" /. "metric_at_least" /. "amount"
+         in resolve ctx path amt `andThen` \m -> checks (currencyErrors ctx path [m]) (pure (Just (MetricAtLeast metric m)))
+
+    build (reward, a1) (perTx, a2) (pcap, a3) (cl, a4) (g, a5) =
+      ( BenefitRule
+          { brId = sbId b
+          , brDisplayName = sbDisplayName b
+          , brPredicate = sbWhen b
+          , brReward = reward
+          , brRounding = maybe RoundDown id (sbRounding b)
+          , brPerTransactionCap = perTx
+          , brPeriodCap = pcap
+          , brCountLimit = cl
+          , brGate = g
+          , brPool = sbConsumesPool b
+          , brProvenance = sbProvenance b
+          }
+      , a1 <> a2 <> a3 <> a4 <> a5
+      )
+
+compileReward :: Ctx -> SpecPath -> SurfaceReward -> V Reward
+compileReward ctx p = \case
+  RewardPercentageOff r
+    | unRate r < 0 || unRate r > 1 -> failV (p /. "percentage_off") (InvalidPercentage r)
+    | otherwise -> pure (PercentageOff r)
+  RewardFixedDiscount m -> checks (currencyErrors ctx (p /. "fixed_discount") [m] <> negativeErrors (p /. "fixed_discount") [m]) (pure (FixedDiscount m))
+  RewardFixedCashback m -> checks (currencyErrors ctx (p /. "fixed_cashback") [m] <> negativeErrors (p /. "fixed_cashback") [m]) (pure (FixedCashback m))
+
+-- Fees ------------------------------------------------------------------------
+
+compileFee :: Ctx -> SurfaceFee -> V (CardCost, Applied)
+compileFee ctx f =
+  checks (predicateCurrencyErrors ctx (p /. "applies_to") (sfAppliesTo f)) $
+    build <$> kind
+  where
+    p = SpecPath ["fees", unFeeId (sfId f)]
+    appliesTo = maybe (GeographyIs Overseas) id (sfAppliesTo f)
+    amountV = resolveMaybe ctx (p /. "amount") (sfAmount f)
+    rateV = resolveMaybe ctx (p /. "rate") (sfRate f)
+    kind :: V (CostKind, Applied)
+    kind = case sfKind f of
+      FeeAnnual -> amountOnly AnnualFee
+      FeeFixed -> amountOnly FixedFee
+      FeeForeignBrand -> rateOnly (`ForeignBrandFee` appliesTo)
+      FeeIssuerForeignService -> rateOnly (`IssuerForeignServiceFee` appliesTo)
+    amountOnly mk = case (sfAmount f, sfRate f) of
+      (Nothing, _) -> failV p MissingFeeValue
+      (Just _, Just _) -> failV p ConflictingFeeValue
+      (Just _, Nothing) ->
+        amountV `andThen` \case
+          Nothing -> failV p MissingFeeValue
+          Just m -> checks (currencyErrors ctx (p /. "amount") [m] <> negativeErrors (p /. "amount") [m]) (pure (mk m))
+    rateOnly mk = case (sfAmount f, sfRate f) of
+      (_, Nothing) -> failV p MissingFeeValue
+      (Just _, Just _) -> failV p ConflictingFeeValue
+      (Nothing, Just _) ->
+        rateV `andThen` \case
+          Nothing -> failV p MissingFeeValue
+          Just r
+            | unRate r > 1 -> failV (p /. "rate") (InvalidPercentage r)
+            | otherwise -> pure (mk r)
+    build (k, as) = (CardCost (sfId f) (sfDisplayName f) k (sfProvenance f), as)
+
+-- Shared checks ---------------------------------------------------------------
+
+currencyErrors :: Ctx -> SpecPath -> [Money] -> [CompileError]
+currencyErrors ctx p ms =
+  [mkError p (CurrencyMismatchError (ctxCurrency ctx) (moneyCurrency m)) | m <- ms, moneyCurrency m /= ctxCurrency ctx]
+
+negativeErrors :: SpecPath -> [Money] -> [CompileError]
+negativeErrors p ms = [mkError p (NegativeLimit m) | m <- ms, isNegativeMoney m]
+
+predicateCurrencyErrors :: Ctx -> SpecPath -> Maybe TxPredicate -> [CompileError]
+predicateCurrencyErrors ctx p = maybe [] (currencyErrors ctx p . predicateMoney)
+
+-- Verification status ---------------------------------------------------------
+
+-- | Verified requires: no assumptions, and every material element (merchant
+-- groups, metrics, pools, benefits, fees) has at least one *verified*
+-- provenance entry pointing at a source with a content hash.
+verificationStatus :: SurfaceCard -> Applied -> VerificationStatus
+verificationStatus card applied
+  | not (null applied) = AssumptionBased
+  | all verifiedProv materialProvenance = Verified
+  | otherwise = UnverifiedProvenance
+  where
+    snapshotted = Set.fromList [srcId s | s <- scSources card, isJust (srcContentHash s)]
+    verifiedProv provs = any (\pv -> provStatus pv == ProvenanceVerified && Set.member (provSource pv) snapshotted) provs
+    materialProvenance =
+      map smgProvenance (scMerchantGroups card)
+        <> map smProvenance (scSpendMetrics card)
+        <> map spProvenance (scBenefitPools card)
+        <> map sbProvenance (scBenefits card)
+        <> map sfProvenance (scFees card)
