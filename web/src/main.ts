@@ -2,12 +2,13 @@ import "./style.css";
 import { api } from "./api";
 import { escapeHtml, formatVersion } from "./format-version";
 import { cardRefs, loadState, saveState } from "./state";
-import type { RuleTrace, Scenario } from "./types";
+import type { CardSummary, RuleTrace, Scenario } from "./types";
 import { renderCardDetail, renderCardList } from "./views/cards";
 import { renderComparison, renderTraceRows } from "./views/compare";
 import { renderRange1D, renderRange2D, renderRangeForm } from "./views/range";
 import { loadDefaultScenario, renderScenarioEditor } from "./views/scenario";
 import { renderOptimization } from "./views/strategy";
+import { mountPatternPage } from "./pattern-page";
 import {
   setCards,
   setCurrentBatches,
@@ -19,13 +20,13 @@ import {
 
 const app = document.querySelector<HTMLElement>("#app")!;
 const state = loadState();
-let allCards: { card_id: string; display_name: string }[] = [];
+let allCards: CardSummary[] = [];
 let lastComparison: import("./types").ComparisonResult | null = null;
 
 function shell(active: string, body: string, version: string): string {
   const link = (href: string, label: string, key: string) =>
     `<a href="${href}" class="${active === key ? "active" : ""}">${label}</a>`;
-  return `<header><h1>Card Benefit Analysis</h1><nav>${link("#/cards", "Cards", "cards")}${link("#/scenario", "Scenario", "scenario")}${link("#/compare", "Compare", "compare")}${link("#/range", "Range explorer", "range")}${link("#/strategy", "Strategy", "strategy")}</nav><span class="version">${escapeHtml(version)}</span></header><main>${body}</main>`;
+  return `<header><h1>Card Benefit Analysis</h1><nav>${link("#/pattern", "소비 패턴", "pattern")}${link("#/cards", "카드", "cards")}${link("#/scenario", "시나리오", "scenario")}${link("#/compare", "비교", "compare")}${link("#/range", "구간 탐색", "range")}${link("#/strategy", "전략", "strategy")}</nav><span class="version">${escapeHtml(version)}</span></header><main class="${active === "pattern" ? "wide" : ""}">${body}</main>`;
 }
 
 async function ensureScenario(): Promise<Scenario> {
@@ -42,7 +43,7 @@ async function ensureScenario(): Promise<Scenario> {
 }
 
 async function route(): Promise<void> {
-  const hash = location.hash || "#/scenario";
+  const hash = location.hash || "#/pattern";
   let version = "";
   try {
     version = formatVersion(await api.version());
@@ -51,7 +52,10 @@ async function route(): Promise<void> {
   }
   try {
     if (!allCards.length) allCards = await api.cards();
-    if (hash.startsWith("#/cards/")) {
+    if (hash === "#/pattern") {
+      app.innerHTML = shell("pattern", "", version);
+      await mountPatternPage(app.querySelector("main")!, state, allCards);
+    } else if (hash.startsWith("#/cards/")) {
       app.innerHTML = shell(
         "cards",
         await renderCardDetail(
@@ -92,7 +96,7 @@ async function route(): Promise<void> {
       );
       const o = await api.optimize(cardRefs(state, s.cards_owned), s);
       app.innerHTML = shell("strategy", renderOptimization(o), version);
-    } else {
+    } else if (hash === "#/scenario") {
       const s = await ensureScenario();
       app.innerHTML = shell(
         "scenario",
@@ -100,6 +104,9 @@ async function route(): Promise<void> {
         version,
       );
       bindScenario();
+    } else {
+      location.hash = "#/pattern";
+      return;
     }
   } catch (err) {
     app.innerHTML = shell(

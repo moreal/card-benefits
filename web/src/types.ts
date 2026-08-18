@@ -107,6 +107,10 @@ export interface Demand {
   display_name: string | null;
   recurrence: unknown;
   day_of_month: number;
+  /** Local approval time "HH:MM" (issuer zone); the engine defaults to 12:00. */
+  time_of_day?: string;
+  /** monday … sunday: purchases are moved to the nearest such date (decision 0016). */
+  weekday?: string | null;
   amount:
     | Money
     | { required_range: { min: Money; max: Money } }
@@ -175,6 +179,7 @@ export interface RuleTrace {
     final_reward: Money;
     raw_reward: Money;
     base_amount: Money;
+    pool_id?: string | null;
     pool_remaining_before: Money | null;
     selection: { position: number; limit: number } | null;
   };

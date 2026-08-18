@@ -61,10 +61,17 @@ tests). Highlights:
   points programmes with valuation, and amount-tiered rates (0009–0014)
 - card version history (`/cards/:id/versions`) and SQLite run persistence
   (`CARD_DB_PATH`, `/runs`) — decision 0015
+- a usage-pattern web page (default route `#/pattern`): adjust monthly
+  amounts, purchase counts and behaviour (21시 이후, 주말, 자동납부, SOL페이,
+  USD) per spend item and watch the five cards re-rank live, with a per-item ×
+  card benefit matrix (engine trace projection), a one-dimensional sensitivity
+  chart, and example patterns seeded from goldens G7/G10 — decision 0016,
+  experiment 0011
 - experiment log in docs/experiments/
 
 Run it: `cabal run card-api` (port 8080; set `CARD_DB_PATH=card-benefits.sqlite`
-to keep runs across restarts) and `cd web && npm run dev` (port 5173).
+to keep runs across restarts) and `cd web && npm run dev` (port 5173), then open
+http://localhost:5173/#/pattern.
 
 ## API
 

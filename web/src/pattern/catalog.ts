@@ -1,0 +1,543 @@
+/**
+ * Catalog for the usage-pattern editor: spend-item templates (what a household
+ * buys, expressed in the ledger vocabulary the card programs match on),
+ * example patterns seeded from the golden fixtures, and per-card presentation
+ * metadata. Nothing here computes money — the engine does that.
+ */
+import type { Assumption } from "../types";
+
+/** Behaviour toggles a template may offer. Each maps onto ledger facts. */
+export type Toggle = "night" | "weekend" | "autopay" | "solpay" | "usd";
+
+export const TOGGLE_LABELS: Record<Toggle, { label: string; title: string }> = {
+  night: {
+    label: "21시 이후 결제",
+    title: "승인 시각을 22:00로 둡니다 (Mr.Life Night 할인 21:00–09:00)",
+  },
+  weekend: {
+    label: "주말",
+    title: "각 결제를 가장 가까운 토요일로 옮깁니다 (주말 할인/적립 규칙)",
+  },
+  autopay: {
+    label: "자동납부",
+    title: "정기결제 자동납부 속성을 붙입니다 (Point Plan 자동납부 적립)",
+  },
+  solpay: {
+    label: "SOL페이",
+    title:
+      "결제 채널을 신한 SOL페이로 둡니다 (Point Plan 추가 적립·주말 배달앱)",
+  },
+  usd: {
+    label: "해외(USD) 결제",
+    title:
+      "국내 PG 원화 결제 대신 해외 USD 결제 대안을 기본으로 씁니다 (해외 수수료·해외 혜택 적용)",
+  },
+};
+
+export interface ItemTemplate {
+  kind: string;
+  group: string;
+  label: string;
+  /** Which card rules this item touches — shown as a hint, not used in math. */
+  hint: string;
+  merchant: string;
+  category?: string;
+  channel?: string;
+  attributes?: string[];
+  geography?: "domestic" | "overseas";
+  currency: "KRW" | "USD";
+  toggles: Toggle[];
+  defaultAmount: number;
+  defaultCount: number;
+  step: number;
+  max: number;
+  dayOfMonth: number;
+  /** Default approval time when the night toggle is off. */
+  timeOfDay?: string;
+}
+
+const KRW_STEP = 5000;
+
+export const TEMPLATES: ItemTemplate[] = [
+  // ── 생활 ────────────────────────────────────────────────────────────
+  {
+    kind: "living",
+    group: "생활",
+    label: "기타 생활비 (일반 국내 결제)",
+    hint: "Simple Plan 1% · Point Plan 건당 금액별 0.5~3% · Air One 1천원당 1마일 · 모든 카드의 전월 실적에 반영",
+    merchant: "general-living",
+    category: "general",
+    currency: "KRW",
+    toggles: [],
+    defaultAmount: 400000,
+    defaultCount: 10,
+    step: 10000,
+    max: 3000000,
+    dayOfMonth: 2,
+  },
+  {
+    kind: "convenience",
+    group: "생활",
+    label: "편의점",
+    hint: "Mr.Life TIME 10% (일 1회·월 5회, 건당 최대 1천원)",
+    merchant: "cu",
+    category: "convenience_store",
+    currency: "KRW",
+    toggles: [],
+    defaultAmount: 60000,
+    defaultCount: 12,
+    step: KRW_STEP,
+    max: 400000,
+    dayOfMonth: 1,
+  },
+  {
+    kind: "mart",
+    group: "생활",
+    label: "대형마트 (이마트·홈플러스·롯데마트)",
+    hint: "Mr.Life 주말 10% (일 1회, 건당 최대 5천원) — 주말 토글이 켜져야 적용",
+    merchant: "emart",
+    category: "grocery",
+    currency: "KRW",
+    toggles: ["weekend"],
+    defaultAmount: 200000,
+    defaultCount: 4,
+    step: KRW_STEP,
+    max: 1000000,
+    dayOfMonth: 1,
+  },
+  {
+    kind: "laundry",
+    group: "생활",
+    label: "세탁소",
+    hint: "Mr.Life TIME 10% (일 1회·월 5회, 건당 최대 1천원)",
+    merchant: "laundry-shop",
+    category: "laundry",
+    currency: "KRW",
+    toggles: [],
+    defaultAmount: 30000,
+    defaultCount: 2,
+    step: KRW_STEP,
+    max: 200000,
+    dayOfMonth: 9,
+  },
+  // ── 쇼핑 ────────────────────────────────────────────────────────────
+  {
+    kind: "online-shopping",
+    group: "쇼핑",
+    label: "온라인 쇼핑 (쿠팡·G마켓·11번가 등)",
+    hint: "국민행복 온라인몰 5% (월 2회, 건당 최대 5천원) · Mr.Life Night 10% (21시 이후, 일 1회·월 10회) · Point Plan 건당 금액별 적립",
+    merchant: "coupang",
+    currency: "KRW",
+    toggles: ["night"],
+    defaultAmount: 150000,
+    defaultCount: 4,
+    step: KRW_STEP,
+    max: 1500000,
+    dayOfMonth: 3,
+  },
+  {
+    kind: "bookstore",
+    group: "쇼핑",
+    label: "인터넷서점 (YES24·알라딘·교보문고)",
+    hint: "국민행복 교육 10% (월 2회, 건당 최대 5천원)",
+    merchant: "yes24",
+    currency: "KRW",
+    toggles: [],
+    defaultAmount: 30000,
+    defaultCount: 1,
+    step: KRW_STEP,
+    max: 300000,
+    dayOfMonth: 15,
+  },
+  // ── 외식·배달 ─────────────────────────────────────────────────────
+  {
+    kind: "dining",
+    group: "외식·배달",
+    label: "외식 (음식점)",
+    hint: "Point Plan 주말 외식 1천P (건당 2만원↑, 일 1회) · Mr.Life Night 식음료 10% (21시 이후)",
+    merchant: "restaurant",
+    category: "restaurant",
+    currency: "KRW",
+    toggles: ["weekend", "night"],
+    defaultAmount: 200000,
+    defaultCount: 6,
+    step: KRW_STEP,
+    max: 1500000,
+    dayOfMonth: 1,
+    timeOfDay: "12:30",
+  },
+  {
+    kind: "delivery",
+    group: "외식·배달",
+    label: "배달앱 (배달의민족·요기요)",
+    hint: "국민행복 밀딜리버리 10% (앱 내 카드결제, 월 2회) · Point Plan 주말 배달앱 1천P (SOL페이 결제 시)",
+    merchant: "baemin",
+    attributes: ["in_app_payment"],
+    currency: "KRW",
+    toggles: ["weekend", "solpay"],
+    defaultAmount: 80000,
+    defaultCount: 4,
+    step: KRW_STEP,
+    max: 600000,
+    dayOfMonth: 2,
+    timeOfDay: "19:00",
+  },
+  // ── 구독·고정비 ───────────────────────────────────────────────────
+  {
+    kind: "ott",
+    group: "구독·고정비",
+    label: "OTT 구독 (넷플릭스·유튜브 프리미엄)",
+    hint: "국민행복 OTT 50% (월 1회, 최대 5천원; 공식 사이트 정기결제)",
+    merchant: "netflix",
+    attributes: ["recurring"],
+    currency: "KRW",
+    toggles: [],
+    defaultAmount: 17000,
+    defaultCount: 1,
+    step: 1000,
+    max: 60000,
+    dayOfMonth: 5,
+  },
+  {
+    kind: "membership",
+    group: "구독·고정비",
+    label: "온라인 멤버십 (쿠팡와우·네이버플러스)",
+    hint: "국민행복 월회비 3천원 할인 (월 1회)",
+    merchant: "coupang-wow",
+    currency: "KRW",
+    toggles: [],
+    defaultAmount: 7890,
+    defaultCount: 1,
+    step: 1000,
+    max: 30000,
+    dayOfMonth: 6,
+  },
+  {
+    kind: "ai-subscription",
+    group: "구독·고정비",
+    label: "AI 구독 (ChatGPT·Claude 등)",
+    hint: "원화(국내 PG) 결제면 국내 혜택, 해외 USD 결제면 해외 혜택 + 해외 수수료 — 결제 통화에 따라 승자가 바뀔 수 있음 (골든 G7)",
+    merchant: "openai",
+    attributes: ["recurring"],
+    currency: "KRW",
+    toggles: ["usd"],
+    defaultAmount: 30000,
+    defaultCount: 1,
+    step: 1000,
+    max: 600000,
+    dayOfMonth: 4,
+  },
+  {
+    kind: "telecom",
+    group: "구독·고정비",
+    label: "통신요금",
+    hint: "Mr.Life 월납요금 10% (일 1회, 건당 최대 5천원) · Point Plan 자동납부 2만원당 1천P (자동납부 토글) — Point Plan 일상 적립에서는 제외",
+    merchant: "skt",
+    category: "telecom",
+    currency: "KRW",
+    toggles: ["autopay"],
+    defaultAmount: 65000,
+    defaultCount: 1,
+    step: 1000,
+    max: 300000,
+    dayOfMonth: 25,
+  },
+  {
+    kind: "electricity",
+    group: "구독·고정비",
+    label: "전기요금",
+    hint: "Mr.Life 월납요금 10% · Point Plan 자동납부 2만원당 1천P — Air One 기본적립·Point Plan 일상 적립에서는 제외",
+    merchant: "kepco",
+    category: "electricity",
+    currency: "KRW",
+    toggles: ["autopay"],
+    defaultAmount: 40000,
+    defaultCount: 1,
+    step: 1000,
+    max: 300000,
+    dayOfMonth: 20,
+  },
+  {
+    kind: "gas",
+    group: "구독·고정비",
+    label: "도시가스",
+    hint: "Mr.Life 월납요금 10% · Point Plan 자동납부 2만원당 1천P — Air One 기본적립·Point Plan 일상 적립에서는 제외",
+    merchant: "city-gas",
+    category: "city_gas",
+    currency: "KRW",
+    toggles: ["autopay"],
+    defaultAmount: 30000,
+    defaultCount: 1,
+    step: 1000,
+    max: 300000,
+    dayOfMonth: 22,
+  },
+  // ── 의료·교육 ─────────────────────────────────────────────────────
+  {
+    kind: "hospital",
+    group: "의료·교육",
+    label: "병원",
+    hint: "국민행복 5% (병원/약국 통합 월 2회, 건당 최대 5천원) · Mr.Life TIME 10% (건당 최대 1천원)",
+    merchant: "seoul-clinic",
+    category: "hospital",
+    currency: "KRW",
+    toggles: [],
+    defaultAmount: 40000,
+    defaultCount: 2,
+    step: KRW_STEP,
+    max: 500000,
+    dayOfMonth: 6,
+  },
+  {
+    kind: "pharmacy",
+    group: "의료·교육",
+    label: "약국",
+    hint: "국민행복 5% · Mr.Life TIME 10% · Simple Plan 1%와 Point Plan 적립에서는 제외",
+    merchant: "pharmacy",
+    category: "pharmacy",
+    currency: "KRW",
+    toggles: [],
+    defaultAmount: 20000,
+    defaultCount: 2,
+    step: 1000,
+    max: 300000,
+    dayOfMonth: 7,
+  },
+  {
+    kind: "academy",
+    group: "의료·교육",
+    label: "학원·교육",
+    hint: "국민행복 교육 10% (월 2회, 건당 최대 5천원) · Point Plan 실적 제외",
+    merchant: "academy",
+    category: "academy",
+    currency: "KRW",
+    toggles: [],
+    defaultAmount: 300000,
+    defaultCount: 1,
+    step: 10000,
+    max: 2000000,
+    dayOfMonth: 5,
+  },
+  // ── 교통 ────────────────────────────────────────────────────────────
+  {
+    kind: "taxi",
+    group: "교통",
+    label: "택시",
+    hint: "Mr.Life Night 10% (21시 이후, 일 1회·월 10회, 건당 최대 1천원) · Air One 기본적립 제외",
+    merchant: "kakao-taxi",
+    category: "taxi",
+    currency: "KRW",
+    toggles: ["night"],
+    defaultAmount: 40000,
+    defaultCount: 4,
+    step: KRW_STEP,
+    max: 400000,
+    dayOfMonth: 4,
+  },
+  // ── 해외·여행 ─────────────────────────────────────────────────────
+  {
+    kind: "overseas",
+    group: "해외·여행",
+    label: "해외 결제 (직구·여행·해외 구독, USD)",
+    hint: "Simple Plan 2% · Point Plan 1% · Air One 1천원당 +1마일(월 2천) + 1%P · 모든 카드에 브랜드 수수료 1~1.4% + 해외서비스 0.18%",
+    merchant: "overseas-merchant",
+    geography: "overseas",
+    currency: "USD",
+    toggles: [],
+    defaultAmount: 100,
+    defaultCount: 2,
+    step: 10,
+    max: 3000,
+    dayOfMonth: 3,
+  },
+  {
+    kind: "airline",
+    group: "해외·여행",
+    label: "국내 항공권·면세점",
+    hint: "Air One 추가 1천원당 1마일 (월 2천 마일) — 전월 실적 50만원 이상",
+    merchant: "korean-air",
+    category: "airline",
+    currency: "KRW",
+    toggles: [],
+    defaultAmount: 300000,
+    defaultCount: 1,
+    step: 10000,
+    max: 3000000,
+    dayOfMonth: 12,
+  },
+];
+
+export const TEMPLATE_BY_KIND: Record<string, ItemTemplate> =
+  Object.fromEntries(TEMPLATES.map((t) => [t.kind, t]));
+
+export const GROUPS = [...new Set(TEMPLATES.map((t) => t.group))];
+
+/** One line of an example pattern. */
+export interface PresetItem {
+  kind: string;
+  amount: number;
+  count?: number;
+  toggles?: Toggle[];
+  /** Overrides the template's default day (used to mirror fixtures). */
+  dayOfMonth?: number;
+}
+
+export interface Preset {
+  id: string;
+  name: string;
+  description: string;
+  /** Golden / fixture this example is taken from, if any. */
+  source?: string;
+  items: PresetItem[];
+  months?: number;
+  feeMode?: "acquisition" | "existing_portfolio";
+}
+
+export const PRESETS: Preset[] = [
+  {
+    id: "ai-household",
+    name: "AI 구독 가구",
+    description:
+      "생활비 15만 · Claude $200(해외) · ChatGPT 30만(원화) · 병원 2회 · 넷플릭스 · 쿠팡와우 · 쿠팡 생필품 12만(4회). ChatGPT를 USD로 바꾸면 승자가 바뀝니다.",
+    source: "fixtures/scenarios/motivating-ai-household.yaml · 골든 G7",
+    items: [
+      { kind: "living", amount: 150000, count: 1, dayOfMonth: 10 },
+      { kind: "overseas", amount: 200, count: 1, dayOfMonth: 3 },
+      { kind: "ai-subscription", amount: 300000, count: 1, dayOfMonth: 4 },
+      { kind: "hospital", amount: 40000, count: 2, dayOfMonth: 6 },
+      { kind: "ott", amount: 7000, count: 1, dayOfMonth: 5 },
+      { kind: "membership", amount: 7890, count: 1, dayOfMonth: 6 },
+      { kind: "online-shopping", amount: 120000, count: 4, dayOfMonth: 8 },
+    ],
+  },
+  {
+    id: "night-owl",
+    name: "1인 가구 · 야간형",
+    description:
+      "퇴근 후 21시 이후 온라인 쇼핑·택시·야식, 편의점 잦은 이용, 통신요금 자동납부. Mr.Life의 Night/TIME 할인이 실제로 얼마나 나오는지 봅니다.",
+    items: [
+      { kind: "living", amount: 300000, count: 8 },
+      { kind: "convenience", amount: 60000, count: 12 },
+      { kind: "online-shopping", amount: 200000, count: 6, toggles: ["night"] },
+      { kind: "taxi", amount: 40000, count: 4, toggles: ["night"] },
+      { kind: "dining", amount: 150000, count: 4, toggles: ["night"] },
+      { kind: "telecom", amount: 60000, count: 1, toggles: ["autopay"] },
+      { kind: "ott", amount: 17000, count: 1 },
+    ],
+  },
+  {
+    id: "weekend-family",
+    name: "주말 외식·장보기 가족",
+    description:
+      "주말 마트 장보기와 외식, SOL페이 주말 배달, 병원·약국, 공과금 자동납부. Point Plan 주말 외식 적립과 Mr.Life 주말 마트 할인이 겨룹니다.",
+    items: [
+      { kind: "living", amount: 500000, count: 10 },
+      { kind: "mart", amount: 300000, count: 4, toggles: ["weekend"] },
+      { kind: "dining", amount: 300000, count: 5, toggles: ["weekend"] },
+      {
+        kind: "delivery",
+        amount: 100000,
+        count: 4,
+        toggles: ["weekend", "solpay"],
+      },
+      { kind: "hospital", amount: 30000, count: 2 },
+      { kind: "pharmacy", amount: 20000, count: 2 },
+      { kind: "telecom", amount: 90000, count: 1, toggles: ["autopay"] },
+      { kind: "electricity", amount: 50000, count: 1, toggles: ["autopay"] },
+      { kind: "gas", amount: 40000, count: 1, toggles: ["autopay"] },
+      { kind: "ott", amount: 17000, count: 1 },
+    ],
+  },
+  {
+    id: "traveler",
+    name: "해외 결제·여행 많음",
+    description:
+      "해외 직구·여행·해외 구독 월 $500, 국내 항공권, 큰 생활비. 마일 가치 가정에 따라 Air One이 유리해지는지, 해외 수수료가 혜택을 얼마나 깎는지 봅니다.",
+    items: [
+      { kind: "living", amount: 800000, count: 12 },
+      { kind: "overseas", amount: 500, count: 3 },
+      { kind: "airline", amount: 300000, count: 1 },
+      { kind: "dining", amount: 200000, count: 4 },
+      { kind: "online-shopping", amount: 150000, count: 3 },
+    ],
+  },
+  {
+    id: "tier-edge",
+    name: "실적 경계선 (월 29만원)",
+    description:
+      "생활비 25만 + 쿠팡 4만(4회): 국민행복 첫 실적 구간(30만원)에 1만원 모자라 통합할인한도가 0이 됩니다. 생활비를 1만원만 올려 보세요.",
+    source: "fixtures/scenarios/tier-edge-below-300k.yaml · 골든 G10",
+    items: [
+      { kind: "living", amount: 250000, count: 1, dayOfMonth: 10 },
+      { kind: "online-shopping", amount: 40000, count: 4, dayOfMonth: 8 },
+    ],
+    feeMode: "existing_portfolio",
+  },
+];
+
+/** Presentation + assumption metadata per catalog card. */
+export interface CardMeta {
+  short: string;
+  color: string;
+  /** Assumptions sent for unresolved values, given the current settings. */
+  assumptions: (settings: { mileValue: number }) => Assumption[];
+  note?: string;
+}
+
+export const CARD_META: Record<string, CardMeta> = {
+  "shinhan-happy": {
+    short: "국민행복",
+    color: "#d97706",
+    assumptions: () => [],
+  },
+  "shinhan-simple-plan": {
+    short: "Simple Plan",
+    color: "#2563eb",
+    assumptions: () => [],
+  },
+  "shinhan-mrlife": {
+    short: "Mr.Life",
+    color: "#059669",
+    assumptions: () => [],
+  },
+  "shinhan-point-plan": {
+    short: "Point Plan",
+    color: "#7c3aed",
+    assumptions: () => [
+      {
+        path: "benefits.weekend-dining.limits.eligible_transactions.calendar_day.selection",
+        value: "chronological",
+        note: "가정: 하루 여러 건 중 첫 건 (약관이 선택 기준을 명시하지 않음)",
+      },
+      {
+        path: "benefits.weekend-dining.limits.eligible_transactions.calendar_month.selection",
+        value: "chronological",
+        note: "가정: 월 여러 건 중 앞선 건들 (약관이 선택 기준을 명시하지 않음)",
+      },
+    ],
+    note: "주말 외식 적립의 선택 기준은 약관에 없어 '시간순'으로 가정",
+  },
+  "shinhan-air-one": {
+    short: "Air One",
+    color: "#db2777",
+    assumptions: (s) => [
+      {
+        path: "card.points.kal-miles.value_per_point",
+        value: { KRW: s.mileValue },
+        note: "사용자 가정: 대한항공 1마일의 원화 가치",
+      },
+    ],
+    note: "마일 가치는 사용자 가정 (아래 '조건'에서 조절)",
+  },
+};
+
+export const DEFAULT_CARDS = Object.keys(CARD_META);
+
+export function cardShort(cardId: string, fallback?: string): string {
+  return CARD_META[cardId]?.short ?? fallback ?? cardId;
+}
+
+export function cardColor(cardId: string | null): string {
+  if (!cardId) return "var(--tie)";
+  return CARD_META[cardId]?.color ?? "#888";
+}
