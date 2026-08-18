@@ -1,0 +1,118 @@
+# Example Surface DSL document used by parser/validator tests.
+# It is not a real card; values are illustrative.
+dsl_version: 1
+
+card:
+  id: example-online
+  display_name: Example Online Card
+  billing_currency: KRW
+  timezone: "+09:00"
+  date_basis: occurred_date
+  benefit_stacking: exclusive_first_rewarded
+  reversal_policy:
+    same_period: restore_original_period
+
+sources:
+  - id: example-terms
+    url: https://example.invalid/terms
+    fetched_at: 2026-08-18T00:00:00Z
+    content_hash: sha256:0000000000000000000000000000000000000000000000000000000000000000
+    snapshot_path: fixtures/sources/example/terms.html
+    content_type: text/html
+
+merchant_groups:
+  - id: major-online-malls
+    members: [coupang, ssg, lotteon, elevenst, gmarket]
+    provenance:
+      - source_id: example-terms
+        locator: "benefits > online-mall > merchants"
+        status: verified
+
+spend_metrics:
+  - id: previous-month-eligible-spend
+    window: previous_calendar_month
+    domestic_date_basis: occurred_date
+    overseas_date_basis: settled_date
+    exclude:
+      any_of:
+        - category: taxes
+        - category: insurance
+    refund_policy: remove_from_original_period
+    provenance:
+      - source_id: example-terms
+        locator: "notes > previous month spend"
+        status: verified
+
+benefit_pools:
+  - id: integrated-discount
+    period: calendar_month
+    capacity:
+      tiered:
+        metric: previous-month-eligible-spend
+        tiers:
+          - min_inclusive: { KRW: 300000 }
+            max_exclusive: { KRW: 600000 }
+            value: { KRW: 10000 }
+          - min_inclusive: { KRW: 600000 }
+            max_exclusive: { KRW: 1000000 }
+            value: { KRW: 20000 }
+          - min_inclusive: { KRW: 1000000 }
+            value: { KRW: 40000 }
+    allocation: by_transaction_chronology
+    provenance:
+      - source_id: example-terms
+        locator: "integrated limit table"
+        status: verified
+
+benefits:
+  - id: online-shopping
+    display_name: Online mall 5%
+    when:
+      all_of:
+        - merchant_group: major-online-malls
+        - channel: direct_card
+    reward:
+      percentage_off: 0.05
+    limits:
+      per_transaction_reward: { KRW: 5000 }
+      eligible_transactions:
+        period: calendar_month
+        max_count: 2
+        selection: chronological
+    consumes_pool: integrated-discount
+    provenance:
+      - source_id: example-terms
+        locator: "benefits > online-mall"
+        status: verified
+
+  - id: membership
+    when:
+      merchant: coupang-wow
+    reward:
+      fixed_discount: { KRW: 3000 }
+    limits:
+      eligible_transactions:
+        period: calendar_month
+        max_count: 1
+        selection: chronological
+    consumes_pool: integrated-discount
+    provenance:
+      - source_id: example-terms
+        locator: "benefits > membership"
+        status: verified
+
+fees:
+  - id: annual-fee
+    kind: annual_fee
+    amount: { KRW: 10000 }
+    provenance:
+      - source_id: example-terms
+        locator: "annual fee"
+        status: verified
+
+unmodeled_clauses:
+  - id: new-member-grace
+    summary: "New members receive the lowest tier for the registration month + 1 regardless of spend."
+    provenance:
+      - source_id: example-terms
+        locator: "notes > new member"

@@ -1,7 +1,7 @@
 -- | Public entry point of the typed credit-card benefit engine.
 --
--- Re-exports the domain primitives. Higher layers (Surface DSL, compiler,
--- evaluator) are added in later phases (see ARCHITECTURE.md §42).
+-- Re-exports the domain primitives and the Surface DSL layer. The compiler
+-- and evaluator are added in later phases (see ARCHITECTURE.md §42).
 module CardEngine
   ( module CardEngine.Version
   , module CardEngine.Types.Ids
@@ -11,8 +11,18 @@ module CardEngine
   , module CardEngine.Types.Ledger
   , module CardEngine.Types.Predicate
   , module CardEngine.Types.Provenance
+  , module CardEngine.Surface.Json
+  , module CardEngine.Surface.Types
+  , module CardEngine.Surface.Parse
+  , module CardEngine.Surface.Validate
+  , module CardEngine.Compile.Error
   ) where
 
+import CardEngine.Compile.Error
+import CardEngine.Surface.Json
+import CardEngine.Surface.Parse
+import CardEngine.Surface.Types
+import CardEngine.Surface.Validate
 import CardEngine.Types.Ids
 import CardEngine.Types.Ledger
 import CardEngine.Types.Money

@@ -20,12 +20,21 @@ common shared
     StrictData
   build-depends:
     base >=4.16 && <5
+  ghc-options:
+    -Wall -Wcompat -Widentities -Wincomplete-record-updates
+    -Wincomplete-uni-patterns -Wpartial-fields -Wredundant-constraints
+    -Wunused-packages
 
 library
   import:           shared
   hs-source-dirs:   src
   exposed-modules:
     CardEngine
+    CardEngine.Compile.Error
+    CardEngine.Surface.Json
+    CardEngine.Surface.Parse
+    CardEngine.Surface.Types
+    CardEngine.Surface.Validate
     CardEngine.Types.Ids
     CardEngine.Types.Ledger
     CardEngine.Types.Money
@@ -36,10 +45,12 @@ library
     CardEngine.Version
   build-depends:
     aeson >=2.1,
+    bytestring >=0.11,
     containers >=0.6,
     scientific >=0.3,
     text >=2.0,
-    time >=1.12
+    time >=1.12,
+    yaml >=0.11
 
 test-suite spec
   import:           shared
@@ -47,19 +58,24 @@ test-suite spec
   hs-source-dirs:   test
   main-is:          Spec.hs
   other-modules:
+    CardEngine.Surface.ParseSpec
     CardEngine.Types.LedgerSpec
     CardEngine.Types.MoneySpec
     CardEngine.Types.PredicateSpec
     CardEngine.Types.TimeSpec
     CardEngine.Types.TransactionSpec
     CardEngine.VersionSpec
+    TestUtil
   build-depends:
     aeson,
     bytestring,
     card-engine,
     containers,
+    directory,
+    filepath,
     hspec >=2.10,
+    text,
     time
   build-tool-depends:
     hspec-discover:hspec-discover
-  ghc-options:      -threaded -rtsopts -with-rtsopts=-N
+  ghc-options:      -threaded -rtsopts -with-rtsopts=-N -Wno-incomplete-uni-patterns
