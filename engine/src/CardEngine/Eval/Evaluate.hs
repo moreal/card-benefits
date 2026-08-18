@@ -110,9 +110,9 @@ checkSupported p = do
   mapM_ ruleOk (cpRules p)
   mapM_ poolOk (Map.elems (cpPools p))
   where
-    ruleOk r = case brCountLimit r of
-      Just cl | clSelection cl /= Chronological -> Left (UnsupportedSelectionPolicy (brId r) (clSelection cl))
-      _ -> Right ()
+    ruleOk r = case [cl | cl <- brCountLimits r, clSelection cl /= Chronological] of
+      (cl : _) -> Left (UnsupportedSelectionPolicy (brId r) (clSelection cl))
+      [] -> Right ()
     poolOk pool = case bpAllocation pool of
       ByRulePriority _ -> Left (UnsupportedAllocationPolicy (bpId pool))
       ByTransactionChronology -> Right ()
@@ -136,6 +136,8 @@ data PeriodState = PeriodState
   , psPoolCapacity :: Map PoolId Integer
   , psPoolRemaining :: Map PoolId Integer
   , psRuleCount :: Map RuleId Int
+  , psRuleDayCount :: Map (RuleId, Day) Int
+  -- ^ Daily counts, keyed by rule and local day.
   , psRuleTotal :: Map RuleId Integer
   , psGross :: Integer
   , psDiscount :: Integer
@@ -183,6 +185,7 @@ openPeriod ctx month = do
       , psPoolCapacity = capacities
       , psPoolRemaining = capacities
       , psRuleCount = Map.empty
+      , psRuleDayCount = Map.empty
       , psRuleTotal = Map.empty
       , psGross = 0
       , psDiscount = 0
@@ -310,11 +313,19 @@ applyRules ctx t ps0 = go ps0 Nothing [] [] (cpRules p)
         let value = maybe (zeroMoney cur) mtValue (Map.lookup mid (psMetrics ps))
          in if moneyMinorUnits value < moneyMinorUnits threshold then Just (GateNotMet mid value threshold) else Nothing
 
-    countOutcome ps rule = case brCountLimit rule of
-      Nothing -> Nothing
-      Just cl ->
-        let used = Map.findWithDefault 0 (brId rule) (psRuleCount ps)
-         in if used >= clMaxCount cl then Just (CountExhausted (SelectionTrace (clSelection cl) (used + 1) (clMaxCount cl))) else Nothing
+    -- the transaction's local day under the card's date basis (period bucketing)
+    txDay = maybe (localDayOf (cpTimezone p) (txOccurredAt t)) (localDayOf (cpTimezone p)) (dateFor (cpDateBasis p) t)
+
+    usedFor ps rule cl = case clPeriod cl of
+      CalendarMonth -> Map.findWithDefault 0 (brId rule) (psRuleCount ps)
+      CalendarDay -> Map.findWithDefault 0 (brId rule, txDay) (psRuleDayCount ps)
+
+    selectionTraces ps rule = [SelectionTrace (clSelection cl) (usedFor ps rule cl + 1) (clMaxCount cl) (clPeriod cl) | cl <- brCountLimits rule]
+
+    countOutcome ps rule =
+      case [st | (cl, st) <- zip (brCountLimits rule) (selectionTraces ps rule), usedFor ps rule cl >= clMaxCount cl] of
+        (st : _) -> Just (CountExhausted st)
+        [] -> Nothing
 
     reward ps rule =
       let base = moneyMinorUnits (txBilledAmount t)
@@ -329,8 +340,12 @@ applyRules ctx t ps0 = go ps0 Nothing [] [] (cpRules p)
           afterPeriod = maybe afterTx (min afterTx) periodRemaining
           poolRemaining = fmap (\pid -> Map.findWithDefault 0 pid (psPoolRemaining ps)) (brPool rule)
           final = maybe afterPeriod (min afterPeriod) poolRemaining
-          used = Map.findWithDefault 0 (brId rule) (psRuleCount ps)
-          selection = fmap (\cl -> SelectionTrace (clSelection cl) (used + 1) (clMaxCount cl)) (brCountLimit rule)
+          selections = selectionTraces ps rule
+          selection = case [st | st <- selections, stPeriod st == CalendarMonth] of
+            (st : _) -> Just st
+            [] -> case selections of
+              (st : _) -> Just st
+              [] -> Nothing
           detail =
             RewardDetail
               { rdKind = rewardKind (brReward rule)
@@ -346,6 +361,7 @@ applyRules ctx t ps0 = go ps0 Nothing [] [] (cpRules p)
               , rdPoolConsumed = fmap (const (Money cur final)) (brPool rule)
               , rdFinalReward = Money cur final
               , rdSelection = selection
+              , rdSelections = selections
               }
        in if final > 0
             then
@@ -353,6 +369,7 @@ applyRules ctx t ps0 = go ps0 Nothing [] [] (cpRules p)
               , ps
                   { psPoolRemaining = maybe (psPoolRemaining ps) (\pid -> Map.adjust (subtract final) pid (psPoolRemaining ps)) (brPool rule)
                   , psRuleCount = Map.insertWith (+) (brId rule) 1 (psRuleCount ps)
+                  , psRuleDayCount = Map.insertWith (+) (brId rule, txDay) 1 (psRuleDayCount ps)
                   , psRuleTotal = Map.insertWith (+) (brId rule) final (psRuleTotal ps)
                   , psGross = psGross ps + final
                   , psDiscount = psDiscount ps + (if rewardKind (brReward rule) == Discount then final else 0)

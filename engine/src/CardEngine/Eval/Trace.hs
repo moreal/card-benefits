@@ -20,7 +20,7 @@ import CardEngine.Core.Program (AppliedAssumption, Reward, RewardKind)
 import CardEngine.Surface.Types (ReversalHandling, SelectionPolicy)
 import CardEngine.Types.Ids
 import CardEngine.Types.Money (Money)
-import CardEngine.Types.Time (MonthKey)
+import CardEngine.Types.Time (MonthKey, Period)
 import Data.Aeson (ToJSON (..), Value (..), object, (.=))
 import Data.Aeson.Key (Key)
 import Data.Aeson.KeyMap qualified as KM
@@ -68,11 +68,12 @@ data SelectionTrace = SelectionTrace
   , stPosition :: Int
   -- ^ 1-based position among rewarded transactions of this rule in the period.
   , stLimit :: Int
+  , stPeriod :: Period
   }
   deriving stock (Eq, Show)
 
 instance ToJSON SelectionTrace where
-  toJSON s = object ["policy" .= stPolicy s, "position" .= stPosition s, "limit" .= stLimit s]
+  toJSON s = object ["policy" .= stPolicy s, "position" .= stPosition s, "limit" .= stLimit s, "period" .= stPeriod s]
 
 data ZeroReason
   = -- | The reward formula itself yields nothing (zero base, or a
@@ -102,6 +103,9 @@ data RewardDetail = RewardDetail
   , rdPoolConsumed :: Maybe Money
   , rdFinalReward :: Money
   , rdSelection :: Maybe SelectionTrace
+  -- ^ The monthly count limit's position (kept for readers of the
+  -- documented trace shape); all limits are in 'rdSelections'.
+  , rdSelections :: [SelectionTrace]
   }
   deriving stock (Eq, Show)
 
@@ -121,6 +125,7 @@ instance ToJSON RewardDetail where
       , "pool_consumed" .= rdPoolConsumed d
       , "final_reward" .= rdFinalReward d
       , "selection" .= rdSelection d
+      , "selections" .= rdSelections d
       ]
 
 data RuleOutcome

@@ -201,18 +201,24 @@ instance FromJSON DateBasis where
     String "settled_date" -> pure SettledDate
     v -> typeMismatch "DateBasis (occurred_date | posted_date | settled_date)" v
 
--- | Period over which limits and pools reset. Only calendar months are
--- modelled so far; adding e.g. calendar years is a DSL extension.
-data Period = CalendarMonth
+-- | Period over which limits and pools reset. Pools are monthly; count and
+-- reward limits may also be daily ("일 1회"). Calendar years are a future
+-- extension.
+data Period
+  = CalendarMonth
+  | CalendarDay
   deriving stock (Eq, Ord, Show, Enum, Bounded)
 
 instance ToJSON Period where
-  toJSON CalendarMonth = "calendar_month"
+  toJSON = \case
+    CalendarMonth -> "calendar_month"
+    CalendarDay -> "calendar_day"
 
 instance FromJSON Period where
   parseJSON = \case
     String "calendar_month" -> pure CalendarMonth
-    v -> typeMismatch "Period (calendar_month)" v
+    String "calendar_day" -> pure CalendarDay
+    v -> typeMismatch "Period (calendar_month | calendar_day)" v
 
 -- | Window of a spend metric relative to the period being evaluated.
 data Window

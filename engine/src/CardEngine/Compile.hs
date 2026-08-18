@@ -348,7 +348,7 @@ compileRule ctx card b =
       <$> (resolve ctx (p /. "reward") (sbReward b) `andThen` compileReward ctx (p /. "reward"))
       <*> (resolveMaybe ctx lp1 (slPerTransactionReward =<< lim) `andThen` checkCap lp1)
       <*> periodCap
-      <*> countLimit
+      <*> countLimits
       <*> gate
   where
     p = SpecPath ["benefits", unRuleId (sbId b)]
@@ -367,17 +367,19 @@ compileRule ctx card b =
          in resolve ctx path (spcMax c) `andThen` \m ->
               checks (currencyErrors ctx path [m] <> negativeErrors path [m]) (pure (Just (PeriodCap (spcPeriod c) m)))
 
-    countLimit :: V (Maybe CountLimit, Applied)
-    countLimit = case slEligibleTransactions =<< lim of
-      Nothing -> pure (Nothing, [])
-      Just c ->
-        let base = p /. "limits" /. "eligible_transactions"
-            -- an unresolved date basis is already reported as unresolved_source_value
-            -- (or resolved by an assumption); only a missing field is this error
-            dateBasisKnown = case cmDateBasis (scCard card) of
-              Just _ -> True
-              Nothing -> False
-         in (\(n, a1) (sel, a2) -> (Just (CountLimit (sclPeriod c) n sel), a1 <> a2))
+    countLimits :: V ([CountLimit], Applied)
+    countLimits =
+      let cls = maybe [] slEligibleTransactions lim
+          base = p /. "limits" /. "eligible_transactions"
+          -- an unresolved date basis is already reported as unresolved_source_value
+          -- (or resolved by an assumption); only a missing field is this error
+          dateBasisKnown = case cmDateBasis (scCard card) of
+            Just _ -> True
+            Nothing -> False
+          periods = map sclPeriod cls
+          dupErrs = [mkError base (DuplicateCountLimitPeriod (T.pack (show per))) | (i, per) <- zip [0 :: Int ..] periods, per `elem` take i periods]
+          one c =
+            (\(n, a1) (sel, a2) -> (CountLimit (sclPeriod c) n sel, a1 <> a2))
               <$> (resolve ctx (base /. "max_count") (sclMaxCount c) `andThen` \n -> checks [mkError (base /. "max_count") (NonPositiveCount n) | n <= 0] (pure n))
               <*> ( case sclSelection c of
                       Nothing -> failV (base /. "selection") MissingSelectionPolicy
@@ -385,6 +387,7 @@ compileRule ctx card b =
                         resolve ctx (base /. "selection") selR `andThen` \sel ->
                           checks [mkError (base /. "selection") MissingDateBasisForChronologicalRule | sel == Chronological, not dateBasisKnown] (pure sel)
                   )
+       in checks dupErrs ((\xs -> (map fst xs, concatMap snd xs)) <$> traverse one cls)
 
     gate :: V (Maybe Gate, Applied)
     gate = case sbRequires b of
@@ -402,7 +405,7 @@ compileRule ctx card b =
           , brRounding = maybe RoundDown id (sbRounding b)
           , brPerTransactionCap = perTx
           , brPeriodCap = pcap
-          , brCountLimit = cl
+          , brCountLimits = cl
           , brGate = g
           , brPool = sbConsumesPool b
           , brProvenance = sbProvenance b

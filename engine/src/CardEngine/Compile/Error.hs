@@ -79,6 +79,7 @@ data CompileErrorKind
   | NonPositiveCount Int
   | InvalidTiers TierProblem
   | MissingSelectionPolicy
+  | DuplicateCountLimitPeriod Text
   | MissingDateBasisForChronologicalRule
   | MissingMetricDateBasis
   | ConflictingMetricDateBasis
@@ -108,6 +109,7 @@ errorCode = \case
   NonPositiveCount{} -> "non_positive_count"
   InvalidTiers{} -> "invalid_tiers"
   MissingSelectionPolicy -> "missing_selection_policy"
+  DuplicateCountLimitPeriod{} -> "duplicate_count_limit_period"
   MissingDateBasisForChronologicalRule -> "missing_date_basis_for_chronological_rule"
   MissingMetricDateBasis -> "missing_metric_date_basis"
   ConflictingMetricDateBasis -> "conflicting_metric_date_basis"
@@ -134,6 +136,7 @@ errorMessage = \case
   NonPositiveCount c -> "count must be positive: " <> tshow c
   InvalidTiers p -> "invalid tiers: " <> tshow p
   MissingSelectionPolicy -> "a transaction-count limit requires an explicit selection policy"
+  DuplicateCountLimitPeriod per -> "several count limits use the same period " <> per
   MissingDateBasisForChronologicalRule -> "chronological selection requires the card's date_basis to be known"
   MissingMetricDateBasis -> "spend metric needs date_basis or both domestic_date_basis and overseas_date_basis"
   ConflictingMetricDateBasis -> "spend metric must use either date_basis or the domestic/overseas pair, not both"

@@ -142,8 +142,11 @@ collectUnresolved c =
        in u (p /. "reward") (Just (sbReward b))
             <> u (p /. "limits" /. "per_transaction_reward") (slPerTransactionReward =<< lim)
             <> u (p /. "limits" /. "per_period_reward" /. "max") (spcMax <$> (slPerPeriodReward =<< lim))
-            <> u (p /. "limits" /. "eligible_transactions" /. "max_count") (sclMaxCount <$> (slEligibleTransactions =<< lim))
-            <> u (p /. "limits" /. "eligible_transactions" /. "selection") (sclSelection =<< (slEligibleTransactions =<< lim))
+            <> concat
+              [ u (p /. "limits" /. "eligible_transactions" /. "max_count") (Just (sclMaxCount cl))
+                  <> u (p /. "limits" /. "eligible_transactions" /. "selection") (sclSelection cl)
+              | cl <- maybe [] slEligibleTransactions lim
+              ]
             <> u (p /. "requires" /. "metric_at_least" /. "amount") ((\(RequireMetricAtLeast _ a) -> a) <$> sbRequires b)
     feeLevel f =
       let p = SpecPath ["fees", unFeeId (sfId f)]

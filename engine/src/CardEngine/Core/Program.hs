@@ -237,7 +237,9 @@ data BenefitRule = BenefitRule
   , brRounding :: Rounding
   , brPerTransactionCap :: Maybe Money
   , brPeriodCap :: Maybe PeriodCap
-  , brCountLimit :: Maybe CountLimit
+  , brCountLimits :: [CountLimit]
+  -- ^ Zero or more count limits over different periods (e.g. daily and
+  -- monthly). Every limit must have room for a transaction to be rewarded.
   , brGate :: Maybe Gate
   , brPool :: Maybe PoolId
   , brProvenance :: [Provenance]
@@ -254,7 +256,7 @@ instance ToJSON BenefitRule where
       , "rounding" .= brRounding r
       , "per_transaction_cap" .= brPerTransactionCap r
       , "period_cap" .= brPeriodCap r
-      , "count_limit" .= brCountLimit r
+      , "count_limits" .= brCountLimits r
       , "gate" .= brGate r
       , "pool" .= brPool r
       , "provenance" .= brProvenance r

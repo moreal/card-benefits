@@ -5,7 +5,7 @@
 module CardEngine.Eval.StatefulSpec (spec) where
 
 import CardEngine.Compile
-import CardEngine.Compile.Error (SpecPath (..))
+import CardEngine.Compile.Error (CompileError (..), CompileErrorKind (..), SpecPath (..))
 import CardEngine.Core.Program
 import CardEngine.Eval.Environment
 import CardEngine.Eval.Error
@@ -19,6 +19,7 @@ import CardEngine.Types.Money
 import CardEngine.Types.Time
 import CardEngine.Types.Transaction (TransactionGeography (..))
 import Data.Aeson (Value (..))
+import Data.ByteString.Char8 qualified as BS8
 import Data.Map.Strict qualified as Map
 import EvalTestUtil
 import Test.Hspec
@@ -72,6 +73,7 @@ prevSpend n = (mkEnv (2025, 3) (2025, 3)){envMetricOverrides = Map.singleton (Me
 
 spec :: Spec
 spec = describe "CardEngine.Eval stateful semantics" $ do
+  dailySpec
   describe "count limits (chronological)" $ do
     it "rewards the first N eligible transactions by date, breaking ties by id" $ do
       let p = programFromYaml pooledCard
@@ -86,7 +88,7 @@ spec = describe "CardEngine.Eval stateful semantics" $ do
                   ]
               )
       rewardedAmounts e `shouldBe` [(TransactionId "a-earlier-id", RuleId "a", krw 2000), (TransactionId "z-later-id", RuleId "a", krw 1000)]
-      outcomeFor "third" "a" e `shouldBe` Just (CountExhausted (SelectionTrace Chronological 3 2))
+      outcomeFor "third" "a" e `shouldBe` Just (CountExhausted (SelectionTrace Chronological 3 2 CalendarMonth))
     it "resets counts at the period boundary" $ do
       let p = programFromYaml pooledCard
           env = (mkEnv (2025, 3) (2025, 4)){envMetricOverrides = Map.singleton (MetricId "prev") (Map.fromList [(MonthKey 2025 2, krw 700000), (MonthKey 2025 3, krw 700000)])}
@@ -119,7 +121,7 @@ spec = describe "CardEngine.Eval stateful semantics" $ do
                   ]
               )
       map (\(_, _, m) -> m) (rewardedAmounts e) `shouldBe` map krw [3000, 5000, 5000, 3000, 3000, 1000]
-      outcomeFor "a3" "a" e `shouldBe` Just (CountExhausted (SelectionTrace Chronological 3 2))
+      outcomeFor "a3" "a" e `shouldBe` Just (CountExhausted (SelectionTrace Chronological 3 2 CalendarMonth))
       map psPools (evPeriods e) `shouldBe` [[PoolUsage (PoolId "pool") (krw 20000) (krw 20000)]]
 
   describe "spend metrics" $ do
@@ -223,3 +225,56 @@ spec = describe "CardEngine.Eval stateful semantics" $ do
           e = evalOk p (ledgerOf [PurchasePosted (purchaseAt "t" "2025-03-01T10:00:00+09:00" 10000)])
       [aaPath a | AssumptionApplied a <- evTrace e] `shouldBe` [selPath]
       map aaPath (emAssumptions (evMeta e)) `shouldBe` [selPath]
+
+-- Phase 14 extension A: daily count limits and several limits per rule
+-- (Mr.Life: "일 1회 / 월 5회").
+dailySpec :: Spec
+dailySpec = describe "daily and combined count limits" $ do
+  let card =
+        simpleCardHeader
+          <> [ "benefits:"
+             , "  - id: cvs"
+             , "    when: {category: convenience_store}"
+             , "    reward: {percentage_off: 0.10}"
+             , "    limits:"
+             , "      per_transaction_reward: {KRW: 1000}"
+             , "      eligible_transactions:"
+             , "        - {period: calendar_day, max_count: 1, selection: chronological}"
+             , "        - {period: calendar_month, max_count: 5, selection: chronological}"
+             ]
+      p = programFromYaml card
+      cvs ident when amt = PurchasePosted (purchaseWith (setCategory "convenience_store") ident when "cu" amt)
+  it "rewards at most one purchase per local day and five per month" $ do
+    let e =
+          evalOkWith
+            (mkEnv (2025, 3) (2025, 3))
+            p
+            ( ledgerOf
+                [ cvs "d1a" "2025-03-01T09:00:00+09:00" 5000
+                , cvs "d1b" "2025-03-01T20:00:00+09:00" 5000 -- second of the day: denied
+                , cvs "d2" "2025-03-02T09:00:00+09:00" 5000
+                , cvs "d3" "2025-03-03T09:00:00+09:00" 5000
+                , cvs "d4" "2025-03-04T09:00:00+09:00" 5000
+                , cvs "d5" "2025-03-05T09:00:00+09:00" 5000
+                , cvs "d6" "2025-03-06T09:00:00+09:00" 5000 -- sixth day: monthly limit
+                ]
+            )
+    map (\(t, _, _) -> t) (rewardedAmounts e) `shouldBe` map TransactionId ["d1a", "d2", "d3", "d4", "d5"]
+    outcomeFor "d1b" "cvs" e `shouldBe` Just (CountExhausted (SelectionTrace Chronological 2 1 CalendarDay))
+    outcomeFor "d6" "cvs" e `shouldBe` Just (CountExhausted (SelectionTrace Chronological 6 5 CalendarMonth))
+  it "uses the issuer's local day (KST) for the daily limit" $ do
+    -- 14:00Z and 15:30Z on 03-01 are 23:00 and 00:30 KST: different days
+    let e = evalOkWith (mkEnv (2025, 3) (2025, 3)) p (ledgerOf [cvs "a" "2025-03-01T14:00:00Z" 5000, cvs "b" "2025-03-01T15:30:00Z" 5000])
+    length (rewardedAmounts e) `shouldBe` 2
+  it "reports both limits' positions on rewarded transactions" $ do
+    let e = evalOkWith (mkEnv (2025, 3) (2025, 3)) p (ledgerOf [cvs "a" "2025-03-01T09:00:00+09:00" 5000])
+    case outcomeFor "a" "cvs" e of
+      Just (Rewarded d) -> do
+        map stPeriod (rdSelections d) `shouldBe` [CalendarDay, CalendarMonth]
+        fmap stPeriod (rdSelection d) `shouldBe` Just CalendarMonth
+      other -> expectationFailure (show other)
+  it "rejects two limits over the same period at compile time" $ do
+    let bad = simpleCardHeader <> ["benefits:", "  - id: r", "    when: {merchant: shop}", "    reward: {percentage_off: 0.1}", "    limits: {eligible_transactions: [{period: calendar_month, max_count: 1, selection: chronological}, {period: calendar_month, max_count: 2, selection: chronological}]}"]
+    case compileYaml defaultCompileOptions (BS8.pack (unlines bad)) of
+      Left errs -> map ceKind errs `shouldBe` [DuplicateCountLimitPeriod "CalendarMonth"]
+      Right _ -> expectationFailure "compiled"

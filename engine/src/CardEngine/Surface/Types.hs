@@ -444,23 +444,32 @@ instance ToJSON SurfacePeriodCap where
 data SurfaceLimits = SurfaceLimits
   { slPerTransactionReward :: Maybe (Resolved Money)
   , slPerPeriodReward :: Maybe SurfacePeriodCap
-  , slEligibleTransactions :: Maybe SurfaceCountLimit
+  , slEligibleTransactions :: [SurfaceCountLimit]
+  -- ^ One or several count limits (e.g. "일 1회, 월 5회"): a single object or a list.
   }
   deriving stock (Eq, Show)
 
 instance FromJSON SurfaceLimits where
-  parseJSON = strictObject "limits" ["per_transaction_reward", "per_period_reward", "eligible_transactions"] $ \o ->
+  parseJSON = strictObject "limits" ["per_transaction_reward", "per_period_reward", "eligible_transactions"] $ \o -> do
+    et <- optField o "eligible_transactions"
+    limits <- case et of
+      Nothing -> pure []
+      Just v@(Object _) -> (: []) <$> parseJSON v
+      Just v@(Array _) -> parseJSON v
+      Just v -> typeMismatch "eligible_transactions (object or list)" v
     SurfaceLimits
       <$> optResolvedField o "per_transaction_reward"
       <*> optField o "per_period_reward"
-      <*> optField o "eligible_transactions"
+      <*> pure limits
 
 instance ToJSON SurfaceLimits where
   toJSON l =
     object
       [ "per_transaction_reward" .= slPerTransactionReward l
       , "per_period_reward" .= slPerPeriodReward l
-      , "eligible_transactions" .= slEligibleTransactions l
+      , "eligible_transactions" .= case slEligibleTransactions l of
+          [single] -> toJSON single
+          many -> toJSON many
       ]
 
 -- | Gate on a spend metric (e.g. previous-month spend >= 300,000).
