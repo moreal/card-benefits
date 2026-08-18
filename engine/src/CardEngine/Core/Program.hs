@@ -55,6 +55,7 @@ import Data.Aeson (ToJSON (..), Value, object, (.=))
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Text (Text)
+import Data.Time (Day)
 
 -- | Identifies exactly which semantics produced a result (ARCHITECTURE.md §25, §48).
 data ProgramVersion = ProgramVersion
@@ -65,6 +66,8 @@ data ProgramVersion = ProgramVersion
   , pvSpecHash :: Text
   -- ^ SHA-256 of the canonical JSON of the Surface spec this program was
   -- compiled from; doubles as the card program version.
+  , pvEffectiveFrom :: Maybe Day
+  , pvEffectiveUntil :: Maybe Day
   }
   deriving stock (Eq, Show)
 
@@ -76,6 +79,8 @@ instance ToJSON ProgramVersion where
       , "core_semantics_version" .= pvCoreSemanticsVersion v
       , "source_snapshot_ids" .= pvSourceSnapshotIds v
       , "card_program_version" .= pvSpecHash v
+      , "effective_from" .= pvEffectiveFrom v
+      , "effective_until" .= pvEffectiveUntil v
       ]
 
 -- | 'Nothing' = the source does not specify; such reversals are refused at

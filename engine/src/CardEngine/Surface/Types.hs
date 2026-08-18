@@ -45,6 +45,7 @@ import Data.Aeson.Key qualified as Key
 import Data.Aeson.KeyMap qualified as KM
 import Data.Aeson.Types (typeMismatch)
 import Data.Text (Text)
+import Data.Time (Day)
 
 -- ---------------------------------------------------------------------------
 -- Card
@@ -164,6 +165,9 @@ data CardMeta = CardMeta
   , cmReversalPolicy :: Maybe SurfaceReversalPolicy
   , cmPoints :: [SurfacePoints]
   -- ^ Point / mileage programmes the card can earn into.
+  , cmEffectiveFrom :: Maybe Day
+  -- ^ Terms validity window of this program version (ARCHITECTURE.md §25).
+  , cmEffectiveUntil :: Maybe Day
   , cmProvenance :: [Provenance]
   }
   deriving stock (Eq, Show)
@@ -172,7 +176,7 @@ instance FromJSON CardMeta where
   parseJSON =
     strictObject
       "card"
-      ["id", "display_name", "issuer", "billing_currency", "timezone", "date_basis", "benefit_stacking", "reversal_policy", "points", "provenance"]
+      ["id", "display_name", "issuer", "billing_currency", "timezone", "date_basis", "benefit_stacking", "reversal_policy", "points", "effective_from", "effective_until", "provenance"]
       $ \o ->
         CardMeta
           <$> field o "id"
@@ -184,6 +188,8 @@ instance FromJSON CardMeta where
           <*> optResolvedField o "benefit_stacking"
           <*> optField o "reversal_policy"
           <*> listField o "points"
+          <*> optField o "effective_from"
+          <*> optField o "effective_until"
           <*> listField o "provenance"
 
 instance ToJSON CardMeta where
@@ -198,6 +204,8 @@ instance ToJSON CardMeta where
       , "benefit_stacking" .= cmBenefitStacking m
       , "reversal_policy" .= cmReversalPolicy m
       , "points" .= cmPoints m
+      , "effective_from" .= cmEffectiveFrom m
+      , "effective_until" .= cmEffectiveUntil m
       , "provenance" .= cmProvenance m
       ]
 

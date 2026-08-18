@@ -17,6 +17,7 @@ import Data.ByteString.Char8 qualified as BS8
 import Data.Map.Strict qualified as Map
 import Data.Text qualified as T
 import Data.Text.Encoding (encodeUtf8)
+import Data.Time (fromGregorian)
 import Test.Hspec
 import TestUtil
 
@@ -85,6 +86,13 @@ spec = describe "CardEngine.Compile" $ do
       pvSpecHash (cpVersion p1) `shouldBe` pvSpecHash (cpVersion p2)
       let Right other = compileLines [] header
       pvSpecHash (cpVersion other) `shouldNotBe` pvSpecHash (cpVersion p1)
+    it "carries the effective terms window into the program version" $ do
+      let Right p = compileLines [] (header <> ["  effective_from: 2026-01-01", "  effective_until: 2026-12-31"])
+          Right open = compileLines [] header
+      pvEffectiveFrom (cpVersion p) `shouldBe` Just (fromGregorian 2026 1 1)
+      pvEffectiveUntil (cpVersion p) `shouldBe` Just (fromGregorian 2026 12 31)
+      pvEffectiveFrom (cpVersion open) `shouldBe` Nothing
+      pvSpecHash (cpVersion p) `shouldNotBe` pvSpecHash (cpVersion open)
     it "serialises the core program to JSON" $ do
       card <- loadSurfaceFixture "cards/examples/minimal-online-shopping.yaml"
       let Right p = compile defaultCompileOptions card

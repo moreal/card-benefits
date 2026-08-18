@@ -211,6 +211,8 @@ compileWith ctx card =
                     , pvCoreSemanticsVersion = coreSemanticsVersion
                     , pvSourceSnapshotIds = [srcId s | s <- scSources card, isJust (srcContentHash s)]
                     , pvSpecHash = specHash card
+                    , pvEffectiveFrom = cmEffectiveFrom meta
+                    , pvEffectiveUntil = cmEffectiveUntil meta
                     }
               }
        in (program, applied)
