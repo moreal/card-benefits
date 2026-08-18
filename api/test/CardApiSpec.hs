@@ -62,6 +62,14 @@ spec = do
       liftIO $ do
         let Just (Object o) = decode (simpleBody r)
         KM.lookup "status" o `shouldBe` Just (String "evaluated")
+    it "compares catalog cards on one ledger" $ do
+      r <- postJson "/compare" "{\"cards\":[\"shinhan-happy\",\"shinhan-simple-plan\"],\"mode\":\"verified\",\"environment\":{\"analysis_period\":{\"from\":\"2025-03\",\"to\":\"2025-03\"},\"fee_mode\":\"existing_portfolio\",\"metric_overrides\":{\"previous-month-eligible-spend\":{\"2025-02\":{\"KRW\":800000}}}},\"ledger\":{\"ledger_version\":1,\"events\":[{\"type\":\"purchase\",\"transaction\":{\"id\":\"t1\",\"occurred_at\":\"2025-03-05T10:00:00+09:00\",\"merchant\":\"coupang\",\"billed_amount\":{\"KRW\":100000}}}]}}"
+      liftIO $ do
+        let Just (Object o) = decode (simpleBody r)
+        KM.lookup "status" o `shouldBe` Just (String "compared")
+        case KM.lookup "comparison" o of
+          Just (Object c) -> KM.lookup "winner" c `shouldBe` Just (String "shinhan-happy")
+          other -> expectationFailure (show other)
     it "refuses verified-mode evaluation of an unverified inline card" $ do
       r <- postJson "/evaluate" "{\"spec_yaml\":\"dsl_version: 1\\ncard:\\n  id: t\\n  display_name: T\\nbenefits:\\n  - id: b\\n    when: {merchant: x}\\n    reward: {percentage_off: 0.05}\\n\",\"mode\":\"verified\",\"environment\":{\"analysis_period\":{\"from\":\"2025-03\",\"to\":\"2025-03\"}},\"ledger\":{\"ledger_version\":1,\"events\":[]}}"
       liftIO $ do

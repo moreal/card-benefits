@@ -10,9 +10,11 @@ module CardApi
   , versionInfo
   , CompileRequest (..)
   , EvaluateRequest (..)
+  , CompareRequest (..)
   ) where
 
 import CardApi.Catalog
+import CardEngine.Compare (ComparisonEnvironment (..), ComparisonMode (..), compareCards)
 import CardEngine.Compile (Assumption, CompileOptions (..), compile)
 import CardEngine.Compile.Error (CompileError, CompileErrorKind (..), SpecPath (..), mkError)
 import CardEngine.Core.Program (CoreProgram (..))
@@ -105,6 +107,37 @@ instance FromJSON EvaluateRequest where
       <*> o .:? "environment" .!= defaultEnvironment
       <*> o .:? "mode" .!= ExploratoryMode
 
+-- | One card in a comparison: a catalog id or an inline spec.
+data CardRef = CardRef
+  { cfCardId :: Maybe CardId
+  , cfSpec :: Maybe Value
+  , cfSpecYaml :: Maybe Text
+  , cfAssumptions :: [Assumption]
+  }
+
+instance FromJSON CardRef where
+  parseJSON v = case v of
+    String cid -> pure (CardRef (Just (CardId cid)) Nothing Nothing [])
+    _ -> flip (withObject "CardRef") v $ \o ->
+      CardRef <$> o .:? "card_id" <*> o .:? "spec" <*> o .:? "spec_yaml" <*> o .:? "assumptions" .!= []
+
+-- | @POST /compare@ body: cards (ids or inline specs), a ledger, an optional
+-- environment, and the mode.
+data CompareRequest = CompareRequest
+  { cpqCards :: [CardRef]
+  , cpqLedger :: Ledger
+  , cpqEnvironment :: EvalEnvironment
+  , cpqMode :: ComparisonMode
+  }
+
+instance FromJSON CompareRequest where
+  parseJSON = withObject "CompareRequest" $ \o ->
+    CompareRequest
+      <$> o .: "cards"
+      <*> o .: "ledger"
+      <*> o .:? "environment" .!= defaultEnvironment
+      <*> o .:? "mode" .!= CompareExploratory
+
 -- | Application without a card catalog (inline specs only).
 app :: Application
 app = appWithCatalog emptyCatalog
@@ -122,6 +155,7 @@ route catalog method path body
   | path == ["cards", "compile"] = onlyPost compileHandler
   | ["cards", cid] <- path = onlyGet (cardDetail (CardId cid))
   | path == ["evaluate"] = onlyPost evaluateHandler
+  | path == ["compare"] = onlyPost compareHandler
   | otherwise = json status404 (object ["error" .= ("not_found" :: Text)])
   where
     onlyGet ok
@@ -193,13 +227,35 @@ route catalog method path body
                         ]
                     )
 
-    resolveProgram er = case (erCardId er, erSpec er, erSpecYaml er) of
+    compareHandler = case eitherDecode' body of
+      Left err -> badRequest err
+      Right cq -> case traverse resolveRef (cpqCards cq) of
+        Left errs -> compileFailure errs
+        Right programs ->
+          case compareCards (ComparisonEnvironment (cpqEnvironment cq) (cpqMode cq)) programs (cpqLedger cq) of
+            Left cmpErr -> json status422 (object ["status" .= ("failed" :: Text), "error" .= cmpErr, "engine" .= versionInfo])
+            Right result ->
+              json
+                status200
+                ( object
+                    [ "status" .= ("compared" :: Text)
+                    , "comparison" .= result
+                    , "card_program_versions" .= [object ["card_id" .= cpCardId p, "version" .= cpVersion p] | p <- programs]
+                    , "engine" .= versionInfo
+                    ]
+                )
+
+    resolveRef ref = resolveProgramFrom (cfCardId ref) (cfSpec ref) (cfSpecYaml ref) (cfAssumptions ref)
+
+    resolveProgram er = resolveProgramFrom (erCardId er) (erSpec er) (erSpecYaml er) (erAssumptions er)
+
+    resolveProgramFrom cardId spec specYaml assumptions = case (cardId, spec, specYaml) of
       (Just cid, Nothing, Nothing) -> case lookupCard cid catalog of
         Nothing -> Left [mkError (SpecPath ["card_id"]) (SurfaceParseError ("unknown card " <> unCardId cid))]
         Just e
-          | null (erAssumptions er) -> ceProgram e
-          | otherwise -> compile (CompileOptions (erAssumptions er)) (ceSurface e)
-      (Nothing, s, y) -> either (Left . pure) (compile (CompileOptions (erAssumptions er))) (loadSpec s y)
+          | null assumptions -> ceProgram e
+          | otherwise -> compile (CompileOptions assumptions) (ceSurface e)
+      (Nothing, s, y) -> either (Left . pure) (compile (CompileOptions assumptions)) (loadSpec s y)
       _ -> Left [mkError (SpecPath []) (SurfaceParseError "use either card_id or an inline spec, not both")]
 
     badRequest err = json status400 (object ["error" .= ("invalid_request" :: Text), "message" .= err])

@@ -30,6 +30,7 @@ library
   hs-source-dirs:   src
   exposed-modules:
     CardEngine
+    CardEngine.Compare
     CardEngine.Compile
     CardEngine.Compile.Error
     CardEngine.Core.Expr
@@ -41,6 +42,7 @@ library
     CardEngine.Eval.Normalize
     CardEngine.Eval.Result
     CardEngine.Eval.Trace
+    CardEngine.Explain
     CardEngine.Provenance.Verify
     CardEngine.Surface.Json
     CardEngine.Surface.Parse
@@ -71,6 +73,7 @@ test-suite spec
   hs-source-dirs:   test
   main-is:          Spec.hs
   other-modules:
+    CardEngine.CompareSpec
     CardEngine.CompileSpec
     CardEngine.Eval.BasicSpec
     CardEngine.Eval.FxSpec
