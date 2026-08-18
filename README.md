@@ -26,7 +26,9 @@ Dependency direction: `web → api → engine`; `extractor → Surface DSL schem
 
 ## Development
 
-Requirements: GHC 9.12, cabal 3.14, Node 22, Python 3.11+ (extractor, stdlib only).
+Requirements: GHC 9.12, cabal 3.14, Node 22 with corepack (the web app pins
+Yarn 4 via `packageManager`; run `corepack enable` once), Python 3.11+
+(extractor, stdlib only).
 
 ```sh
 make build         # cabal build all
@@ -40,7 +42,7 @@ Individual pieces:
 ```sh
 cabal test card-engine --test-show-details=direct
 cabal run card-api                 # http://127.0.0.1:8080/version
-cd web && npm install && npm run dev
+cd web && yarn install && yarn dev   # Yarn 4, nodeLinker: pnpm
 ```
 
 ## Status
@@ -70,7 +72,7 @@ tests). Highlights:
 - experiment log in docs/experiments/
 
 Run it: `cabal run card-api` (port 8080; set `CARD_DB_PATH=card-benefits.sqlite`
-to keep runs across restarts) and `cd web && npm run dev` (port 5173), then open
+to keep runs across restarts) and `cd web && yarn dev` (port 5173), then open
 http://localhost:5173/#/pattern.
 
 ## API

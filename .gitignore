@@ -9,10 +9,17 @@ dist-newstyle/
 cabal.project.local
 cabal.project.local~
 
-# Node
+# Node (web/ uses Yarn 4 with nodeLinker: pnpm)
 node_modules/
 web/dist/
 web/coverage/
+web/.yarn/*
+!web/.yarn/patches
+!web/.yarn/plugins
+!web/.yarn/releases
+!web/.yarn/sdks
+!web/.yarn/versions
+web/.pnp.*
 
 # Editors / OS
 .DS_Store
