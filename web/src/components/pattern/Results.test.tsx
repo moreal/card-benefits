@@ -107,6 +107,41 @@ describe("Results", () => {
     ).toBe("boom");
   });
 
+  it("names the stale reason and keeps the chart under it", () => {
+    const snapshot = {
+      itemId: "living",
+      itemLabel: "기타 생활비",
+      amountAtRun: 200000,
+      result: range,
+    };
+    const changed = mount({
+      sensitivity: { status: "stale", snapshot, reason: "changed" },
+    });
+    expect(
+      changed.container.querySelector(".sens-notice")?.textContent,
+    ).toContain("패턴이 바뀌었습니다");
+    expect(
+      changed.container.querySelector(".sens-result.stale"),
+    ).not.toBeNull();
+    fireEvent.click(screen.getByText("다시 보기"));
+    expect(changed.onRun).toHaveBeenCalledWith("living");
+    cleanup();
+    const beyond = mount({
+      sensitivity: { status: "stale", snapshot, reason: "range" },
+    });
+    expect(
+      beyond.container.querySelector(".sens-notice")?.textContent,
+    ).toContain("분석 범위(0원–400,000원) 밖입니다");
+    cleanup();
+    const gone = mount({
+      sensitivity: { status: "stale", snapshot, reason: "gone" },
+    });
+    expect(gone.container.querySelector(".sens-notice")?.textContent).toContain(
+      "‘기타 생활비’ 항목이 패턴에서 빠졌습니다",
+    );
+    expect(gone.container.querySelector(".sens-notice button")).toBeNull();
+  });
+
   it("explains an empty result instead of a blank panel", () => {
     const { container } = mount({ results: null });
     expect(container.textContent).toContain("비교할 것이 아직 없습니다");
