@@ -45,8 +45,11 @@ describe("SensitivityChart", () => {
     expect(approxWon(7500)).toBe("약 8,000원");
     expect(approxRange(1100000, 1150000)).toBe("약 110만~115만원");
     expect(approxRange(3243750, 3244000)).toBe("약 324만원");
-    expect(transitionAt(1100000, 1150000)).toBe("약 110만~115만원 사이에서");
-    expect(transitionAt(121000, 124750)).toBe("약 12만원 근처에서");
+    expect(transitionAt(1100000, 1150000)).toEqual([
+      "약 110만~115만원",
+      "사이에서",
+    ]);
+    expect(transitionAt(121000, 124750)).toEqual(["약 12만원", "근처에서"]);
     expect(boundLabel(3243750, 0)).toBe("324만");
     expect(boundLabel(621250, 1)).toBe("62.1만");
     expect(boundLabel(1100000, 0)).toBe("110만");
@@ -73,6 +76,11 @@ describe("SensitivityChart", () => {
     expect(container.querySelector(".sens-conclusion")?.textContent).toBe(
       "0원에서는 Mr.Life, 약 110만~115만원 사이에서 Air One 쪽으로, 약 235만~240만원 사이에서 Point Plan 쪽으로, 약 324만~333만원 사이에서 다시 Air One 쪽으로 승자가 바뀝니다.",
     );
+    expect(
+      [...container.querySelectorAll(".sens-conclusion .keep")].map(
+        (k) => k.textContent,
+      ),
+    ).toEqual(["약 110만~115만원", "약 235만~240만원", "약 324만~333만원"]);
     const rows = [...container.querySelectorAll(".sens-table tbody tr")];
     expect(rows.filter((r) => r.classList.contains("tie")).length).toBe(3);
     expect(rows[1]?.textContent).toContain("전환 구간");

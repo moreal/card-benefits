@@ -29,13 +29,15 @@ export function approxRange(a: number, b: number): string {
   if (lo === hi) return lo;
   return `${lo.replace(/원$/, "")}~${hi.replace(/^약 /, "")}`;
 }
-/** Where a transition happens, as a phrase: a band ("약 110만~115만원
- * 사이에서"), or a point when the band rounds to one value ("약 12만원
- * 근처에서"). */
-export function transitionAt(a: number, b: number): string {
+/** Where a transition happens: the amount (kept on one line when rendered)
+ * and the word after it — a band ("약 110만~115만원" + "사이에서"), or a
+ * point when the band rounds to one value ("약 12만원" + "근처에서"). */
+export function transitionAt(a: number, b: number): [string, string] {
   const r = approxRange(a, b);
-  return r.includes("~") ? `${r} 사이에서` : `${r} 근처에서`;
+  return [r, r.includes("~") ? "사이에서" : "근처에서"];
 }
+/** A sentence as text runs; `keep` runs never break across lines. */
+export type Run = string | { keep: string };
 /** Table boundaries in the axis unit: 만원 once the sweep reaches 100,000원
  * ("110만"; one decimal below a 1,000,000원 sweep, where bands are narrow:
  * "62.1만"), else won. */
@@ -177,11 +179,11 @@ export function SensitivityChart(props: {
   /** One-sentence answer to the section's question, before the chart. Tie
    * bands between two winners read as the transition ("약 110만~115만원
    * 사이에서 …"), boundaries are rounded, and a winner that comes back is
-   * "다시". */
-  const conclusion = () => {
+   * "다시". Amounts stay on one line so "약" is never orphaned. */
+  const conclusion = (): Run[] => {
     const ivs = props.result.intervals;
     const first = ivs[0]?.winner ?? null;
-    const changes: string[] = [];
+    const changes: Run[][] = [];
     const seen = new Set<string | null>([first]);
     let last: string | null = first;
     let tie: { from: number; to: number } | null = null;
@@ -191,12 +193,15 @@ export function SensitivityChart(props: {
         return;
       }
       if (iv.winner !== last) {
-        const at =
+        const [amount, after] =
           tie && last !== null
             ? transitionAt(tie.from, tie.to)
-            : `${approxWon(moneyAmount(iv.from))}부터`;
+            : [approxWon(moneyAmount(iv.from)), "부터"];
         const again = seen.has(iv.winner) ? "다시 " : "";
-        changes.push(`${at} ${again}${cardShort(iv.winner)} 쪽으로`);
+        changes.push([
+          { keep: amount },
+          ` ${after} ${again}${cardShort(iv.winner)} 쪽으로`,
+        ]);
         seen.add(iv.winner);
       }
       last = iv.winner;
@@ -205,13 +210,25 @@ export function SensitivityChart(props: {
     if (changes.length === 0) {
       const ties = ivs.some((iv) => iv.winner === null);
       const only = ivs.find((iv) => iv.winner !== null)?.winner ?? null;
-      return `${won(lo())}부터 ${won(hi())}까지 어디서든 ${winnerLabel(only)}${ties && only ? " (일부 구간은 동률에 가까움)" : ""} — 이 항목만으로는 승자가 바뀌지 않습니다.`;
+      return [
+        `${won(lo())}부터 ${won(hi())}까지 어디서든 ${winnerLabel(only)}${ties && only ? " (일부 구간은 동률에 가까움)" : ""} — 이 항목만으로는 승자가 바뀌지 않습니다.`,
+      ];
     }
-    return `${won(lo())}에서는 ${winnerLabel(first)}, ${changes.join(", ")} 승자가 바뀝니다.`;
+    return [
+      `${won(lo())}에서는 ${winnerLabel(first)}`,
+      ...changes.flatMap((c) => [", ", ...c]),
+      " 승자가 바뀝니다.",
+    ];
   };
   return (
     <>
-      <p class="sens-conclusion">{conclusion()}</p>
+      <p class="sens-conclusion">
+        <For each={conclusion()}>
+          {(run) =>
+            typeof run === "string" ? run : <span class="keep">{run.keep}</span>
+          }
+        </For>
+      </p>
       <p class="muted">
         <b>{props.itemLabel}</b>의 월 사용액을 {won(lo())}부터 {won(hi())}까지
         바꿀 때의 카드별 월 환산 순가치. 다른 항목은 그대로 (그 외 월 지출{" "}

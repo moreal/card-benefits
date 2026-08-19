@@ -1746,6 +1746,14 @@ svg text {
 .sens-table tr.tie td {
   color: var(--muted);
 }
+/* The bounds column hugs its content so the header sits over the values. */
+.sens-table td:first-child,
+.sens-table th:first-child {
+  width: 1%;
+}
+.keep {
+  white-space: nowrap;
+}
 @media (max-width: 480px) {
   /* Three columns on one line at 360px: tighter cells, no header aside. */
   .sens-table td,
