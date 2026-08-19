@@ -34,15 +34,17 @@ export function pct(n: number): string {
 }
 
 /** Korean particle for a name: picked by the final consonant of the last
- * Hangul syllable, looking past a trailing parenthetical or punctuation
- * ("기타 생활비 (일반 국내 결제)" → 는); "이(가)" when there is no Hangul to go
- * by (e.g. "Air One"). */
+ * Hangul syllable before any trailing parenthetical (which is not read
+ * aloud: "배달앱 (배달의민족·요기요)" → 은) or punctuation; "이(가)" when there
+ * is no Hangul to go by (e.g. "Air One"). */
 export function josa(
   word: string,
   withFinal: string,
   withoutFinal: string,
 ): string {
-  const base = word.replace(/[^\uac00-\ud7a3]+$/, "");
+  const base = word
+    .replace(/\s*\([^()]*\)\s*$/, "")
+    .replace(/[^\uac00-\ud7a3]+$/, "");
   const last = base.charCodeAt(base.length - 1);
   if (last >= 0xac00 && last <= 0xd7a3)
     return (last - 0xac00) % 28 === 0 ? withoutFinal : withFinal;

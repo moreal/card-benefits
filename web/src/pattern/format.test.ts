@@ -20,6 +20,8 @@ describe("pattern formatting", () => {
     expect(josa("국민행복", "이", "가")).toBe("이");
     expect(josa("Point Plan", "이", "가")).toBe("이(가)");
     expect(josa("온라인 쇼핑 (쿠팡·G마켓·11번가 등)", "은", "는")).toBe("은");
+    expect(josa("배달앱 (배달의민족·요기요)", "은", "는")).toBe("은");
+    expect(josa("기타 생활비 (일반 국내 결제)", "은", "는")).toBe("는");
     expect(josa("카드", "이", "가")).toBe("가");
   });
   it("translates the engine's shape note", () => {

@@ -4,7 +4,9 @@ import { afterEach, describe, expect, it } from "vitest";
 import {
   approxRange,
   approxWon,
+  boundLabel,
   SensitivityChart,
+  transitionAt,
 } from "~/components/pattern/SensitivityChart";
 import { range } from "~/test/results-fixture";
 import type { RangeResult } from "~/types";
@@ -43,6 +45,13 @@ describe("SensitivityChart", () => {
     expect(approxWon(7500)).toBe("약 8,000원");
     expect(approxRange(1100000, 1150000)).toBe("약 110만~115만원");
     expect(approxRange(3243750, 3244000)).toBe("약 324만원");
+    expect(transitionAt(1100000, 1150000)).toBe("약 110만~115만원 사이에서");
+    expect(transitionAt(121000, 124750)).toBe("약 12만원 근처에서");
+    expect(boundLabel(3243750, 0)).toBe("324만");
+    expect(boundLabel(621250, 1)).toBe("62.1만");
+    expect(boundLabel(1100000, 0)).toBe("110만");
+    expect(boundLabel(0, 0)).toBe("0");
+    expect(boundLabel(62500, null)).toBe("62,500원");
   });
 
   it("folds tie bands into transitions in the conclusion", () => {
@@ -67,7 +76,30 @@ describe("SensitivityChart", () => {
     const rows = [...container.querySelectorAll(".sens-table tbody tr")];
     expect(rows.filter((r) => r.classList.contains("tie")).length).toBe(3);
     expect(rows[1]?.textContent).toContain("전환 구간");
+    expect(rows[1]?.querySelectorAll("td")[0]?.textContent).toBe(
+      "110만~115만원",
+    );
+    expect(rows[5]?.querySelectorAll("td")[0]?.textContent).toBe(
+      "324만~333만원",
+    );
     expect(rows[1]?.querySelectorAll("td")[2]?.textContent).toBe("—");
+  });
+
+  it("calls a tie between the same winner a close race, not a transition", () => {
+    const { container } = mount({
+      ...range,
+      intervals: [
+        band(0, 150000, "shinhan-happy"),
+        band(150000, 160000, null),
+        band(160000, 400000, "shinhan-happy"),
+      ],
+    });
+    expect(container.querySelector(".sens-conclusion")?.textContent).toContain(
+      "어디서든 국민행복 (일부 구간은 동률에 가까움)",
+    );
+    const tie = container.querySelector(".sens-table tbody tr.tie");
+    expect(tie?.textContent).toContain("동률/불확실");
+    expect(tie?.textContent).not.toContain("전환 구간");
   });
 
   it("says so when the winner never changes", () => {

@@ -29,6 +29,23 @@ export function approxRange(a: number, b: number): string {
   if (lo === hi) return lo;
   return `${lo.replace(/원$/, "")}~${hi.replace(/^약 /, "")}`;
 }
+/** Where a transition happens, as a phrase: a band ("약 110만~115만원
+ * 사이에서"), or a point when the band rounds to one value ("약 12만원
+ * 근처에서"). */
+export function transitionAt(a: number, b: number): string {
+  const r = approxRange(a, b);
+  return r.includes("~") ? `${r} 사이에서` : `${r} 근처에서`;
+}
+/** Table boundaries in the axis unit: 만원 once the sweep reaches 100,000원
+ * ("110만"; one decimal below a 1,000,000원 sweep, where bands are narrow:
+ * "62.1만"), else won. */
+export function boundLabel(n: number, decimals: number | null): string {
+  if (decimals === null) return won(n);
+  if (n === 0) return "0";
+  const f = 10 ** decimals;
+  const v = Math.round((n / 10000) * f) / f;
+  return `${v.toLocaleString("ko-KR", { maximumFractionDigits: decimals })}만`;
+}
 
 /**
  * Monthly net value per card over the swept amount, with a winner strip
@@ -143,11 +160,19 @@ export function SensitivityChart(props: {
       (a, b) => (rank.get(a) ?? 99) - (rank.get(b) ?? 99),
     );
   };
-  /** Tie bands are where the winner flips (or, at an end, where nobody
-   * leads); the table names them so instead of "동률/불확실 0원 ~ 0원". */
+  /** A tie band between two different winners is where the winner flips;
+   * the table names it so instead of "동률/불확실 0원 ~ 0원". A band at an
+   * end, or between the same winner, is just a close race. */
   const tieLabel = (index: number) => {
     const ivs = props.result.intervals;
-    return index > 0 && index < ivs.length - 1 ? "전환 구간" : "동률/불확실";
+    const before = ivs[index - 1]?.winner ?? null;
+    const after = ivs[index + 1]?.winner ?? null;
+    return before && after && before !== after ? "전환 구간" : "동률/불확실";
+  };
+  const boundDecimals = () => (hi() >= 1000000 ? 0 : hi() >= 100000 ? 1 : null);
+  const bounds = (from: number, to: number) => {
+    const d = boundDecimals();
+    return `${boundLabel(from, d)}~${boundLabel(to, d)}${d === null ? "" : "원"}`;
   };
   /** One-sentence answer to the section's question, before the chart. Tie
    * bands between two winners read as the transition ("약 110만~115만원
@@ -168,7 +193,7 @@ export function SensitivityChart(props: {
       if (iv.winner !== last) {
         const at =
           tie && last !== null
-            ? `${approxRange(tie.from, tie.to)} 사이에서`
+            ? transitionAt(tie.from, tie.to)
             : `${approxWon(moneyAmount(iv.from))}부터`;
         const again = seen.has(iv.winner) ? "다시 " : "";
         changes.push(`${at} ${again}${cardShort(iv.winner)} 쪽으로`);
@@ -302,7 +327,9 @@ export function SensitivityChart(props: {
         <table class="sens-table">
           <thead>
             <tr>
-              <th>구간 (월 사용액)</th>
+              <th>
+                구간 <span class="th-sub">(월 사용액)</span>
+              </th>
               <th>유리한 카드</th>
               <th class="num">우위 (월)</th>
             </tr>
@@ -312,7 +339,7 @@ export function SensitivityChart(props: {
               {(iv, i) => (
                 <tr class={{ tie: iv.winner === null }}>
                   <td class="num">
-                    {won(moneyAmount(iv.from))} – {won(moneyAmount(iv.to))}
+                    {bounds(moneyAmount(iv.from), moneyAmount(iv.to))}
                   </td>
                   <Show
                     when={iv.winner}
@@ -328,8 +355,10 @@ export function SensitivityChart(props: {
                   </Show>
                   <td class="num">
                     <Show when={iv.winner} fallback={"—"}>
-                      {won(moneyAmount(iv.min_advantage) / months())} ~{" "}
-                      {won(moneyAmount(iv.max_advantage) / months())}
+                      {Math.round(
+                        moneyAmount(iv.min_advantage) / months(),
+                      ).toLocaleString("ko-KR")}
+                      ~{won(moneyAmount(iv.max_advantage) / months())}
                     </Show>
                   </td>
                 </tr>

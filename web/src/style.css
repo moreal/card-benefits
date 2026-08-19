@@ -1746,6 +1746,17 @@ svg text {
 .sens-table tr.tie td {
   color: var(--muted);
 }
+@media (max-width: 480px) {
+  /* Three columns on one line at 360px: tighter cells, no header aside. */
+  .sens-table td,
+  .sens-table th {
+    padding: 0.45rem 0.5rem;
+    font-size: 0.85rem;
+  }
+  .sens-table .th-sub {
+    display: none;
+  }
+}
 .sens-notice {
   display: flex;
   align-items: center;
