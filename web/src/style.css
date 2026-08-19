@@ -1739,9 +1739,12 @@ svg text {
 .sens-result.stale {
   opacity: 0.55;
 }
-.sens-table td.num,
+.sens-table td,
 .sens-table th {
   white-space: nowrap;
+}
+.sens-table tr.tie td {
+  color: var(--muted);
 }
 .sens-notice {
   display: flex;

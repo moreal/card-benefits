@@ -19,6 +19,7 @@ describe("pattern formatting", () => {
   it("picks the subject particle by the final consonant", () => {
     expect(josa("국민행복", "이", "가")).toBe("이");
     expect(josa("Point Plan", "이", "가")).toBe("이(가)");
+    expect(josa("온라인 쇼핑 (쿠팡·G마켓·11번가 등)", "은", "는")).toBe("은");
     expect(josa("카드", "이", "가")).toBe("가");
   });
   it("translates the engine's shape note", () => {
@@ -27,7 +28,13 @@ describe("pattern formatting", () => {
         "assumes online-shopping is paid in 6 transaction(s) per month",
         "온라인 쇼핑",
       ),
-    ).toBe("온라인 쇼핑은(는) 월 6회 결제로 가정");
+    ).toBe("온라인 쇼핑은 월 6회 결제로 가정");
+    expect(
+      shapeNote(
+        "assumes living is paid in 8 transaction(s) per month",
+        "기타 생활비 (일반 국내 결제)",
+      ),
+    ).toBe("기타 생활비 (일반 국내 결제)는 월 8회 결제로 가정");
     expect(shapeNote("other", "x")).toBe("other");
   });
 });

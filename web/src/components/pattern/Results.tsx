@@ -25,6 +25,9 @@ export interface SensitivitySnapshot {
   itemId: string;
   itemLabel: string;
   amountAtRun: number;
+  /** Everything the run depended on except the swept amount; a live pattern
+   * with a different signature makes this snapshot "stale/changed". */
+  signature: string;
   result: RangeResult;
 }
 

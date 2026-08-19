@@ -33,14 +33,17 @@ export function pct(n: number): string {
   return `${Math.round(n * 100)}%`;
 }
 
-/** Korean subject particle for a name: 이/가 by the final consonant of a Hangul
- * name; "이(가)" when the last character is not Hangul (e.g. "Air One"). */
+/** Korean particle for a name: picked by the final consonant of the last
+ * Hangul syllable, looking past a trailing parenthetical or punctuation
+ * ("기타 생활비 (일반 국내 결제)" → 는); "이(가)" when there is no Hangul to go
+ * by (e.g. "Air One"). */
 export function josa(
   word: string,
   withFinal: string,
   withoutFinal: string,
 ): string {
-  const last = word.charCodeAt(word.length - 1);
+  const base = word.replace(/[^\uac00-\ud7a3]+$/, "");
+  const last = base.charCodeAt(base.length - 1);
   if (last >= 0xac00 && last <= 0xd7a3)
     return (last - 0xac00) % 28 === 0 ? withoutFinal : withFinal;
   return `${withFinal}(${withoutFinal})`;
@@ -52,6 +55,7 @@ export function shapeNote(note: string, itemLabelText: string): string {
   const m = /^assumes .* is paid in (\d+) transaction\(s\) per month$/.exec(
     note,
   );
-  if (m) return `${itemLabelText}은(는) 월 ${m[1]}회 결제로 가정`;
+  if (m)
+    return `${itemLabelText}${josa(itemLabelText, "은", "는")} 월 ${m[1]}회 결제로 가정`;
   return note;
 }

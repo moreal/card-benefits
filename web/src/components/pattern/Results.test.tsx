@@ -86,6 +86,7 @@ describe("Results", () => {
           itemId: "living",
           itemLabel: "기타 생활비",
           amountAtRun: 200000,
+          signature: "",
           result: range,
         },
       },
@@ -112,6 +113,7 @@ describe("Results", () => {
       itemId: "living",
       itemLabel: "기타 생활비",
       amountAtRun: 200000,
+      signature: "",
       result: range,
     };
     const changed = mount({

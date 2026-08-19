@@ -113,44 +113,39 @@ export function PatternPage() {
     const to = Object.values(snap.result.parameter.to)[0] ?? 0;
     return amount > to;
   };
+  /** Where a snapshot stands against the live pattern: still valid, or
+   * stale because the pattern changed, the swept item left, or its amount
+   * is outside the swept range. Pure, so the effect below and a landing
+   * result agree. */
+  const classify = (
+    snap: SensitivitySnapshot,
+    p: Pattern,
+  ): SensitivityState => {
+    const item = p.items.find((i) => i.id === snap.itemId);
+    if (!item?.enabled)
+      return { status: "stale", snapshot: snap, reason: "gone" };
+    if (signature(p, snap.itemId) !== snap.signature)
+      return { status: "stale", snapshot: snap, reason: "changed" };
+    if (outOfRange(snap, item.amount))
+      return { status: "stale", snapshot: snap, reason: "range" };
+    return { status: "done", snapshot: snap };
+  };
+  const sameState = (a: SensitivityState, b: SensitivityState) =>
+    a.status === b.status &&
+    (a.status !== "stale" || b.status !== "stale" || a.reason === b.reason);
   createEffect(
-    () => {
-      const swept = currentSnapshot(sensitivity())?.itemId ?? null;
-      const p = deep(ps.pattern);
-      const item = p.items.find((i) => i.id === swept);
-      return {
-        gen: ps.generation(),
-        sig: signature(p, swept),
-        swept,
-        exists: !!item?.enabled,
-        amount: item?.enabled ? item.amount : null,
-      };
-    },
+    () => ({ gen: ps.generation(), pattern: deep(ps.pattern) }),
     (v, prev) => {
-      if (!prev || v.swept !== prev.swept) return;
-      // Only ever move forward (done → stale, stale/changed → gone, → idle);
-      // returning the same object when nothing changes keeps this from
-      // re-triggering itself.
+      if (!prev) return;
+      // Reclassify the shown snapshot against the live pattern; a whole
+      // pattern replacement drops it. Returning the same object when nothing
+      // changes keeps this from re-triggering itself.
       setSensitivity((s) => {
         if (s.status === "idle" || s.status === "busy") return s;
         if (v.gen !== prev.gen) return { status: "idle" };
-        const snap = currentSnapshot(s);
-        if (!snap) return v.gen !== prev.gen ? { status: "idle" } : s;
-        if (!v.exists)
-          return s.status === "stale" && s.reason === "gone"
-            ? s
-            : { status: "stale", snapshot: snap, reason: "gone" };
         if (s.status === "error") return s;
-        if (v.sig !== prev.sig && s.status === "done")
-          return { status: "stale", snapshot: snap, reason: "changed" };
-        if (s.status === "stale" && s.reason === "gone")
-          return { status: "stale", snapshot: snap, reason: "changed" };
-        const beyond = outOfRange(snap, v.amount);
-        if (beyond && s.status === "done")
-          return { status: "stale", snapshot: snap, reason: "range" };
-        if (!beyond && s.status === "stale" && s.reason === "range")
-          return { status: "done", snapshot: snap };
-        return s;
+        const next = classify(s.snapshot, v.pattern);
+        return sameState(s, next) ? s : next;
       });
     },
     { defer: true },
@@ -199,24 +194,18 @@ export function PatternPage() {
         resolution,
         "current",
       );
-      const snap: SensitivitySnapshot = {
-        itemId,
-        itemLabel: itemLabelText,
-        amountAtRun: item.amount,
-        result,
-      };
       if (ps.generation() !== gen0) {
         setSensitivity({ status: "idle" });
         return;
       }
-      const now = ps.pattern.items.find((i) => i.id === itemId);
-      if (!now?.enabled)
-        setSensitivity({ status: "stale", snapshot: snap, reason: "gone" });
-      else if (signature(snapshot(ps.pattern), itemId) !== sig0)
-        setSensitivity({ status: "stale", snapshot: snap, reason: "changed" });
-      else if (outOfRange(snap, now.amount))
-        setSensitivity({ status: "stale", snapshot: snap, reason: "range" });
-      else setSensitivity({ status: "done", snapshot: snap });
+      const snap: SensitivitySnapshot = {
+        itemId,
+        itemLabel: itemLabelText,
+        amountAtRun: item.amount,
+        signature: sig0,
+        result,
+      };
+      setSensitivity(classify(snap, snapshot(ps.pattern)));
     } catch {
       if (ps.generation() !== gen0) {
         setSensitivity({ status: "idle" });

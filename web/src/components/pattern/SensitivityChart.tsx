@@ -10,6 +10,25 @@ const PAD_L = 64;
 const PAD_R = 12;
 const PAD_T = 10;
 const PAD_B = 46;
+/** Headroom above the highest series so the top line never hugs the frame
+ * and the "현재 …" marker label has its own band. */
+const HEAD = 18;
+
+/** "약 115만원" / "약 15,000원": a sweep boundary is a bisection artefact,
+ * so it is shown rounded rather than to the won. */
+export function approxWon(n: number): string {
+  if (n >= 100000)
+    return `약 ${Math.round(n / 10000).toLocaleString("ko-KR")}만원`;
+  return `약 ${won(Math.round(n / 1000) * 1000)}`;
+}
+/** "약 110만~115만원" for a transition band; collapses to a point when the
+ * rounded ends coincide. */
+export function approxRange(a: number, b: number): string {
+  const lo = approxWon(a);
+  const hi = approxWon(b);
+  if (lo === hi) return lo;
+  return `${lo.replace(/원$/, "")}~${hi.replace(/^약 /, "")}`;
+}
 
 /**
  * Monthly net value per card over the swept amount, with a winner strip
@@ -68,7 +87,7 @@ export function SensitivityChart(props: {
     PAD_L +
     (hi() === lo() ? 0 : ((v - lo()) / (hi() - lo())) * (W() - PAD_L - PAD_R));
   const sy = (v: number) =>
-    PAD_T + (1 - (v - yMin()) / span()) * (H - PAD_T - PAD_B);
+    PAD_T + HEAD + (1 - (v - yMin()) / span()) * (H - PAD_T - HEAD - PAD_B);
   const bandY = H - PAD_B + 8;
   const path = (points: { x: number; y: number }[]) =>
     points
@@ -124,19 +143,46 @@ export function SensitivityChart(props: {
       (a, b) => (rank.get(a) ?? 99) - (rank.get(b) ?? 99),
     );
   };
-  /** One-sentence answer to the section's question, before the chart. */
+  /** Tie bands are where the winner flips (or, at an end, where nobody
+   * leads); the table names them so instead of "동률/불확실 0원 ~ 0원". */
+  const tieLabel = (index: number) => {
+    const ivs = props.result.intervals;
+    return index > 0 && index < ivs.length - 1 ? "전환 구간" : "동률/불확실";
+  };
+  /** One-sentence answer to the section's question, before the chart. Tie
+   * bands between two winners read as the transition ("약 110만~115만원
+   * 사이에서 …"), boundaries are rounded, and a winner that comes back is
+   * "다시". */
   const conclusion = () => {
     const ivs = props.result.intervals;
-    const winners = [...new Set(ivs.map((iv) => iv.winner))];
-    if (winners.length === 1)
-      return `${won(lo())}부터 ${won(hi())}까지 어디서든 ${winnerLabel(winners[0] ?? null)} — 이 항목만으로는 승자가 바뀌지 않습니다.`;
-    const changes = ivs
-      .slice(1)
-      .filter((iv, i) => iv.winner !== ivs[i]!.winner)
-      .map(
-        (iv) => `${won(moneyAmount(iv.from))}부터 ${winnerLabel(iv.winner)}`,
-      );
-    return `${won(lo())}에서는 ${winnerLabel(ivs[0]?.winner ?? null)}, ${changes.join(", ")}.`;
+    const first = ivs[0]?.winner ?? null;
+    const changes: string[] = [];
+    const seen = new Set<string | null>([first]);
+    let last: string | null = first;
+    let tie: { from: number; to: number } | null = null;
+    ivs.slice(1).forEach((iv) => {
+      if (iv.winner === null) {
+        tie = { from: moneyAmount(iv.from), to: moneyAmount(iv.to) };
+        return;
+      }
+      if (iv.winner !== last) {
+        const at =
+          tie && last !== null
+            ? `${approxRange(tie.from, tie.to)} 사이에서`
+            : `${approxWon(moneyAmount(iv.from))}부터`;
+        const again = seen.has(iv.winner) ? "다시 " : "";
+        changes.push(`${at} ${again}${cardShort(iv.winner)} 쪽으로`);
+        seen.add(iv.winner);
+      }
+      last = iv.winner;
+      tie = null;
+    });
+    if (changes.length === 0) {
+      const ties = ivs.some((iv) => iv.winner === null);
+      const only = ivs.find((iv) => iv.winner !== null)?.winner ?? null;
+      return `${won(lo())}부터 ${won(hi())}까지 어디서든 ${winnerLabel(only)}${ties && only ? " (일부 구간은 동률에 가까움)" : ""} — 이 항목만으로는 승자가 바뀌지 않습니다.`;
+    }
+    return `${won(lo())}에서는 ${winnerLabel(first)}, ${changes.join(", ")} 승자가 바뀝니다.`;
   };
   return (
     <>
@@ -263,17 +309,28 @@ export function SensitivityChart(props: {
           </thead>
           <tbody>
             <For each={props.result.intervals}>
-              {(iv) => (
-                <tr>
+              {(iv, i) => (
+                <tr class={{ tie: iv.winner === null }}>
                   <td class="num">
                     {won(moneyAmount(iv.from))} – {won(moneyAmount(iv.to))}
                   </td>
-                  <td style={{ color: cardColor(iv.winner) }}>
-                    <b>{winnerLabel(iv.winner)}</b>
-                  </td>
+                  <Show
+                    when={iv.winner}
+                    fallback={
+                      <td title="동률/불확실">
+                        <b>{tieLabel(i())}</b>
+                      </td>
+                    }
+                  >
+                    <td style={{ color: cardColor(iv.winner) }}>
+                      <b>{winnerLabel(iv.winner)}</b>
+                    </td>
+                  </Show>
                   <td class="num">
-                    {won(moneyAmount(iv.min_advantage) / months())} ~{" "}
-                    {won(moneyAmount(iv.max_advantage) / months())}
+                    <Show when={iv.winner} fallback={"—"}>
+                      {won(moneyAmount(iv.min_advantage) / months())} ~{" "}
+                      {won(moneyAmount(iv.max_advantage) / months())}
+                    </Show>
                   </td>
                 </tr>
               )}

@@ -98,8 +98,8 @@ export function Sensitivity(props: {
                           </>
                         }
                       >
-                        현재 값 {won(liveAmount(s().snapshot.itemId) ?? 0)}
-                        은(는) 분석 범위(0원–
+                        현재 값 {won(liveAmount(s().snapshot.itemId) ?? 0)}은
+                        분석 범위(0원–
                         {won(
                           Object.values(s().snapshot.result.parameter.to)[0] ??
                             0,
