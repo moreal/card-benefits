@@ -39,8 +39,8 @@ export function Results(props: {
       fallback={
         <div class="empty-state enter">
           <p>
-            비교할 것이 아직 없습니다 — 왼쪽에서 예시 패턴을 고르거나 소비
-            항목을 추가하고, 조건에서 카드를 한 장 이상 선택하세요.
+            비교할 것이 아직 없습니다 — 예시 패턴을 고르거나 소비 항목을
+            추가하고, 조건에서 카드를 한 장 이상 선택하세요.
           </p>
         </div>
       }

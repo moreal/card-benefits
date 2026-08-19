@@ -409,6 +409,8 @@ export const PRESETS: Preset[] = [
       { kind: "membership", amount: 7890, count: 1, dayOfMonth: 6 },
       { kind: "online-shopping", amount: 120000, count: 4, dayOfMonth: 8 },
     ],
+    months: 12,
+    feeMode: "acquisition",
   },
   {
     id: "night-owl",
@@ -424,6 +426,8 @@ export const PRESETS: Preset[] = [
       { kind: "telecom", amount: 60000, count: 1, toggles: ["autopay"] },
       { kind: "ott", amount: 17000, count: 1 },
     ],
+    months: 12,
+    feeMode: "acquisition",
   },
   {
     id: "weekend-family",
@@ -447,6 +451,8 @@ export const PRESETS: Preset[] = [
       { kind: "gas", amount: 40000, count: 1, toggles: ["autopay"] },
       { kind: "ott", amount: 17000, count: 1 },
     ],
+    months: 12,
+    feeMode: "acquisition",
   },
   {
     id: "traveler",
@@ -460,6 +466,8 @@ export const PRESETS: Preset[] = [
       { kind: "dining", amount: 200000, count: 4 },
       { kind: "online-shopping", amount: 150000, count: 3 },
     ],
+    months: 12,
+    feeMode: "acquisition",
   },
   {
     id: "tier-edge",
@@ -471,6 +479,7 @@ export const PRESETS: Preset[] = [
       { kind: "living", amount: 250000, count: 1, dayOfMonth: 10 },
       { kind: "online-shopping", amount: 40000, count: 4, dayOfMonth: 8 },
     ],
+    months: 12,
     feeMode: "existing_portfolio",
   },
 ];

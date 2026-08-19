@@ -85,6 +85,7 @@ export function PatternItemRow(props: { item: PatternItem }) {
         <AmountInput
           value={amount()}
           step={t().step}
+          max={t().max * 10}
           suffix={t().currency === "USD" ? "$/월" : "원/월"}
           ariaLabel="월 사용액"
           onCommit={(v) => ps.setAmount(props.item.id, v)}

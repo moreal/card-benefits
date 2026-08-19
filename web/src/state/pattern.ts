@@ -17,7 +17,6 @@ import {
 
 import { PRESETS, type Toggle } from "~/pattern/catalog";
 import {
-  defaultSettings,
   newItem,
   normalizePattern,
   type Pattern,
@@ -48,6 +47,11 @@ export function savePattern(p: Pattern): void {
   }
 }
 
+export interface ReplacedPattern extends Pattern {
+  sourcePresetId: string | null;
+  reason: "preset" | "clear";
+}
+
 export interface PatternState {
   pattern: Store<Pattern>;
   /** Engine inputs derived from the pattern (deep-tracked). */
@@ -69,7 +73,7 @@ export interface PatternState {
   /** True once the user has edited the loaded preset. */
   modified: () => boolean;
   /** A user-modified pattern that a preset/clear just replaced, until dismissed. */
-  replaced: () => Pattern | null;
+  replaced: () => ReplacedPattern | null;
   undoReplace: () => void;
   dismissReplaced: () => void;
 }
@@ -92,13 +96,15 @@ export function createPatternState(
     initial.presetId,
   );
   const [generation, setGeneration] = createSignal(0);
-  const [replaced, setReplaced] = createSignal<
-    (Pattern & { sourcePresetId: string | null }) | null
-  >(null);
+  const [replaced, setReplaced] = createSignal<ReplacedPattern | null>(null);
   /** Keep the user's work recoverable when a whole-pattern replacement lands on it. */
-  const stash = () => {
+  const stash = (reason: ReplacedPattern["reason"] = "preset") => {
     if (pattern.presetId === null && pattern.items.length > 0)
-      setReplaced({ ...snapshot(pattern), sourcePresetId: sourcePresetId() });
+      setReplaced({
+        ...snapshot(pattern),
+        sourcePresetId: sourcePresetId(),
+        reason,
+      });
     else setReplaced(null);
   };
 
@@ -113,7 +119,7 @@ export function createPatternState(
     undoReplace() {
       const prev = replaced();
       if (!prev) return;
-      const { sourcePresetId: source, ...restored } = prev;
+      const { sourcePresetId: source, reason: _reason, ...restored } = prev;
       setReplaced(null);
       setSourcePresetId(source);
       setGeneration((g) => g + 1);
@@ -171,17 +177,16 @@ export function createPatternState(
       const preset = PRESETS.find((x) => x.id === presetId);
       if (!preset) return;
       stash();
-      const base = { ...defaultSettings(), cards: [...pattern.settings.cards] };
+      // The user's own assumptions (mile value, quote, cards, start month)
+      // survive a preset switch; presets only set what they declare.
+      const base = snapshot(pattern.settings);
       setSourcePresetId(preset.id);
       setGeneration((g) => g + 1);
       setPattern(() => patternFromPreset(preset, base));
     },
     clear() {
-      stash();
-      const settings = {
-        ...defaultSettings(),
-        cards: [...pattern.settings.cards],
-      };
+      stash("clear");
+      const settings = snapshot(pattern.settings);
       setSourcePresetId(null);
       setGeneration((g) => g + 1);
       setPattern(() => ({ version: 1, presetId: null, items: [], settings }));

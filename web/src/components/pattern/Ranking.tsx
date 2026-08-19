@@ -157,6 +157,14 @@ export function Ranking(props: {
   const negMax = () => Math.max(0, ...cards().map((c) => -c.net));
   const span = () => Math.max(1, posMax() + negMax());
   const baseline = () => negMax() / span();
+  /** Display rank with ties ("공동 2위" when nets are equal). */
+  const rankLabel = (c: CardResult) => {
+    const all = cards();
+    const first = all.findIndex((x) => Math.round(x.net) === Math.round(c.net));
+    const tied =
+      all.filter((x) => Math.round(x.net) === Math.round(c.net)).length > 1;
+    return { rank: first + 1, tied };
+  };
   const geometry = (net: number) => {
     const ratio = Math.abs(net) / span();
     const x = net >= 0 ? baseline() : baseline() - ratio;
@@ -189,7 +197,17 @@ export function Ranking(props: {
               style={{ "view-transition-name": `rank-${c().cardId}` }}
             >
               <div class="rank-name">
-                <span class="rank-no">{c().rank}</span>
+                <span
+                  class="rank-no"
+                  title={
+                    rankLabel(c()).tied
+                      ? `공동 ${rankLabel(c()).rank}위`
+                      : `${rankLabel(c()).rank}위`
+                  }
+                >
+                  {rankLabel(c()).tied ? "=" : ""}
+                  {rankLabel(c()).rank}
+                </span>
                 <i class="swatch" style={{ background: c().color }} />
                 <b>{c().short}</b>
                 <Show

@@ -63,6 +63,18 @@ export function Verdict(props: {
         text: `${t.short}의 결과는 가정을 포함합니다${t.assumptionNote ? ` — ${t.assumptionNote}` : ""}.`,
       });
     }
+    // The runner-up may be the mile card: say how small a change in the
+    // valuation would flip the result the other way.
+    const secondMiles =
+      second()?.points.find((p) => p.unit === "kal-miles")?.amount ?? 0;
+    if (miles === 0 && secondMiles > 0 && second()) {
+      const mileValue = ps.pattern.settings.mileValue;
+      const flipAt = mileValue + gap() / secondMiles;
+      out.push({
+        text: `1마일을 ${Math.ceil(flipAt)}원 이상으로 보면 2위 ${second()!.short} 쪽이 앞섭니다 (지금은 ${mileValue}원 가정).`,
+        action: { label: "가정 조정", setting: "mile" },
+      });
+    }
     if (second() && Math.abs(gap()) / months() < 1000)
       out.push({
         text: "2위와의 차이가 월 1,000원 이내입니다 — 작은 습관 차이로 뒤집힐 수 있습니다.",

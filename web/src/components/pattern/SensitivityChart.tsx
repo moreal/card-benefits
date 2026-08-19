@@ -1,11 +1,10 @@
-import { For, Show } from "solid-js";
+import { createSignal, For, onSettled, Show } from "solid-js";
 
 import { moneyAmount } from "~/format";
 import { cardColor, cardShort } from "~/pattern/catalog";
 import { shapeNote, won } from "~/pattern/format";
 import type { RangeResult } from "~/types";
 
-const W = 640;
 const H = 240;
 const PAD_L = 64;
 const PAD_R = 12;
@@ -23,6 +22,19 @@ export function SensitivityChart(props: {
   order: string[];
   currentAmount: number | null;
 }) {
+  // The viewBox follows the container's real width so axis text stays 11px
+  // on narrow screens instead of scaling down with the drawing.
+  const [W, setW] = createSignal(640);
+  let host: HTMLDivElement | undefined;
+  onSettled(() => {
+    if (!host || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver((entries) => {
+      const w = Math.floor(entries[0]?.contentRect.width ?? 640);
+      if (w > 0) setW(Math.max(280, w));
+    });
+    ro.observe(host);
+    return () => ro.disconnect();
+  });
   const months = () => Math.max(1, props.months);
   const lo = () => moneyAmount(props.result.parameter.from);
   const hi = () => moneyAmount(props.result.parameter.to);
@@ -45,7 +57,7 @@ export function SensitivityChart(props: {
   const span = () => yMax() - yMin() || 1;
   const sx = (v: number) =>
     PAD_L +
-    (hi() === lo() ? 0 : ((v - lo()) / (hi() - lo())) * (W - PAD_L - PAD_R));
+    (hi() === lo() ? 0 : ((v - lo()) / (hi() - lo())) * (W() - PAD_L - PAD_R));
   const sy = (v: number) =>
     PAD_T + (1 - (v - yMin()) / span()) * (H - PAD_T - PAD_B);
   const bandY = H - PAD_B + 8;
@@ -102,93 +114,99 @@ export function SensitivityChart(props: {
           동률/불확실
         </span>
       </div>
-      <svg
-        viewBox={`0 0 ${W} ${H}`}
-        width="100%"
-        role="img"
-        aria-label="항목 금액에 따른 카드별 순가치"
-      >
-        <line
-          x1={PAD_L}
-          y1={sy(0).toFixed(1)}
-          x2={W - PAD_R}
-          y2={sy(0).toFixed(1)}
-          stroke="var(--border)"
-        />
-        <text x={PAD_L - 6} y={(sy(yMax()) + 4).toFixed(1)} text-anchor="end">
-          {won(yMax())}
-        </text>
-        <text x={PAD_L - 6} y={(sy(0) + 4).toFixed(1)} text-anchor="end">
-          0원
-        </text>
-        <Show when={yMin() < 0}>
-          <text x={PAD_L - 6} y={(sy(yMin()) + 4).toFixed(1)} text-anchor="end">
-            {won(yMin())}
-          </text>
-        </Show>
-        <For each={series()}>
-          {(s) => (
-            <Show when={s.points.length > 0}>
-              <path
-                d={path(s.points)}
-                fill="none"
-                stroke={cardColor(s.cardId)}
-                stroke-width="2"
-              >
-                <title>{cardShort(s.cardId)}</title>
-              </path>
-            </Show>
-          )}
-        </For>
-        <Show when={props.currentAmount !== null}>
+      <div ref={(el) => (host = el)}>
+        <svg
+          viewBox={`0 0 ${W()} ${H}`}
+          width="100%"
+          role="img"
+          aria-label="항목 금액에 따른 카드별 순가치"
+        >
           <line
-            x1={sx(props.currentAmount ?? 0).toFixed(1)}
-            y1={PAD_T}
-            x2={sx(props.currentAmount ?? 0).toFixed(1)}
-            y2={bandY + 10}
-            stroke="var(--fg)"
-            stroke-dasharray="4 3"
-          >
-            <title>현재 값</title>
-          </line>
-          <text
-            x={(sx(props.currentAmount ?? 0) + 4).toFixed(1)}
-            y={PAD_T + 10}
-            text-anchor="start"
-          >
-            현재 {won(props.currentAmount ?? 0)}
+            x1={PAD_L}
+            y1={sy(0).toFixed(1)}
+            x2={W() - PAD_R}
+            y2={sy(0).toFixed(1)}
+            stroke="var(--border)"
+          />
+          <text x={PAD_L - 6} y={(sy(yMax()) + 4).toFixed(1)} text-anchor="end">
+            {won(yMax())}
           </text>
-        </Show>
-        <For each={props.result.intervals}>
-          {(iv) => (
-            <rect
-              x={sx(moneyAmount(iv.from)).toFixed(1)}
-              y={bandY}
-              width={Math.max(
-                1,
-                sx(moneyAmount(iv.to)) - sx(moneyAmount(iv.from)),
-              ).toFixed(1)}
-              height="10"
-              fill={cardColor(iv.winner)}
-            >
-              <title>
-                {`${won(moneyAmount(iv.from))} – ${won(moneyAmount(iv.to))}: ${winnerLabel(iv.winner)} (${won(moneyAmount(iv.min_advantage))} … ${won(moneyAmount(iv.max_advantage))})`}
-              </title>
-            </rect>
-          )}
-        </For>
-        <For each={ticks}>
-          {(f) => (
+          <text x={PAD_L - 6} y={(sy(0) + 4).toFixed(1)} text-anchor="end">
+            0원
+          </text>
+          <Show when={yMin() < 0}>
             <text
-              x={sx(lo() + (hi() - lo()) * f).toFixed(1)}
-              y={H - 4}
-              text-anchor={f === 0 ? "start" : f === 1 ? "end" : "middle"}
+              x={PAD_L - 6}
+              y={(sy(yMin()) + 4).toFixed(1)}
+              text-anchor="end"
             >
-              {won(lo() + (hi() - lo()) * f)}
+              {won(yMin())}
             </text>
-          )}
-        </For>
-      </svg>
+          </Show>
+          <For each={series()}>
+            {(s) => (
+              <Show when={s.points.length > 0}>
+                <path
+                  d={path(s.points)}
+                  fill="none"
+                  stroke={cardColor(s.cardId)}
+                  stroke-width="2"
+                >
+                  <title>{cardShort(s.cardId)}</title>
+                </path>
+              </Show>
+            )}
+          </For>
+          <Show when={props.currentAmount !== null}>
+            <line
+              x1={sx(props.currentAmount ?? 0).toFixed(1)}
+              y1={PAD_T}
+              x2={sx(props.currentAmount ?? 0).toFixed(1)}
+              y2={bandY + 10}
+              stroke="var(--fg)"
+              stroke-dasharray="4 3"
+            >
+              <title>현재 값</title>
+            </line>
+            <text
+              x={(sx(props.currentAmount ?? 0) + 4).toFixed(1)}
+              y={PAD_T + 10}
+              text-anchor="start"
+            >
+              현재 {won(props.currentAmount ?? 0)}
+            </text>
+          </Show>
+          <For each={props.result.intervals}>
+            {(iv) => (
+              <rect
+                x={sx(moneyAmount(iv.from)).toFixed(1)}
+                y={bandY}
+                width={Math.max(
+                  1,
+                  sx(moneyAmount(iv.to)) - sx(moneyAmount(iv.from)),
+                ).toFixed(1)}
+                height="10"
+                fill={cardColor(iv.winner)}
+              >
+                <title>
+                  {`${won(moneyAmount(iv.from))} – ${won(moneyAmount(iv.to))}: ${winnerLabel(iv.winner)} (${won(moneyAmount(iv.min_advantage))} … ${won(moneyAmount(iv.max_advantage))})`}
+                </title>
+              </rect>
+            )}
+          </For>
+          <For each={ticks}>
+            {(f) => (
+              <text
+                x={sx(lo() + (hi() - lo()) * f).toFixed(1)}
+                y={H - 4}
+                text-anchor={f === 0 ? "start" : f === 1 ? "end" : "middle"}
+              >
+                {won(lo() + (hi() - lo()) * f)}
+              </text>
+            )}
+          </For>
+        </svg>
+      </div>
       <table class="sens-table">
         <thead>
           <tr>

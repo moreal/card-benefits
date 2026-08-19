@@ -28,7 +28,7 @@ export function PresetChips() {
           {(preset) => (
             <button
               class={["chip", { active: ps.pattern.presetId === preset.id }]}
-              title={`${preset.description}${preset.source ? ` (출처: ${preset.source})` : ""}`}
+              title={preset.description}
               aria-pressed={
                 ps.pattern.presetId === preset.id ? "true" : "false"
               }
@@ -58,7 +58,11 @@ export function PresetChips() {
       <Show when={ps.replaced()}>
         <Portal mount={document.body}>
           <div class="toast enter-fast" role="status">
-            <span>편집하던 패턴을 예시로 교체했습니다.</span>
+            <span>
+              {ps.replaced()?.reason === "clear"
+                ? "편집하던 패턴을 비웠습니다."
+                : "편집하던 패턴을 예시로 교체했습니다."}
+            </span>
             <button class="link-btn" onClick={() => ps.undoReplace()}>
               되돌리기
             </button>
