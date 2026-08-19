@@ -127,11 +127,34 @@ export function BenefitMatrix(props: {
             </tbody>
             <tfoot>
               <tr>
-                <th>월 혜택 합계 (엔진 총액)</th>
+                <th>월 혜택 합계</th>
                 <For each={props.cards}>
                   {(c) => (
                     <td class="num">
-                      <b>{won(c.gross / Math.max(1, props.months))}</b>
+                      {won(c.gross / Math.max(1, props.months))}
+                    </td>
+                  )}
+                </For>
+              </tr>
+              <tr>
+                <th>− 연회비·해외수수료 (월 환산)</th>
+                <For each={props.cards}>
+                  {(c) => (
+                    <td class="num">
+                      {won(
+                        (c.cardFees + c.foreignFees) /
+                          Math.max(1, props.months),
+                      )}
+                    </td>
+                  )}
+                </For>
+              </tr>
+              <tr class="total">
+                <th>= 월 순가치 (순위 기준)</th>
+                <For each={props.cards}>
+                  {(c) => (
+                    <td class="num">
+                      <b>{won(c.monthly)}</b>
                     </td>
                   )}
                 </For>

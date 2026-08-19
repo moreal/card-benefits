@@ -47,7 +47,10 @@ export function PatternPage() {
 
   // Engine inputs come from a debounced snapshot so slider drags coalesce and
   // the results always describe one consistent pattern.
-  const debounced = createDebounced(() => deep(ps.pattern), DEBOUNCE_MS);
+  const debounced = createDebounced(
+    () => ({ ...deep(ps.pattern), generation: ps.generation() }),
+    DEBOUNCE_MS,
+  );
   const scenario = createMemo(() => toScenario(debounced()));
   const cardRefs = createMemo(() => patternCardRefs(debounced()));
   const detailAccessors = createMemo(() =>
@@ -72,6 +75,9 @@ export function PatternPage() {
       matrix: itemMatrix(c, p.items, details(), p.settings),
       months: c.months,
       winner: c.winner,
+      // Structural identity of the pattern these results describe; deltas
+      // between results only make sense while it is unchanged.
+      key: `${p.generation}|${p.items.map((i) => i.id).join(",")}`,
     };
   });
 
@@ -95,7 +101,7 @@ export function PatternPage() {
         status: "error",
         itemId,
         message:
-          "USD 항목은 구간 분석을 지원하지 않습니다 (엔진의 구간 분석은 원화 금액만 훑습니다). 금액을 직접 바꿔 비교하세요.",
+          "달러 항목은 구간으로 볼 수 없습니다 (원화 금액만 훑을 수 있어요). 금액을 직접 바꿔 비교해 보세요.",
       });
       return;
     }

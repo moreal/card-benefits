@@ -2,7 +2,7 @@ import { createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
 
 import type { SensitivityState } from "~/components/pattern/Results";
 import { SensitivityChart } from "~/components/pattern/SensitivityChart";
-import { itemLabel } from "~/pattern/model";
+import { itemLabel, templateOf } from "~/pattern/model";
 import { usePattern } from "~/state/pattern";
 
 /** "이 항목을 바꾸면 승자가 바뀔까?" — pick an item, sweep its amount. */
@@ -15,11 +15,14 @@ export function Sensitivity(props: {
 }) {
   const ps = usePattern();
   const enabled = createMemo(() => ps.pattern.items.filter((i) => i.enabled));
+  // The range analysis sweeps won amounts, so USD items are listed but disabled.
+  const sweepable = (i: { kind: string }) =>
+    templateOf(i as never).currency === "KRW";
   const [chosen, setChosen] = createSignal<string | null>(null);
   const selected = () => {
     const id = chosen();
-    if (id && enabled().some((i) => i.id === id)) return id;
-    return enabled()[0]?.id ?? null;
+    if (id && enabled().some((i) => i.id === id && sweepable(i))) return id;
+    return enabled().find(sweepable)?.id ?? null;
   };
   const busy = () => props.state.status === "busy";
   const errored = () => (props.state.status === "error" ? props.state : null);
@@ -40,12 +43,15 @@ export function Sensitivity(props: {
           >
             <For each={enabled()}>
               {(i) => (
-                <option value={i.id}>{itemLabel(i, ps.pattern.items)}</option>
+                <option value={i.id} disabled={!sweepable(i)}>
+                  {itemLabel(i, ps.pattern.items)}
+                  {sweepable(i) ? "" : " (원화 항목만 가능)"}
+                </option>
               )}
             </For>
           </select>{" "}
           <button
-            disabled={busy()}
+            disabled={busy() || !selected()}
             aria-busy={busy() ? "true" : "false"}
             onClick={() => {
               const id = selected();
@@ -72,7 +78,11 @@ export function Sensitivity(props: {
               </p>
             </Match>
             <Match when={errored()}>
-              {(s) => <pre class="error">{s().message}</pre>}
+              {(s) => (
+                <p class="muted" role="alert">
+                  {s().message}
+                </p>
+              )}
             </Match>
             <Match when={done()}>
               {(d) => (

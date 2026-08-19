@@ -64,6 +64,8 @@ export interface PatternState {
   updateSettings: (patch: Partial<PatternSettings>) => void;
   /** The preset the current pattern started from (null after a fresh load with edits). */
   sourcePresetId: () => string | null;
+  /** Bumps on whole-pattern replacements (preset load, clear, undo). */
+  generation: () => number;
   /** True once the user has edited the loaded preset. */
   modified: () => boolean;
   /** A user-modified pattern that a preset/clear just replaced, until dismissed. */
@@ -89,11 +91,14 @@ export function createPatternState(
   const [sourcePresetId, setSourcePresetId] = createSignal<string | null>(
     initial.presetId,
   );
-  const [replaced, setReplaced] = createSignal<Pattern | null>(null);
+  const [generation, setGeneration] = createSignal(0);
+  const [replaced, setReplaced] = createSignal<
+    (Pattern & { sourcePresetId: string | null }) | null
+  >(null);
   /** Keep the user's work recoverable when a whole-pattern replacement lands on it. */
   const stash = () => {
     if (pattern.presetId === null && pattern.items.length > 0)
-      setReplaced(snapshot(pattern));
+      setReplaced({ ...snapshot(pattern), sourcePresetId: sourcePresetId() });
     else setReplaced(null);
   };
 
@@ -102,14 +107,17 @@ export function createPatternState(
     scenario,
     cardRefs,
     sourcePresetId,
+    generation,
     modified: () => pattern.presetId === null,
     replaced,
     undoReplace() {
       const prev = replaced();
       if (!prev) return;
+      const { sourcePresetId: source, ...restored } = prev;
       setReplaced(null);
-      setSourcePresetId(null);
-      setPattern(() => prev);
+      setSourcePresetId(source);
+      setGeneration((g) => g + 1);
+      setPattern(() => restored);
     },
     dismissReplaced() {
       setReplaced(null);
@@ -165,6 +173,7 @@ export function createPatternState(
       stash();
       const base = { ...defaultSettings(), cards: [...pattern.settings.cards] };
       setSourcePresetId(preset.id);
+      setGeneration((g) => g + 1);
       setPattern(() => patternFromPreset(preset, base));
     },
     clear() {
@@ -174,6 +183,7 @@ export function createPatternState(
         cards: [...pattern.settings.cards],
       };
       setSourcePresetId(null);
+      setGeneration((g) => g + 1);
       setPattern(() => ({ version: 1, presetId: null, items: [], settings }));
     },
     updateSettings(patch) {

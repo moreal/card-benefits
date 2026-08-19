@@ -137,11 +137,16 @@ export function Ranking(props: {
         flush();
       };
       if (orderChanged && transitionable()) {
-        (
+        const vt = (
           document as Document & {
-            startViewTransition: (cb: () => void) => unknown;
+            startViewTransition: (cb: () => void) => {
+              finished?: Promise<void>;
+            };
           }
         ).startViewTransition(apply);
+        // A transition started while another runs is skipped (AbortError);
+        // that is expected during rapid edits.
+        vt.finished?.catch(() => undefined);
       } else apply();
     },
     { defer: true },
@@ -160,7 +165,10 @@ export function Ranking(props: {
   return (
     <div class="ranking">
       <div class="ranking-head">
-        <h3>카드별 순가치 (월 환산)</h3>
+        <h3>
+          카드별 순가치{" "}
+          <span class="muted">(월 환산, 연회비·해외수수료 차감 후)</span>
+        </h3>
         <button
           class="link-btn"
           aria-pressed={detailed() ? "true" : "false"}

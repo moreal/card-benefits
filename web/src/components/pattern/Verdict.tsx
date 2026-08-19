@@ -1,7 +1,7 @@
 import { For, Show } from "solid-js";
 
 import type { CardResult } from "~/pattern/analyze";
-import { josa, won } from "~/pattern/format";
+import { won } from "~/pattern/format";
 import { usePattern } from "~/state/pattern";
 
 /** Opens the settings panel and focuses the field a caveat refers to. */
@@ -54,7 +54,7 @@ export function Verdict(props: {
         text:
           `1마일 = ${mileValue}원 가정이 결과의 핵심입니다` +
           (breakEven !== null && breakEven > 0
-            ? ` — ${Math.floor(breakEven)}원 이하로 보면 2위 ${second()!.short}${josa(second()!.short, "이", "가")} 앞섭니다.`
+            ? ` — ${Math.floor(breakEven)}원 이하로 보면 2위 ${second()!.short} 쪽이 앞섭니다.`
             : "."),
         action: { label: "가정 조정", setting: "mile" },
       });

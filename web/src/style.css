@@ -133,6 +133,8 @@ body {
 }
 body {
   background: var(--bg);
+  word-break: keep-all; /* Korean: break between words, not inside them */
+  overflow-wrap: anywhere;
 }
 h1,
 h2,
@@ -1079,6 +1081,11 @@ svg text {
   min-height: 2.9em; /* two lines reserved: no jump when the description changes */
   margin: 0.55rem 0 0.25rem;
 }
+@media (max-width: 640px) {
+  .preset-desc-slot {
+    min-height: 4.35em; /* descriptions wrap to three lines here */
+  }
+}
 .preset-desc {
   margin: 0;
   font-size: 0.88rem;
@@ -1087,10 +1094,14 @@ svg text {
 }
 .toast {
   position: fixed;
-  left: 50%;
+  left: 0.75rem;
+  right: 0.75rem;
+  width: max-content;
+  max-width: calc(100% - 1.5rem);
+  margin-inline: auto;
   bottom: calc(1.25rem + env(safe-area-inset-bottom));
-  transform: translateX(-50%);
   z-index: 40;
+  word-break: keep-all;
   display: flex;
   align-items: center;
   gap: 0.6rem;
@@ -1110,6 +1121,12 @@ svg text {
 .toast .icon-btn {
   color: var(--bg);
   opacity: 0.7;
+}
+@media (max-width: 980px) {
+  /* stack above the fixed verdict bar */
+  .toast {
+    bottom: calc(0.75rem + 52px + 0.6rem + env(safe-area-inset-bottom));
+  }
 }
 .preset-desc .src {
   color: var(--muted);
@@ -1480,7 +1497,7 @@ svg text {
 }
 .rank-row {
   display: grid;
-  grid-template-columns: 11rem minmax(0, 1fr) auto;
+  grid-template-columns: minmax(11rem, max-content) minmax(0, 1fr) auto;
   gap: 0.15rem 0.75rem;
   padding: 0.5rem 0.35rem;
   border-radius: var(--r-md);
@@ -1498,9 +1515,10 @@ svg text {
 }
 .rank-name b {
   font-weight: var(--w-semibold);
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
+}
+.rank-name .badge {
+  flex: none;
 }
 .rank-no {
   display: inline-grid;
@@ -1674,8 +1692,17 @@ svg text {
 }
 .matrix-table tfoot th,
 .matrix-table tfoot td {
-  border-top: var(--hairline) solid var(--border-strong);
+  border-top: var(--hairline) solid var(--border);
   border-bottom: 0;
+  color: var(--fg-2);
+}
+.matrix-table tfoot tr:first-child th,
+.matrix-table tfoot tr:first-child td {
+  border-top: var(--hairline) solid var(--border-strong);
+}
+.matrix-table tfoot tr.total th,
+.matrix-table tfoot tr.total td {
+  color: var(--fg);
 }
 
 /* Sensitivity */
@@ -1739,6 +1766,11 @@ svg text {
       opacity: 0;
       transform: translateY(12px);
     }
+  }
+  .mobile-verdict.hidden {
+    opacity: 0;
+    transform: translateY(12px);
+    pointer-events: none;
   }
   .mobile-verdict .mv-text {
     flex: 1;

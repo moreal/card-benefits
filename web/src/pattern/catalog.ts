@@ -216,7 +216,7 @@ export const TEMPLATES: ItemTemplate[] = [
     kind: "ai-subscription",
     group: "구독·고정비",
     label: "AI 구독 (ChatGPT·Claude 등)",
-    hint: "원화(국내 PG) 결제면 국내 혜택, 해외 USD 결제면 해외 혜택 + 해외 수수료 — 결제 통화에 따라 승자가 바뀔 수 있음 (골든 G7)",
+    hint: "원화(국내 PG) 결제면 국내 혜택, 해외 USD 결제면 해외 혜택 + 해외 수수료 — 결제 통화에 따라 순위가 달라질 수 있음",
     merchant: "openai",
     attributes: ["recurring"],
     currency: "KRW",
@@ -398,7 +398,7 @@ export const PRESETS: Preset[] = [
     id: "ai-household",
     name: "AI 구독 가구",
     description:
-      "생활비 15만 · Claude $200(해외) · ChatGPT 30만(원화) · 병원 2회 · 넷플릭스 · 쿠팡와우 · 쿠팡 생필품 12만(4회). ChatGPT를 USD로 바꾸면 승자가 바뀝니다.",
+      "생활비 15만 · Claude $200(해외) · ChatGPT 30만(원화) · 병원 2회 · 넷플릭스 · 쿠팡와우 · 쿠팡 생필품 12만(4회). ChatGPT를 USD 결제로 바꾸면 국민행복이 3위로 밀리고 Air One과의 격차가 커집니다.",
     source: "fixtures/scenarios/motivating-ai-household.yaml · 골든 G7",
     items: [
       { kind: "living", amount: 150000, count: 1, dayOfMonth: 10 },
@@ -465,7 +465,7 @@ export const PRESETS: Preset[] = [
     id: "tier-edge",
     name: "실적 경계선 (월 29만원)",
     description:
-      "생활비 25만 + 쿠팡 4만(4회): 국민행복 첫 실적 구간(30만원)에 1만원 모자라 통합할인한도가 0이 됩니다. 생활비를 1만원만 올려 보세요.",
+      "생활비 25만 + 쿠팡 4만(4회): 국민행복 첫 실적 구간(30만원)에 1만원 모자라 통합할인한도가 0이 됩니다. 생활비를 1만원만 올려 보세요. (연회비는 '보유 중' 기준으로 계산)",
     source: "fixtures/scenarios/tier-edge-below-300k.yaml · 골든 G10",
     items: [
       { kind: "living", amount: 250000, count: 1, dayOfMonth: 10 },

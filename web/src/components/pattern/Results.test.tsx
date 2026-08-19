@@ -1,5 +1,4 @@
 import { cleanup, fireEvent, render, screen } from "@solidjs/testing-library";
-import { flush } from "solid-js";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { Results, type SensitivityState } from "~/components/pattern/Results";
@@ -31,6 +30,7 @@ function mount(
                   matrix,
                   months: 12,
                   winner: "shinhan-happy",
+                  key: "test",
                 }
           }
           pending={false}
@@ -71,16 +71,11 @@ describe("Results", () => {
   });
 
   it("wires the sensitivity and scenario actions", () => {
-    const { container, onRun, onSend } = mount();
+    const { onRun, onSend } = mount();
     fireEvent.click(screen.getByText("구간으로 보기"));
     expect(onRun).toHaveBeenCalledWith("living");
     fireEvent.click(screen.getByText("이 패턴을 시나리오 편집기로 보내기"));
     expect(onSend).toHaveBeenCalled();
-    fireEvent.click(screen.getByText("시나리오 JSON 보기"));
-    flush();
-    expect(container.querySelector("pre")?.textContent).toContain(
-      '"scenario_version": 1',
-    );
   });
 
   it("shows the sensitivity chart and error states", () => {
@@ -95,7 +90,7 @@ describe("Results", () => {
       sensitivity: { status: "error", itemId: "living", message: "boom" },
     });
     expect(
-      errored.container.querySelector(".sens-out pre.error")?.textContent,
+      errored.container.querySelector(".sens-out [role=alert]")?.textContent,
     ).toBe("boom");
   });
 

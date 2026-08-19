@@ -1,5 +1,5 @@
 import { Portal } from "@solidjs/web";
-import { Show } from "solid-js";
+import { createSignal, onSettled, Show } from "solid-js";
 
 import { BenefitMatrix } from "~/components/pattern/BenefitMatrix";
 import { Details } from "~/components/pattern/Details";
@@ -8,7 +8,6 @@ import { Sensitivity } from "~/components/pattern/Sensitivity";
 import { Verdict } from "~/components/pattern/Verdict";
 import type { CardResult, MatrixRow } from "~/pattern/analyze";
 import { won } from "~/pattern/format";
-import { usePattern } from "~/state/pattern";
 import type { RangeResult } from "~/types";
 
 /** Engine comparison projected for display (see `~/pattern/analyze`). */
@@ -17,6 +16,8 @@ export interface PatternResults {
   matrix: MatrixRow[];
   months: number;
   winner: string | null;
+  /** Structural identity (preset + item ids) of the pattern behind these results. */
+  key: string;
 }
 
 export type SensitivityState =
@@ -32,10 +33,6 @@ export function Results(props: {
   onRunSensitivity: (itemId: string) => void;
   onSendToScenario: () => void;
 }) {
-  const ps = usePattern();
-  // Structural identity of the pattern: deltas only make sense within it.
-  const deltaKey = () =>
-    `${ps.pattern.presetId ?? "custom"}|${ps.pattern.items.map((i) => i.id).join(",")}`;
   return (
     <Show
       when={props.results}
@@ -68,7 +65,7 @@ export function Results(props: {
           <Ranking
             cards={r().cards}
             months={r().months}
-            deltaKey={deltaKey()}
+            deltaKey={r().key}
             stale={props.pending}
           />
           <BenefitMatrix
@@ -102,6 +99,19 @@ export function Results(props: {
  */
 function MobileVerdictBar(props: { cards: CardResult[]; pending: boolean }) {
   const top = () => props.cards[0];
+  // The bar duplicates the verdict, so it steps aside while the verdict card
+  // itself is on screen.
+  const [verdictVisible, setVerdictVisible] = createSignal(false);
+  onSettled(() => {
+    const target = document.querySelector(".verdict");
+    if (!target || typeof IntersectionObserver === "undefined") return;
+    const io = new IntersectionObserver(
+      (entries) => setVerdictVisible(entries.some((e) => e.isIntersecting)),
+      { threshold: 0.2 },
+    );
+    io.observe(target);
+    return () => io.disconnect();
+  });
   const jump = () => {
     const reduce = window.matchMedia(
       "(prefers-reduced-motion: reduce)",
@@ -114,13 +124,17 @@ function MobileVerdictBar(props: { cards: CardResult[]; pending: boolean }) {
   return (
     <Show when={top()}>
       {(t) => (
-        <div class="mobile-verdict" aria-hidden="true">
+        <div
+          class={["mobile-verdict", { hidden: verdictVisible() }]}
+          role="region"
+          aria-label="현재 1위 요약"
+        >
           <i class="swatch" style={{ background: t().color }} />
           <span class="mv-text num">
             <b>{t().short}</b> 월 {won(t().monthly, { sign: true })}
             <Show when={props.pending}> · 계산 중…</Show>
           </span>
-          <button class="primary" onClick={jump}>
+          <button class="primary" onClick={jump} tabindex="-1">
             결과 보기
           </button>
         </div>
