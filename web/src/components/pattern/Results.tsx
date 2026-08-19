@@ -24,6 +24,8 @@ export type SensitivityState =
   | { status: "idle" }
   | { status: "busy"; itemId: string }
   | { status: "done"; itemId: string; result: RangeResult }
+  /** The pattern changed since this result was computed. */
+  | { status: "stale"; itemId: string; result: RangeResult }
   | { status: "error"; itemId: string; message: string };
 
 export function Results(props: {

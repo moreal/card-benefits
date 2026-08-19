@@ -28,12 +28,21 @@ export function SensitivityChart(props: {
   let host: HTMLDivElement | undefined;
   onSettled(() => {
     if (!host || typeof ResizeObserver === "undefined") return;
+    let frame = 0;
     const ro = new ResizeObserver((entries) => {
       const w = Math.floor(entries[0]?.contentRect.width ?? 640);
-      if (w > 0) setW(Math.max(280, w));
+      // Defer the write to the next frame: resizing the SVG from inside the
+      // observer callback would otherwise trip "ResizeObserver loop".
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => {
+        if (w > 0) setW(Math.max(280, w));
+      });
     });
     ro.observe(host);
-    return () => ro.disconnect();
+    return () => {
+      cancelAnimationFrame(frame);
+      ro.disconnect();
+    };
   });
   const months = () => Math.max(1, props.months);
   const lo = () => moneyAmount(props.result.parameter.from);
@@ -68,7 +77,31 @@ export function SensitivityChart(props: {
           `${i === 0 ? "M" : "L"}${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`,
       )
       .join(" ");
-  const ticks = [0, 0.25, 0.5, 0.75, 1];
+  // Round-value ticks (1·2·5 × 10ⁿ), fewer on narrow plots, labelled in 만원
+  // so five labels never collide on a phone.
+  const ticks = () => {
+    const target = W() < 520 ? 3 : 5;
+    const span = Math.max(1, hi() - lo());
+    const raw = span / target;
+    const mag = 10 ** Math.floor(Math.log10(raw));
+    const step = [1, 2, 5, 10].map((m) => m * mag).find((c) => c >= raw) ?? mag;
+    const out: number[] = [];
+    for (let v = Math.ceil(lo() / step) * step; v <= hi() + 1e-6; v += step)
+      out.push(v);
+    return out;
+  };
+  const tickLabel = (v: number) =>
+    v === 0
+      ? "0"
+      : Math.abs(v) >= 10000
+        ? `${(v / 10000).toLocaleString("ko-KR", { maximumFractionDigits: 1 })}만`
+        : won(v);
+  const tickAnchor = (v: number) => {
+    const x = sx(v);
+    if (x < PAD_L + 24) return "start";
+    if (x > W() - PAD_R - 24) return "end";
+    return "middle";
+  };
   const winnerLabel = (id: string | null) =>
     id ? cardShort(id) : "동률/불확실";
   const legendCards = () => {
@@ -194,14 +227,10 @@ export function SensitivityChart(props: {
               </rect>
             )}
           </For>
-          <For each={ticks}>
-            {(f) => (
-              <text
-                x={sx(lo() + (hi() - lo()) * f).toFixed(1)}
-                y={H - 4}
-                text-anchor={f === 0 ? "start" : f === 1 ? "end" : "middle"}
-              >
-                {won(lo() + (hi() - lo()) * f)}
+          <For each={ticks()}>
+            {(v) => (
+              <text x={sx(v).toFixed(1)} y={H - 4} text-anchor={tickAnchor(v)}>
+                {tickLabel(v)}
               </text>
             )}
           </For>

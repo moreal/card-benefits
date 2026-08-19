@@ -26,7 +26,10 @@ export function Sensitivity(props: {
   };
   const busy = () => props.state.status === "busy";
   const errored = () => (props.state.status === "error" ? props.state : null);
-  const done = () => (props.state.status === "done" ? props.state : null);
+  const done = () =>
+    props.state.status === "done" || props.state.status === "stale"
+      ? props.state
+      : null;
   const labelOf = (id: string) => {
     const item = ps.pattern.items.find((i) => i.id === id);
     return item ? itemLabel(item, ps.pattern.items) : id;
@@ -86,16 +89,29 @@ export function Sensitivity(props: {
             </Match>
             <Match when={done()}>
               {(d) => (
-                <SensitivityChart
-                  result={d().result}
-                  months={props.months}
-                  itemLabel={labelOf(d().itemId)}
-                  order={props.order}
-                  currentAmount={
-                    ps.pattern.items.find((i) => i.id === d().itemId)?.amount ??
-                    null
-                  }
-                />
+                <div class={["sens-result", { stale: d().status === "stale" }]}>
+                  <Show when={d().status === "stale"}>
+                    <p class="sens-stale" role="status">
+                      패턴이 바뀌었습니다 — 이 그래프는 이전 값 기준입니다.{" "}
+                      <button
+                        class="link-btn"
+                        onClick={() => props.onRun(d().itemId)}
+                      >
+                        다시 보기
+                      </button>
+                    </p>
+                  </Show>
+                  <SensitivityChart
+                    result={d().result}
+                    months={props.months}
+                    itemLabel={labelOf(d().itemId)}
+                    order={props.order}
+                    currentAmount={
+                      ps.pattern.items.find((i) => i.id === d().itemId)
+                        ?.amount ?? null
+                    }
+                  />
+                </div>
               )}
             </Match>
           </Switch>

@@ -1102,6 +1102,14 @@ svg text {
     -webkit-line-clamp: 3;
   }
 }
+@media (max-width: 400px) {
+  .preset-desc-slot {
+    min-height: 5.8em; /* four lines on the narrowest phones */
+  }
+  .preset-desc {
+    -webkit-line-clamp: 4;
+  }
+}
 .toast {
   position: fixed;
   left: 0.75rem;
@@ -1732,6 +1740,17 @@ svg text {
   @starting-style {
     opacity: 0;
   }
+}
+.sens-result.stale svg,
+.sens-result.stale .sens-table,
+.sens-result.stale .sens-conclusion {
+  opacity: 0.55;
+  transition: opacity var(--dur-fast) ease;
+}
+.sens-stale {
+  margin: 0 0 0.4rem;
+  font-size: 0.85rem;
+  color: var(--warn);
 }
 .sens-conclusion {
   margin: 0.2rem 0 0.35rem;

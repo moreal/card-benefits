@@ -85,10 +85,13 @@ export function PatternPage() {
   const [sensitivity, setSensitivity] = createSignal<SensitivityState>({
     status: "idle",
   });
+  // A finished chart stays visible but marked stale when the pattern moves on.
   createEffect(
     () => ps.scenario(),
     () => {
-      setSensitivity({ status: "idle" });
+      setSensitivity((s) =>
+        s.status === "done" ? { ...s, status: "stale" } : s,
+      );
     },
     { defer: true },
   );

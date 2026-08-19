@@ -52,10 +52,15 @@ export function reasonFor(c: CardResult, months: number): string {
     const unit = Object.keys(best.native)[0] ?? "KRW";
     return `${best.label} ${nativeLabel(unit, moneyAmount(best.native) / Math.max(1, months))}/월${capNote}`;
   }
-  const zeroPool = c.pools.find((p) => p.monthsAtZero > 0);
-  if (zeroPool) return `${zeroPool.label} 없음 — 전월 실적 조건 미달`;
+  // Nothing earned: say why, from the rules this pattern actually matched.
   const blocker = Object.entries(c.blockers).sort((a, b) => b[1] - a[1])[0];
-  if (blocker) return `혜택 없음 — ${REASON_LABELS[blocker[0]] ?? blocker[0]}`;
+  if (blocker) {
+    const label =
+      blocker[0] === "pool_capacity_zero"
+        ? "전월 실적 조건 미달 (한도 0)"
+        : (REASON_LABELS[blocker[0]] ?? blocker[0]);
+    return `혜택 없음 — ${label}`;
+  }
   return "이 패턴에 해당하는 혜택 없음";
 }
 
