@@ -107,6 +107,7 @@ export function SettingsPanel(props: { cards: CardSummary[] }) {
               type="number"
               min="0"
               step="1"
+              data-set="mile"
               value={s().mileValue}
               onChange={(e) =>
                 ps.updateSettings({ mileValue: Math.max(0, number(e) || 0) })

@@ -25,10 +25,9 @@ export function BenefitMatrix(props: {
           <span class="muted">(월 평균, 원화 환산)</span>
         </h3>
         <p class="muted">
-          각 칸은 엔진 추적(trace)에서 해당 항목의 거래에 붙은 보상을 합한
-          값입니다. 포인트·마일은 카드에 선언된 값(또는 위의 가정)으로
-          환산했습니다. 표시된 사유는 규칙에는 해당했지만 보상이 0이 된
-          이유입니다.
+          각 칸은 그 항목의 결제에 실제로 붙은 혜택을 월 평균으로 합한 값입니다.
+          포인트·마일은 카드에 선언된 값(또는 위의 가정)으로 환산했고, 노란
+          표시는 규칙에는 해당했지만 보상이 0이 된 이유입니다.
         </p>
         <div class="table-wrap">
           <table class="matrix-table">

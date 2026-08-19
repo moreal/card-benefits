@@ -72,7 +72,7 @@ describe("Results", () => {
 
   it("wires the sensitivity and scenario actions", () => {
     const { container, onRun, onSend } = mount();
-    fireEvent.click(screen.getByText("구간 분석"));
+    fireEvent.click(screen.getByText("구간으로 보기"));
     expect(onRun).toHaveBeenCalledWith("living");
     fireEvent.click(screen.getByText("이 패턴을 시나리오 편집기로 보내기"));
     expect(onSend).toHaveBeenCalled();

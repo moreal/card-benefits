@@ -1,14 +1,22 @@
 import {
+  type Accessor,
   createEffect,
   createSignal,
   flush,
   For,
+  getOwner,
+  runWithOwner,
+  type Setter,
   Show,
   untrack,
 } from "solid-js";
 
 import { moneyAmount } from "~/format";
-import type { CardResult, PoolUsage } from "~/pattern/analyze";
+import {
+  type CardResult,
+  type PoolUsage,
+  REASON_LABELS,
+} from "~/pattern/analyze";
 import { nativeLabel, won } from "~/pattern/format";
 
 function poolText(p: PoolUsage): string {
@@ -30,39 +38,102 @@ function transitionable(): boolean {
   );
 }
 
+/** The one line that explains a card's position: its biggest benefit, or why
+ * it earned nothing, plus any binding cap. */
+export function reasonFor(c: CardResult, months: number): string {
+  const exhausted = c.pools.filter(
+    (p) => p.avgCapacity > 0 && p.avgUsed / p.avgCapacity >= 0.999,
+  );
+  const capNote = exhausted.length
+    ? ` · ${exhausted.map((p) => p.label).join(", ")} 소진`
+    : "";
+  const best = c.ruleTotals.find((t) => (t.krw || 0) > 0);
+  if (best) {
+    const unit = Object.keys(best.native)[0] ?? "KRW";
+    return `${best.label} ${nativeLabel(unit, moneyAmount(best.native) / Math.max(1, months))}/월${capNote}`;
+  }
+  const zeroPool = c.pools.find((p) => p.monthsAtZero > 0);
+  if (zeroPool) return `${zeroPool.label} 없음 — 전월 실적 조건 미달`;
+  const blocker = Object.entries(c.blockers).sort((a, b) => b[1] - a[1])[0];
+  if (blocker) return `혜택 없음 — ${REASON_LABELS[blocker[0]] ?? blocker[0]}`;
+  return "이 패턴에 해당하는 혜택 없음";
+}
+
 /**
  * Cards ordered by net value. Each row: rank, name, a bar with the monthly
- * net, and the single biggest reason. Fees, points and pool usage stay behind
- * one "세부 내역" toggle so the comparison scans as five equal rows. A delta
- * chip shows what the last edit did to each card.
+ * net (diverging around zero when a card is negative), the value, and the
+ * single biggest reason. Fees, points and pool usage stay behind one
+ * "세부 내역" toggle so the comparison scans as five equal rows. A delta chip
+ * shows what the last edit did to each card.
  */
-export function Ranking(props: { cards: CardResult[]; months: number }) {
-  // Rows are keyed by card id so a re-rank moves DOM nodes instead of
-  // recreating them; when the order changes the move is wrapped in a view
-  // transition so the rows glide to their new slots.
-  const [cards, setCards] = createSignal<CardResult[]>(
-    untrack(() => props.cards),
+export function Ranking(props: {
+  cards: CardResult[];
+  months: number;
+  /** Changes when the pattern changed structurally; deltas reset then. */
+  deltaKey: string;
+  stale: boolean;
+}) {
+  // One stable row object per card holds that card's latest result in a
+  // signal, so a re-rank reorders existing DOM nodes (identity-keyed <For>)
+  // and the bars transition instead of being rebuilt. When the order
+  // changes the move is wrapped in a view transition so rows glide.
+  interface Row {
+    id: string;
+    card: Accessor<CardResult>;
+    setCard: Setter<CardResult>;
+  }
+  const owner = getOwner();
+  const rowByCard = new Map<string, Row>();
+  const freshRow = (c: CardResult): Row =>
+    runWithOwner(owner, () => {
+      const [card, setCard] = createSignal(c);
+      return { id: c.cardId, card, setCard };
+    });
+  const rowFor = (c: CardResult): Row => {
+    let row = rowByCard.get(c.cardId);
+    if (!row) {
+      row = freshRow(c);
+      rowByCard.set(c.cardId, row);
+    }
+    return row;
+  };
+  const [rows, setRows] = createSignal<Row[]>(
+    untrack(() => props.cards).map(rowFor),
   );
+  const cards = () => rows().map((r) => r.card());
   const [deltas, setDeltas] = createSignal<Record<string, number>>({});
   const [detailed, setDetailed] = createSignal(false);
+  let lastKey = untrack(() => props.deltaKey);
   createEffect(
-    () => props.cards,
-    (next) => {
+    () => [props.cards, props.deltaKey] as const,
+    ([next, key]) => {
       const prev = untrack(cards);
       const prevById = new Map(prev.map((c) => [c.cardId, c.monthly]));
       const nextDeltas: Record<string, number> = {};
-      for (const c of next) {
-        const before = prevById.get(c.cardId);
-        if (
-          before !== undefined &&
-          Math.round(before) !== Math.round(c.monthly)
-        )
-          nextDeltas[c.cardId] = c.monthly - before;
-      }
+      if (key === lastKey)
+        for (const c of next) {
+          const before = prevById.get(c.cardId);
+          if (
+            before !== undefined &&
+            Math.round(before) !== Math.round(c.monthly)
+          )
+            nextDeltas[c.cardId] = c.monthly - before;
+        }
+      lastKey = key;
       const orderChanged = orderOf(prev) !== orderOf(next);
       const apply = () => {
         setDeltas(nextDeltas);
-        setCards(() => next);
+        if (orderChanged) {
+          // solid-js 2.0.0-rc.0's list reconciler can drop a node on some
+          // permutations (e.g. abcde → baecd), so a re-rank rebuilds the rows
+          // instead of moving them; the view transition still morphs them by
+          // `view-transition-name`, and the bars settle at their new lengths.
+          rowByCard.clear();
+          for (const c of next) rowByCard.set(c.cardId, freshRow(c));
+        } else {
+          for (const c of next) rowFor(c).setCard(() => c);
+        }
+        setRows(next.map(rowFor));
         flush();
       };
       if (orderChanged && transitionable()) {
@@ -75,12 +146,16 @@ export function Ranking(props: { cards: CardResult[]; months: number }) {
     },
     { defer: true },
   );
-  const maxAbs = () => Math.max(1, ...cards().map((c) => Math.abs(c.net)));
-  const reason = (c: CardResult) => {
-    const best = c.ruleTotals.find((t) => (t.krw || 0) > 0);
-    if (!best) return "적용된 혜택 없음";
-    const unit = Object.keys(best.native)[0] ?? "KRW";
-    return `${best.label} ${nativeLabel(unit, moneyAmount(best.native) / Math.max(1, props.months))}/월`;
+  // Diverging scale: positive bars grow right from a zero baseline, negative
+  // bars grow left, so a bigger loss never reads as a bigger bar.
+  const posMax = () => Math.max(0, ...cards().map((c) => c.net));
+  const negMax = () => Math.max(0, ...cards().map((c) => -c.net));
+  const span = () => Math.max(1, posMax() + negMax());
+  const baseline = () => negMax() / span();
+  const geometry = (net: number) => {
+    const ratio = Math.abs(net) / span();
+    const x = net >= 0 ? baseline() : baseline() - ratio;
+    return { ratio: ratio.toFixed(4), x: `${(x * 100).toFixed(2)}%` };
   };
   return (
     <div class="ranking">
@@ -94,9 +169,11 @@ export function Ranking(props: { cards: CardResult[]; months: number }) {
           {detailed() ? "세부 내역 접기" : "세부 내역 보기"}
         </button>
       </div>
-      <For each={cards()} keyed={(c) => c.cardId}>
-        {(c) => {
+      <For each={rows()}>
+        {(row) => {
+          const c = row.card;
           const delta = () => deltas()[c().cardId];
+          const g = () => geometry(c().net);
           return (
             <div
               class={["rank-row", { top: c().rank === 1 }]}
@@ -121,22 +198,27 @@ export function Ranking(props: { cards: CardResult[]; months: number }) {
                   <span class="badge verified">검증</span>
                 </Show>
               </div>
-              <div class="rank-bar">
+              <div class="rank-bar" aria-hidden="true">
+                <Show when={negMax() > 0}>
+                  <span
+                    class="baseline"
+                    style={{ left: `${(baseline() * 100).toFixed(2)}%` }}
+                  />
+                </Show>
                 <div
                   class={["bar", { neg: c().net < 0 }]}
                   style={{
-                    "--ratio": (Math.abs(c().net) / maxAbs()).toFixed(4),
+                    "--ratio": g().ratio,
+                    "--x": g().x,
                     background: c().color,
                   }}
                 />
-                <span class="rank-net">
+              </div>
+              <div class="rank-value">
+                <span class={["rank-net", { neg: c().net < 0 }]}>
                   월 {won(c().monthly)}
-                  <span class="muted">
-                    {" "}
-                    · {props.months}개월 {won(c().net)}
-                  </span>
                 </span>
-                <Show when={delta() !== undefined}>
+                <Show when={delta() !== undefined && !props.stale}>
                   <span
                     class={[
                       "delta",
@@ -145,13 +227,13 @@ export function Ranking(props: { cards: CardResult[]; months: number }) {
                     ]}
                     title="마지막 변경 이후 월 환산 변화"
                   >
-                    {(delta() ?? 0) > 0 ? "▲" : "▼"} 월{" "}
+                    {(delta() ?? 0) > 0 ? "▲" : "▼"}{" "}
                     {won(Math.abs(delta() ?? 0))}
                   </span>
                 </Show>
               </div>
               <div class="rank-reason">
-                {reason(c())}
+                {reasonFor(c(), props.months)}
                 <Show when={c().rank > 1}>
                   <span class="muted">
                     {" "}
@@ -165,7 +247,7 @@ export function Ranking(props: { cards: CardResult[]; months: number }) {
               <Show when={detailed()}>
                 <div class="rank-detail enter-fast">
                   <div>
-                    혜택 {won(c().gross)}
+                    {props.months}개월 혜택 {won(c().gross)}
                     <Show when={c().points.length > 0}>
                       {" "}
                       (

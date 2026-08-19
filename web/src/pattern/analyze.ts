@@ -96,6 +96,8 @@ export interface CardResult {
   gapToWinner: number;
   /** True when the UI's valuation of rule totals reproduces the engine's gross. */
   valuationConsistent: boolean;
+  /** Matched-but-unrewarded rule evaluations by reason (why benefits were lost). */
+  blockers: Record<string, number>;
 }
 
 function labelsFrom(detail: CardDetail | undefined): {
@@ -196,6 +198,7 @@ function summarizeCard(
     Math.abs(valuedSum - gross) <= Math.max(1, ruleTotals.length);
 
   const net = moneyAmount(c.net_value);
+  const blockers = countBlockers(c);
   return {
     cardId: c.card_id,
     name: c.display_name,
@@ -221,7 +224,34 @@ function summarizeCard(
     rank: index + 1,
     gapToWinner: topNet - net,
     valuationConsistent,
+    blockers,
   };
+}
+
+/** Why a card earned less than it could: reasons the engine recorded on
+ * matched rules that paid nothing, with zero-capacity pools told apart. */
+function countBlockers(c: CardComparison): Record<string, number> {
+  const zeroPools: Record<string, Set<string>> = {};
+  for (const p of c.evaluation.periods)
+    for (const u of p.pools)
+      if (moneyAmount(u.capacity) === 0)
+        (zeroPools[p.period] ??= new Set()).add(u.pool_id);
+  const out: Record<string, number> = {};
+  for (const e of c.evaluation.trace) {
+    if (e.event !== "rule_evaluated") continue;
+    const t = e as RuleTrace;
+    if (t.rewarded || !t.matched || !t.reason || !REASON_LABELS[t.reason])
+      continue;
+    const poolId = t.reward?.pool_id ?? null;
+    const reason =
+      t.reason === "pool_exhausted" &&
+      poolId &&
+      zeroPools[t.period]?.has(poolId)
+        ? "pool_capacity_zero"
+        : t.reason;
+    out[reason] = (out[reason] ?? 0) + 1;
+  }
+  return out;
 }
 
 // ── item × card matrix ─────────────────────────────────────────────────

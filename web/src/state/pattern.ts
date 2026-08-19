@@ -7,8 +7,10 @@ import {
   createContext,
   createEffect,
   createMemo,
+  createSignal,
   createStore,
   deep,
+  snapshot,
   type Store,
   useContext,
 } from "solid-js";
@@ -60,6 +62,14 @@ export interface PatternState {
   loadPreset: (presetId: string) => void;
   clear: () => void;
   updateSettings: (patch: Partial<PatternSettings>) => void;
+  /** The preset the current pattern started from (null after a fresh load with edits). */
+  sourcePresetId: () => string | null;
+  /** True once the user has edited the loaded preset. */
+  modified: () => boolean;
+  /** A user-modified pattern that a preset/clear just replaced, until dismissed. */
+  replaced: () => Pattern | null;
+  undoReplace: () => void;
+  dismissReplaced: () => void;
 }
 
 /** Creates the page's pattern store; call inside a component (needs an owner). */
@@ -76,11 +86,34 @@ export function createPatternState(
   const cardRefs = createMemo(() => patternCardRefs(deep(pattern)));
 
   const item = (p: Pattern, id: string) => p.items.find((i) => i.id === id);
+  const [sourcePresetId, setSourcePresetId] = createSignal<string | null>(
+    initial.presetId,
+  );
+  const [replaced, setReplaced] = createSignal<Pattern | null>(null);
+  /** Keep the user's work recoverable when a whole-pattern replacement lands on it. */
+  const stash = () => {
+    if (pattern.presetId === null && pattern.items.length > 0)
+      setReplaced(snapshot(pattern));
+    else setReplaced(null);
+  };
 
   return {
     pattern,
     scenario,
     cardRefs,
+    sourcePresetId,
+    modified: () => pattern.presetId === null,
+    replaced,
+    undoReplace() {
+      const prev = replaced();
+      if (!prev) return;
+      setReplaced(null);
+      setSourcePresetId(null);
+      setPattern(() => prev);
+    },
+    dismissReplaced() {
+      setReplaced(null);
+    },
     setAmount(id, amount) {
       setPattern((p) => {
         const it = item(p, id);
@@ -129,14 +162,18 @@ export function createPatternState(
     loadPreset(presetId) {
       const preset = PRESETS.find((x) => x.id === presetId);
       if (!preset) return;
+      stash();
       const base = { ...defaultSettings(), cards: [...pattern.settings.cards] };
+      setSourcePresetId(preset.id);
       setPattern(() => patternFromPreset(preset, base));
     },
     clear() {
+      stash();
       const settings = {
         ...defaultSettings(),
         cards: [...pattern.settings.cards],
       };
+      setSourcePresetId(null);
       setPattern(() => ({ version: 1, presetId: null, items: [], settings }));
     },
     updateSettings(patch) {

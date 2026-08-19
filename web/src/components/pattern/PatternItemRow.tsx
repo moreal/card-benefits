@@ -1,5 +1,6 @@
-import { createSignal, For, Show } from "solid-js";
+import { createMemo, createSignal, For, Show } from "solid-js";
 
+import { AmountInput } from "~/components/pattern/AmountInput";
 import { TOGGLE_LABELS } from "~/pattern/catalog";
 import { amountLabel, won } from "~/pattern/format";
 import {
@@ -22,8 +23,9 @@ export function PatternItemRow(props: { item: PatternItem }) {
     Number((e.currentTarget as HTMLInputElement).value);
   const pct = () =>
     `${Math.min(100, Math.max(0, (props.item.amount / t().max) * 100)).toFixed(2)}%`;
-  const amountId = () => `amount-${props.item.id}`;
   const [hintOpen, setHintOpen] = createSignal(false);
+  // A memo (not a raw store read) is what the typed field derives from.
+  const amount = createMemo(() => props.item.amount);
   return (
     <div
       class={["pitem", "enter-fast", { disabled: !props.item.enabled }]}
@@ -80,23 +82,13 @@ export function PatternItemRow(props: { item: PatternItem }) {
         onInput={(e) => ps.setAmount(props.item.id, number(e))}
       />
       <div class="pitem-controls">
-        <span class="field">
-          <input
-            id={amountId()}
-            type="number"
-            min="0"
-            step={t().step}
-            value={props.item.amount}
-            aria-label="월 사용액"
-            inputmode="numeric"
-            onInput={(e) =>
-              ps.setAmount(props.item.id, Math.max(0, number(e) || 0))
-            }
-          />
-          <span class="suffix">
-            {t().currency === "USD" ? "$/월" : "원/월"}
-          </span>
-        </span>
+        <AmountInput
+          value={amount()}
+          step={t().step}
+          suffix={t().currency === "USD" ? "$/월" : "원/월"}
+          ariaLabel="월 사용액"
+          onCommit={(v) => ps.setAmount(props.item.id, v)}
+        />
         <label class="count">
           월
           <input

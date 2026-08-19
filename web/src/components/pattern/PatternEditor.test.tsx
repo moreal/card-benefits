@@ -86,13 +86,14 @@ describe("PatternEditor", () => {
     expect(
       ps.pattern.items.find((i) => i.id === "online-shopping")?.amount,
     ).toBe(200000);
+    // The typed field mirrors the slider and formats when not focused.
     expect(
       (
         row.querySelector(
-          'input[aria-label="월 사용액"][type="number"]',
+          '.field input[aria-label="월 사용액"]',
         ) as HTMLInputElement
       ).value,
-    ).toBe("200000");
+    ).toBe("200,000");
     expect(row.textContent).toContain("월 200,000원 · 4회");
     setValue(
       row.querySelector('input[aria-label="월 결제 횟수"]')!,

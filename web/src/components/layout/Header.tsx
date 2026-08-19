@@ -1,11 +1,10 @@
-import { Errored, For, Loading } from "solid-js";
+import { For } from "solid-js";
 
 import { Link } from "~/components/common/Link";
-import { formatVersion } from "~/format-version";
-import { useEngine } from "~/state/engine";
 
-const NAV: { href: string; label: string }[] = [
-  { href: "/pattern", label: "소비 패턴" },
+const PRIMARY = { href: "/pattern", label: "소비 패턴" };
+/** Technical pages: the engine's projections for people checking the maths. */
+const TOOLS: { href: string; label: string }[] = [
   { href: "/cards", label: "카드" },
   { href: "/scenario", label: "시나리오" },
   { href: "/compare", label: "비교" },
@@ -14,7 +13,6 @@ const NAV: { href: string; label: string }[] = [
 ];
 
 export function Header() {
-  const engine = useEngine();
   return (
     <>
       <a class="skip-link" href="#content">
@@ -26,7 +24,10 @@ export function Header() {
           Card Benefit Analysis
         </h1>
         <nav class="site-nav" aria-label="주요 메뉴">
-          <For each={NAV}>
+          <Link href={PRIMARY.href}>{PRIMARY.label}</Link>
+          <span class="nav-sep" aria-hidden="true" />
+          <span class="nav-group-label">도구</span>
+          <For each={TOOLS}>
             {(n) => (
               <Link href={n.href} exact={n.href !== "/cards"}>
                 {n.label}
@@ -34,13 +35,6 @@ export function Header() {
             )}
           </For>
         </nav>
-        <span class="version">
-          <Errored fallback={<>engine unavailable — start card-api</>}>
-            <Loading fallback={<>…</>}>
-              {formatVersion(engine.version())}
-            </Loading>
-          </Errored>
-        </span>
       </header>
     </>
   );

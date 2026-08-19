@@ -35,6 +35,7 @@ export const card = (
   rank,
   gapToWinner: rank === 1 ? 0 : 1000,
   valuationConsistent: true,
+  blockers: {},
 });
 
 export const matrix: MatrixRow[] = [

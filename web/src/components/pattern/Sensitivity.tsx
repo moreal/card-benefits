@@ -5,10 +5,12 @@ import { SensitivityChart } from "~/components/pattern/SensitivityChart";
 import { itemLabel } from "~/pattern/model";
 import { usePattern } from "~/state/pattern";
 
-/** "이 항목을 바꾸면 승자가 바뀔까?" — pick an item, run the engine's range analysis. */
+/** "이 항목을 바꾸면 승자가 바뀔까?" — pick an item, sweep its amount. */
 export function Sensitivity(props: {
   state: SensitivityState;
   months: number;
+  /** Card ids in current ranking order (legend follows the ranking). */
+  order: string[];
   onRun: (itemId: string) => void;
 }) {
   const ps = usePattern();
@@ -33,6 +35,7 @@ export function Sensitivity(props: {
         <div class="sens-form">
           <select
             value={selected() ?? ""}
+            aria-label="분석할 항목"
             onChange={(e) => setChosen(e.currentTarget.value)}
           >
             <For each={enabled()}>
@@ -43,27 +46,29 @@ export function Sensitivity(props: {
           </select>{" "}
           <button
             disabled={busy()}
+            aria-busy={busy() ? "true" : "false"}
             onClick={() => {
               const id = selected();
               if (id) props.onRun(id);
             }}
           >
-            {busy() ? "분석 중…" : "구간 분석"}
+            {busy() ? "분석 중…" : "구간으로 보기"}
           </button>
         </div>
         <div class="sens-out">
           <Switch
             fallback={
               <p class="muted">
-                항목을 고르고 실행하면, 그 항목의 월 사용액이 달라질 때 어느
-                카드가 유리한지 구간으로 보여줍니다 (엔진의 1차원 구간 분석).
+                항목을 고르고 실행하면, 그 항목의 월 사용액을 0부터 지금의
+                2.5배까지 바꿔 보며 어느 구간에서 어느 카드가 유리한지
+                보여줍니다.
               </p>
             }
           >
-            <Match when={props.state.status === "busy"}>
+            <Match when={busy()}>
               <p class="muted">
-                구간 분석 중… (항목 금액을 0부터 현재의 2.5배까지 훑으며
-                카드별로 다시 계산합니다)
+                구간 분석 중… (금액을 0부터 현재의 2.5배까지 훑으며 카드별로
+                다시 계산합니다)
               </p>
             </Match>
             <Match when={errored()}>
@@ -75,6 +80,7 @@ export function Sensitivity(props: {
                   result={d().result}
                   months={props.months}
                   itemLabel={labelOf(d().itemId)}
+                  order={props.order}
                   currentAmount={
                     ps.pattern.items.find((i) => i.id === d().itemId)?.amount ??
                     null

@@ -20,6 +20,7 @@ export function SensitivityChart(props: {
   result: RangeResult;
   months: number;
   itemLabel: string;
+  order: string[];
   currentAmount: number | null;
 }) {
   const months = () => Math.max(1, props.months);
@@ -58,17 +59,37 @@ export function SensitivityChart(props: {
   const ticks = [0, 0.25, 0.5, 0.75, 1];
   const winnerLabel = (id: string | null) =>
     id ? cardShort(id) : "동률/불확실";
+  const legendCards = () => {
+    const rank = new Map(props.order.map((id, i) => [id, i]));
+    return [...props.result.cards].sort(
+      (a, b) => (rank.get(a) ?? 99) - (rank.get(b) ?? 99),
+    );
+  };
+  /** One-sentence answer to the section's question, before the chart. */
+  const conclusion = () => {
+    const ivs = props.result.intervals;
+    const winners = [...new Set(ivs.map((iv) => iv.winner))];
+    if (winners.length === 1)
+      return `${won(lo())}부터 ${won(hi())}까지 어디서든 ${winnerLabel(winners[0] ?? null)} — 이 항목만으로는 승자가 바뀌지 않습니다.`;
+    const changes = ivs
+      .slice(1)
+      .filter((iv, i) => iv.winner !== ivs[i]!.winner)
+      .map(
+        (iv) => `${won(moneyAmount(iv.from))}부터 ${winnerLabel(iv.winner)}`,
+      );
+    return `${won(lo())}에서는 ${winnerLabel(ivs[0]?.winner ?? null)}, ${changes.join(", ")}.`;
+  };
   return (
     <>
+      <p class="sens-conclusion">{conclusion()}</p>
       <p class="muted">
         <b>{props.itemLabel}</b>의 월 사용액을 {won(lo())}부터 {won(hi())}까지
         바꿀 때의 카드별 월 환산 순가치. 다른 항목은 그대로 (그 외 월 지출{" "}
         {won(moneyAmount(props.result.other_monthly_spend))}).{" "}
-        {shapeNote(props.result.shape_assumption, props.itemLabel)}.{" "}
-        {props.result.evaluations}회 평가.
+        {shapeNote(props.result.shape_assumption, props.itemLabel)}.
       </p>
       <div class="legend">
-        <For each={props.result.cards}>
+        <For each={legendCards()}>
           {(c) => (
             <span>
               <i class="swatch" style={{ background: cardColor(c) }} />
@@ -130,6 +151,13 @@ export function SensitivityChart(props: {
           >
             <title>현재 값</title>
           </line>
+          <text
+            x={(sx(props.currentAmount ?? 0) + 4).toFixed(1)}
+            y={PAD_T + 10}
+            text-anchor="start"
+          >
+            현재 {won(props.currentAmount ?? 0)}
+          </text>
         </Show>
         <For each={props.result.intervals}>
           {(iv) => (

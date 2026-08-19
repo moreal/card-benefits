@@ -2,6 +2,7 @@ import type { RouterHistory } from "@solidjs/router";
 import { Errored, Loading, untrack } from "solid-js";
 
 import { ErrorPanel } from "~/components/common/ErrorPanel";
+import { Footer } from "~/components/layout/Footer";
 import { Header } from "~/components/layout/Header";
 import { createAppRouter } from "~/router";
 import { AppStateProvider } from "~/state/app";
@@ -31,6 +32,7 @@ export function App(props: { history?: RouterHistory }) {
                   </Loading>
                 </Errored>
               </main>
+              <Footer />
             </>
           )}
         </Router>

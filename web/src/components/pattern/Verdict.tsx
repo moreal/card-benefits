@@ -1,7 +1,24 @@
 import { For, Show } from "solid-js";
 
 import type { CardResult } from "~/pattern/analyze";
-import { won } from "~/pattern/format";
+import { josa, won } from "~/pattern/format";
+import { usePattern } from "~/state/pattern";
+
+/** Opens the settings panel and focuses the field a caveat refers to. */
+function focusSetting(name: string) {
+  const details =
+    document.querySelector<HTMLDetailsElement>("details.settings");
+  if (details) details.open = true;
+  const input = document.querySelector<HTMLInputElement>(
+    `[data-set="${name}"]`,
+  );
+  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  input?.scrollIntoView({
+    behavior: reduce ? "auto" : "smooth",
+    block: "center",
+  });
+  input?.focus({ preventScroll: true });
+}
 
 /**
  * The answer, in reading order: which card → how much per month → versus the
@@ -19,18 +36,37 @@ export function Verdict(props: {
   const gap = () => (second() ? top()!.net - second()!.net : 0);
   const outcome = () =>
     !props.winner ? "tie" : (top()?.net ?? 0) < 0 ? "loss" : "win";
-  const caveats = () => {
-    const out: string[] = [];
+  const ps = usePattern();
+  interface Caveat {
+    text: string;
+    action?: { label: string; setting: string };
+  }
+  const caveats = (): Caveat[] => {
+    const out: Caveat[] = [];
     const t = top();
     if (!t) return out;
-    if (t.status !== "verified")
-      out.push(
-        `${t.short}의 결과는 가정을 포함합니다${t.assumptionNote ? ` — ${t.assumptionNote}` : ""}.`,
-      );
-    if (second() && Math.abs(gap()) < 12000)
-      out.push(
-        "2위와의 차이가 월 1,000원 이내입니다 — 작은 습관 차이로 뒤집힐 수 있습니다.",
-      );
+    const miles = t.points.find((p) => p.unit === "kal-miles")?.amount ?? 0;
+    if (miles > 0) {
+      // The lead depends on the mile valuation: below this value the runner-up wins.
+      const mileValue = ps.pattern.settings.mileValue;
+      const breakEven = second() ? mileValue - gap() / miles : null;
+      out.push({
+        text:
+          `1마일 = ${mileValue}원 가정이 결과의 핵심입니다` +
+          (breakEven !== null && breakEven > 0
+            ? ` — ${Math.floor(breakEven)}원 이하로 보면 2위 ${second()!.short}${josa(second()!.short, "이", "가")} 앞섭니다.`
+            : "."),
+        action: { label: "가정 조정", setting: "mile" },
+      });
+    } else if (t.status !== "verified") {
+      out.push({
+        text: `${t.short}의 결과는 가정을 포함합니다${t.assumptionNote ? ` — ${t.assumptionNote}` : ""}.`,
+      });
+    }
+    if (second() && Math.abs(gap()) / months() < 1000)
+      out.push({
+        text: "2위와의 차이가 월 1,000원 이내입니다 — 작은 습관 차이로 뒤집힐 수 있습니다.",
+      });
     return out;
   };
   const eyebrow = () =>
@@ -92,7 +128,26 @@ export function Verdict(props: {
           </Show>
           <Show when={caveats().length > 0}>
             <ul class="verdict-caveats">
-              <For each={caveats()}>{(c) => <li>{c}</li>}</For>
+              <For each={caveats()}>
+                {(c) => (
+                  <li>
+                    {c.text}
+                    <Show when={c.action}>
+                      {(a) => (
+                        <>
+                          {" "}
+                          <button
+                            class="link-btn"
+                            onClick={() => focusSetting(a().setting)}
+                          >
+                            {a().label}
+                          </button>
+                        </>
+                      )}
+                    </Show>
+                  </li>
+                )}
+              </For>
             </ul>
           </Show>
         </section>

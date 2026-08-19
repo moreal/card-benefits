@@ -1,3 +1,4 @@
+import { Portal } from "@solidjs/web";
 import { Show } from "solid-js";
 
 import { BenefitMatrix } from "~/components/pattern/BenefitMatrix";
@@ -7,6 +8,7 @@ import { Sensitivity } from "~/components/pattern/Sensitivity";
 import { Verdict } from "~/components/pattern/Verdict";
 import type { CardResult, MatrixRow } from "~/pattern/analyze";
 import { won } from "~/pattern/format";
+import { usePattern } from "~/state/pattern";
 import type { RangeResult } from "~/types";
 
 /** Engine comparison projected for display (see `~/pattern/analyze`). */
@@ -30,6 +32,10 @@ export function Results(props: {
   onRunSensitivity: (itemId: string) => void;
   onSendToScenario: () => void;
 }) {
+  const ps = usePattern();
+  // Structural identity of the pattern: deltas only make sense within it.
+  const deltaKey = () =>
+    `${ps.pattern.presetId ?? "custom"}|${ps.pattern.items.map((i) => i.id).join(",")}`;
   return (
     <Show
       when={props.results}
@@ -43,7 +49,7 @@ export function Results(props: {
       }
     >
       {(r) => (
-        <div class="enter">
+        <div class={["results", "enter", { stale: props.pending }]}>
           <div
             class={["results-status", { stale: props.pending }]}
             role="status"
@@ -52,14 +58,19 @@ export function Results(props: {
           >
             <Show
               when={props.pending}
-              fallback={<>{r().months}개월 기준 · 엔진이 계산한 결과</>}
+              fallback={<>{r().months}개월 기준 계산 결과</>}
             >
               <span>다시 계산 중…</span>
               <span class="progress-line" aria-hidden="true" />
             </Show>
           </div>
           <Verdict cards={r().cards} months={r().months} winner={r().winner} />
-          <Ranking cards={r().cards} months={r().months} />
+          <Ranking
+            cards={r().cards}
+            months={r().months}
+            deltaKey={deltaKey()}
+            stale={props.pending}
+          />
           <BenefitMatrix
             cards={r().cards}
             matrix={r().matrix}
@@ -68,13 +79,16 @@ export function Results(props: {
           <Sensitivity
             state={props.sensitivity}
             months={r().months}
+            order={r().cards.map((c) => c.cardId)}
             onRun={props.onRunSensitivity}
           />
           <Details
             cards={r().cards}
             onSendToScenario={props.onSendToScenario}
           />
-          <MobileVerdictBar cards={r().cards} pending={props.pending} />
+          <Portal mount={document.body}>
+            <MobileVerdictBar cards={r().cards} pending={props.pending} />
+          </Portal>
         </div>
       )}
     </Show>
@@ -83,7 +97,8 @@ export function Results(props: {
 
 /**
  * On single-column layouts the results live below the editor, so a fixed bar
- * keeps the answer next to the controls and jumps to the details on tap.
+ * (portalled to <body> so no transformed ancestor can trap it) keeps the
+ * answer next to the controls and jumps to the details on tap.
  */
 function MobileVerdictBar(props: { cards: CardResult[]; pending: boolean }) {
   const top = () => props.cards[0];
