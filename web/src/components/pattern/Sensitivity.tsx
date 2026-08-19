@@ -5,6 +5,7 @@ import type {
   SensitivityState,
 } from "~/components/pattern/Results";
 import { SensitivityChart } from "~/components/pattern/SensitivityChart";
+import { won } from "~/pattern/format";
 import { itemLabel, templateOf } from "~/pattern/model";
 import { usePattern } from "~/state/pattern";
 
@@ -88,7 +89,23 @@ export function Sensitivity(props: {
                   when={s().reason === "gone"}
                   fallback={
                     <>
-                      패턴이 바뀌었습니다 — 이 그래프는 이전 값 기준입니다.{" "}
+                      <Show
+                        when={s().reason === "range"}
+                        fallback={
+                          <>
+                            패턴이 바뀌었습니다 — 이 그래프는 이전 값
+                            기준입니다.
+                          </>
+                        }
+                      >
+                        현재 값 {won(liveAmount(s().snapshot.itemId) ?? 0)}
+                        은(는) 분석 범위(0원–
+                        {won(
+                          Object.values(s().snapshot.result.parameter.to)[0] ??
+                            0,
+                        )}
+                        ) 밖입니다.
+                      </Show>{" "}
                       <button
                         class="link-btn"
                         onClick={() => props.onRun(s().snapshot.itemId)}
@@ -98,7 +115,7 @@ export function Sensitivity(props: {
                     </>
                   }
                 >
-                  "{s().snapshot.itemLabel}" 항목이 패턴에서 빠졌습니다 — 다른
+                  ‘{s().snapshot.itemLabel}’ 항목이 패턴에서 빠졌습니다 — 다른
                   항목을 골라 구간으로 보세요.
                 </Show>
               </p>

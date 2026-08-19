@@ -77,25 +77,32 @@ export function SensitivityChart(props: {
           `${i === 0 ? "M" : "L"}${sx(p.x).toFixed(1)},${sy(p.y).toFixed(1)}`,
       )
       .join(" ");
-  // Round-value ticks (1·2·5 × 10ⁿ), fewer on narrow plots, labelled in 만원
-  // so five labels never collide on a phone.
-  const ticks = () => {
+  // Round-value ticks (1·2·2.5·5 × 10ⁿ), fewer on narrow plots, all in one
+  // unit (만원 once the step reaches 10,000) so labels stay short and never
+  // collide on a phone; the range end gets a label when the last tick falls
+  // well short of it.
+  const tickStep = () => {
     const target = W() < 520 ? 3 : 5;
-    const span = Math.max(1, hi() - lo());
-    const raw = span / target;
+    const raw = Math.max(1, hi() - lo()) / target;
     const mag = 10 ** Math.floor(Math.log10(raw));
-    const step = [1, 2, 5, 10].map((m) => m * mag).find((c) => c >= raw) ?? mag;
+    return [1, 2, 2.5, 5, 10].map((m) => m * mag).find((c) => c >= raw) ?? mag;
+  };
+  const ticks = () => {
+    const step = tickStep();
     const out: number[] = [];
     for (let v = Math.ceil(lo() / step) * step; v <= hi() + 1e-6; v += step)
       out.push(v);
+    const last = out[out.length - 1] ?? lo();
+    if (hi() - last >= step * 0.4) out.push(hi());
     return out;
   };
-  const tickLabel = (v: number) =>
-    v === 0
-      ? "0"
-      : Math.abs(v) >= 10000
-        ? `${(v / 10000).toLocaleString("ko-KR", { maximumFractionDigits: 1 })}만`
-        : won(v);
+  const inMan = () => tickStep() >= 10000;
+  const tickLabel = (v: number) => {
+    if (v === 0) return "0";
+    if (inMan())
+      return `${(v / 10000).toLocaleString("ko-KR", { maximumFractionDigits: 1 })}만`;
+    return `${v.toLocaleString("ko-KR")}원`;
+  };
   const tickAnchor = (v: number) => {
     const x = sx(v);
     if (x < PAD_L + 24) return "start";
@@ -245,33 +252,35 @@ export function SensitivityChart(props: {
           </For>
         </svg>
       </div>
-      <table class="sens-table">
-        <thead>
-          <tr>
-            <th>구간 (월 사용액)</th>
-            <th>유리한 카드</th>
-            <th class="num">우위 (월)</th>
-          </tr>
-        </thead>
-        <tbody>
-          <For each={props.result.intervals}>
-            {(iv) => (
-              <tr>
-                <td class="num">
-                  {won(moneyAmount(iv.from))} – {won(moneyAmount(iv.to))}
-                </td>
-                <td style={{ color: cardColor(iv.winner) }}>
-                  <b>{winnerLabel(iv.winner)}</b>
-                </td>
-                <td class="num">
-                  {won(moneyAmount(iv.min_advantage) / months())} ~{" "}
-                  {won(moneyAmount(iv.max_advantage) / months())} /월
-                </td>
-              </tr>
-            )}
-          </For>
-        </tbody>
-      </table>
+      <div class="table-wrap">
+        <table class="sens-table">
+          <thead>
+            <tr>
+              <th>구간 (월 사용액)</th>
+              <th>유리한 카드</th>
+              <th class="num">우위 (월)</th>
+            </tr>
+          </thead>
+          <tbody>
+            <For each={props.result.intervals}>
+              {(iv) => (
+                <tr>
+                  <td class="num">
+                    {won(moneyAmount(iv.from))} – {won(moneyAmount(iv.to))}
+                  </td>
+                  <td style={{ color: cardColor(iv.winner) }}>
+                    <b>{winnerLabel(iv.winner)}</b>
+                  </td>
+                  <td class="num">
+                    {won(moneyAmount(iv.min_advantage) / months())} ~{" "}
+                    {won(moneyAmount(iv.max_advantage) / months())}
+                  </td>
+                </tr>
+              )}
+            </For>
+          </tbody>
+        </table>
+      </div>
     </>
   );
 }

@@ -32,11 +32,11 @@ export type SensitivityState =
   | { status: "idle" }
   | { status: "busy"; itemId: string; previous: SensitivitySnapshot | null }
   | { status: "done"; snapshot: SensitivitySnapshot }
-  /** The pattern changed ("changed") or the swept item left it ("gone"). */
+  /** The pattern changed, the swept item left it, or its live amount left the swept range. */
   | {
       status: "stale";
       snapshot: SensitivitySnapshot;
-      reason: "changed" | "gone";
+      reason: "changed" | "gone" | "range";
     }
   | {
       status: "error";

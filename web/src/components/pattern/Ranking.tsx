@@ -22,7 +22,7 @@ import { nativeLabel, won } from "~/pattern/format";
 function poolText(p: PoolUsage): string {
   const unit = p.unit === "KRW" ? "원" : "P";
   if (p.monthsAtZero > 0 && p.avgCapacity === 0)
-    return `${p.label}: 전월 실적 조건 미달 → 한도 0`;
+    return `${p.label}: 전월 실적 미달 (한도 0)`;
   const share = p.avgCapacity > 0 ? p.avgUsed / p.avgCapacity : 0;
   return `${p.label}: 월 ${Math.round(p.avgUsed).toLocaleString("ko-KR")}/${Math.round(p.avgCapacity).toLocaleString("ko-KR")}${unit} 사용${share >= 0.999 ? " (한도 소진)" : ""}${p.monthsAtZero > 0 ? ` (${p.monthsAtZero}개월은 한도 0)` : ""}`;
 }

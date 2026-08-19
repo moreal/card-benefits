@@ -1733,15 +1733,15 @@ svg text {
     opacity: 0;
   }
 }
-.sens-result svg,
-.sens-result .sens-table,
-.sens-result .sens-conclusion {
+.sens-result {
   transition: opacity var(--dur-fast) ease;
 }
-.sens-result.stale svg,
-.sens-result.stale .sens-table,
-.sens-result.stale .sens-conclusion {
+.sens-result.stale {
   opacity: 0.55;
+}
+.sens-table td.num,
+.sens-table th {
+  white-space: nowrap;
 }
 .sens-notice {
   display: flex;

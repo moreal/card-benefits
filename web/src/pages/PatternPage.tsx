@@ -12,6 +12,7 @@ import {
   Errored,
   isPending,
   Loading,
+  snapshot,
 } from "solid-js";
 
 import { api } from "~/api";
@@ -21,6 +22,7 @@ import { PresetChips } from "~/components/pattern/PresetChips";
 import {
   type PatternResults,
   Results,
+  type SensitivitySnapshot,
   type SensitivityState,
 } from "~/components/pattern/Results";
 import { ResultsSkeleton } from "~/components/pattern/ResultsSkeleton";
@@ -28,6 +30,7 @@ import { itemMatrix, summarizeCards } from "~/pattern/analyze";
 import {
   itemLabel,
   itemMonthlyKrw,
+  type Pattern,
   patternCardRefs,
   templateOf,
   toScenario,
@@ -85,7 +88,8 @@ export function PatternPage() {
   // Sensitivity is an explicit action (one range analysis per click). The
   // result is a self-contained snapshot; later pattern edits mark it stale
   // (a whole-pattern replacement clears it) unless the edit is the swept
-  // item's own amount, which the chart already covers.
+  // item's own amount, which the chart already covers — until that amount
+  // leaves the swept range.
   const [sensitivity, setSensitivity] = createSignal<SensitivityState>({
     status: "idle",
   });
@@ -95,19 +99,32 @@ export function PatternPage() {
       : s.status === "busy" || s.status === "error"
         ? s.previous
         : null;
+  /** What the chart depends on besides the swept item's own amount. */
+  const signature = (p: Pattern, swept: string | null) =>
+    JSON.stringify({
+      items: p.items.map((i) => ({
+        ...i,
+        amount: i.id === swept ? null : i.amount,
+      })),
+      settings: p.settings,
+    });
+  const outOfRange = (snap: SensitivitySnapshot, amount: number | null) => {
+    if (amount === null) return false;
+    const to = Object.values(snap.result.parameter.to)[0] ?? 0;
+    return amount > to;
+  };
   createEffect(
     () => {
       const swept = currentSnapshot(sensitivity())?.itemId ?? null;
       const p = deep(ps.pattern);
       const item = p.items.find((i) => i.id === swept);
-      const sig = JSON.stringify({
-        items: p.items.map((i) => ({
-          ...i,
-          amount: i.id === swept ? null : i.amount,
-        })),
-        settings: p.settings,
-      });
-      return { gen: ps.generation(), sig, swept, exists: !!item?.enabled };
+      return {
+        gen: ps.generation(),
+        sig: signature(p, swept),
+        swept,
+        exists: !!item?.enabled,
+        amount: item?.enabled ? item.amount : null,
+      };
     },
     (v, prev) => {
       if (!prev || v.swept !== prev.swept) return;
@@ -115,17 +132,24 @@ export function PatternPage() {
       // returning the same object when nothing changes keeps this from
       // re-triggering itself.
       setSensitivity((s) => {
-        if (s.status !== "done" && s.status !== "stale") return s;
+        if (s.status === "idle" || s.status === "busy") return s;
         if (v.gen !== prev.gen) return { status: "idle" };
+        const snap = currentSnapshot(s);
+        if (!snap) return v.gen !== prev.gen ? { status: "idle" } : s;
         if (!v.exists)
           return s.status === "stale" && s.reason === "gone"
             ? s
-            : { status: "stale", snapshot: s.snapshot, reason: "gone" };
+            : { status: "stale", snapshot: snap, reason: "gone" };
+        if (s.status === "error") return s;
         if (v.sig !== prev.sig && s.status === "done")
-          return { status: "stale", snapshot: s.snapshot, reason: "changed" };
-        // The swept item came back: the chart is stale-but-rerunnable again.
+          return { status: "stale", snapshot: snap, reason: "changed" };
         if (s.status === "stale" && s.reason === "gone")
-          return { status: "stale", snapshot: s.snapshot, reason: "changed" };
+          return { status: "stale", snapshot: snap, reason: "changed" };
+        const beyond = outOfRange(snap, v.amount);
+        if (beyond && s.status === "done")
+          return { status: "stale", snapshot: snap, reason: "range" };
+        if (!beyond && s.status === "stale" && s.reason === "range")
+          return { status: "done", snapshot: snap };
         return s;
       });
     },
@@ -162,6 +186,10 @@ export function PatternPage() {
     );
     const resolution = Math.max(1000, Math.round(to / 40 / 1000) * 1000);
     const itemLabelText = itemLabel(item, ps.pattern.items);
+    // Stamp what the run is based on so a result that lands after further
+    // edits is filed as stale (or dropped after a whole-pattern replacement).
+    const gen0 = ps.generation();
+    const sig0 = signature(snapshot(ps.pattern), itemId);
     setSensitivity({ status: "busy", itemId, previous });
     try {
       const result = await api.range1D(
@@ -171,16 +199,29 @@ export function PatternPage() {
         resolution,
         "current",
       );
-      setSensitivity({
-        status: "done",
-        snapshot: {
-          itemId,
-          itemLabel: itemLabelText,
-          amountAtRun: item.amount,
-          result,
-        },
-      });
+      const snap: SensitivitySnapshot = {
+        itemId,
+        itemLabel: itemLabelText,
+        amountAtRun: item.amount,
+        result,
+      };
+      if (ps.generation() !== gen0) {
+        setSensitivity({ status: "idle" });
+        return;
+      }
+      const now = ps.pattern.items.find((i) => i.id === itemId);
+      if (!now?.enabled)
+        setSensitivity({ status: "stale", snapshot: snap, reason: "gone" });
+      else if (signature(snapshot(ps.pattern), itemId) !== sig0)
+        setSensitivity({ status: "stale", snapshot: snap, reason: "changed" });
+      else if (outOfRange(snap, now.amount))
+        setSensitivity({ status: "stale", snapshot: snap, reason: "range" });
+      else setSensitivity({ status: "done", snapshot: snap });
     } catch {
+      if (ps.generation() !== gen0) {
+        setSensitivity({ status: "idle" });
+        return;
+      }
       setSensitivity({
         status: "error",
         itemId,
