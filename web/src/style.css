@@ -1083,7 +1083,7 @@ svg text {
 }
 @media (max-width: 640px) {
   .preset-desc-slot {
-    min-height: 4.35em; /* descriptions wrap to three lines here */
+    min-height: 5.8em; /* descriptions wrap to up to four lines here */
   }
 }
 .preset-desc {
@@ -1098,14 +1098,6 @@ svg text {
   overflow: hidden;
 }
 @media (max-width: 640px) {
-  .preset-desc {
-    -webkit-line-clamp: 3;
-  }
-}
-@media (max-width: 400px) {
-  .preset-desc-slot {
-    min-height: 5.8em; /* four lines on the narrowest phones */
-  }
   .preset-desc {
     -webkit-line-clamp: 4;
   }
@@ -1666,9 +1658,6 @@ svg text {
   padding: 0.4rem 0.45rem;
 }
 .matrix-table thead th {
-  position: sticky;
-  top: 0;
-  background: var(--bg);
   white-space: nowrap;
 }
 .matrix-table th.item-th {
@@ -1682,9 +1671,12 @@ svg text {
   min-width: 9.5rem;
   white-space: normal;
 }
-.matrix-table thead th:first-child {
+.matrix-table thead th:first-child,
+.matrix-table tfoot th {
+  position: sticky;
   left: 0;
   z-index: 2;
+  background: var(--bg);
 }
 .matrix-table th.item-th .muted {
   font-size: 0.75rem;
@@ -1741,16 +1733,38 @@ svg text {
     opacity: 0;
   }
 }
+.sens-result svg,
+.sens-result .sens-table,
+.sens-result .sens-conclusion {
+  transition: opacity var(--dur-fast) ease;
+}
 .sens-result.stale svg,
 .sens-result.stale .sens-table,
 .sens-result.stale .sens-conclusion {
   opacity: 0.55;
-  transition: opacity var(--dur-fast) ease;
 }
-.sens-stale {
-  margin: 0 0 0.4rem;
+.sens-notice {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+  margin: 0 0 0.45rem;
   font-size: 0.85rem;
+  color: var(--fg-2);
+}
+.sens-notice.warn {
   color: var(--warn);
+}
+.sens-notice .progress-line {
+  flex: 1;
+  min-width: 80px;
+  max-width: 220px;
+}
+.sens-out svg text.halo {
+  paint-order: stroke;
+  stroke: var(--bg);
+  stroke-width: 3px;
+  stroke-linejoin: round;
 }
 .sens-conclusion {
   margin: 0.2rem 0 0.35rem;

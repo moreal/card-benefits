@@ -398,7 +398,7 @@ export const PRESETS: Preset[] = [
     id: "ai-household",
     name: "AI 구독 가구",
     description:
-      "생활비 15만 · Claude $200(해외) · ChatGPT 30만(원화) · 병원 2회 · 넷플릭스 · 쿠팡와우 · 쿠팡 생필품 12만(4회). ChatGPT를 USD 결제로 바꾸면 국민행복이 3위로 밀리고 Air One과의 격차가 커집니다.",
+      "생활비 15만 · Claude $200(해외) · ChatGPT 30만(원화) · 병원 2회 · 넷플릭스 · 쿠팡와우 · 쿠팡 생필품 12만(4회). ChatGPT를 USD로 바꾸면 국민행복이 3위로 밀립니다.",
     source: "fixtures/scenarios/motivating-ai-household.yaml · 골든 G7",
     items: [
       { kind: "living", amount: 150000, count: 1, dayOfMonth: 10 },

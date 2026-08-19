@@ -102,6 +102,13 @@ export function SensitivityChart(props: {
     if (x > W() - PAD_R - 24) return "end";
     return "middle";
   };
+  // The live amount can leave the swept range; keep the marker on the axis.
+  const outOfRange = () =>
+    props.currentAmount !== null &&
+    (props.currentAmount < lo() || props.currentAmount > hi());
+  const markerX = () =>
+    Math.min(hi(), Math.max(lo(), props.currentAmount ?? lo()));
+  const markerAtEnd = () => sx(markerX()) > W() - PAD_R - 90;
   const winnerLabel = (id: string | null) =>
     id ? cardShort(id) : "동률/불확실";
   const legendCards = () => {
@@ -192,9 +199,9 @@ export function SensitivityChart(props: {
           </For>
           <Show when={props.currentAmount !== null}>
             <line
-              x1={sx(props.currentAmount ?? 0).toFixed(1)}
+              x1={sx(markerX()).toFixed(1)}
               y1={PAD_T}
-              x2={sx(props.currentAmount ?? 0).toFixed(1)}
+              x2={sx(markerX()).toFixed(1)}
               y2={bandY + 10}
               stroke="var(--fg)"
               stroke-dasharray="4 3"
@@ -202,11 +209,13 @@ export function SensitivityChart(props: {
               <title>현재 값</title>
             </line>
             <text
-              x={(sx(props.currentAmount ?? 0) + 4).toFixed(1)}
+              class="halo"
+              x={(sx(markerX()) + (markerAtEnd() ? -4 : 4)).toFixed(1)}
               y={PAD_T + 10}
-              text-anchor="start"
+              text-anchor={markerAtEnd() ? "end" : "start"}
             >
               현재 {won(props.currentAmount ?? 0)}
+              {outOfRange() ? " (범위 밖)" : ""}
             </text>
           </Show>
           <For each={props.result.intervals}>

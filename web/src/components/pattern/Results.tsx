@@ -20,13 +20,30 @@ export interface PatternResults {
   key: string;
 }
 
+/** A finished sweep, self-contained so it renders even after the pattern moved on. */
+export interface SensitivitySnapshot {
+  itemId: string;
+  itemLabel: string;
+  amountAtRun: number;
+  result: RangeResult;
+}
+
 export type SensitivityState =
   | { status: "idle" }
-  | { status: "busy"; itemId: string }
-  | { status: "done"; itemId: string; result: RangeResult }
-  /** The pattern changed since this result was computed. */
-  | { status: "stale"; itemId: string; result: RangeResult }
-  | { status: "error"; itemId: string; message: string };
+  | { status: "busy"; itemId: string; previous: SensitivitySnapshot | null }
+  | { status: "done"; snapshot: SensitivitySnapshot }
+  /** The pattern changed ("changed") or the swept item left it ("gone"). */
+  | {
+      status: "stale";
+      snapshot: SensitivitySnapshot;
+      reason: "changed" | "gone";
+    }
+  | {
+      status: "error";
+      itemId: string;
+      message: string;
+      previous: SensitivitySnapshot | null;
+    };
 
 export function Results(props: {
   results: PatternResults | null;

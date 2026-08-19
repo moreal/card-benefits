@@ -26,6 +26,7 @@ import {
 import { ResultsSkeleton } from "~/components/pattern/ResultsSkeleton";
 import { itemMatrix, summarizeCards } from "~/pattern/analyze";
 import {
+  itemLabel,
   itemMonthlyKrw,
   patternCardRefs,
   templateOf,
@@ -81,23 +82,68 @@ export function PatternPage() {
     };
   });
 
-  // Sensitivity is an explicit action (one range analysis per click).
+  // Sensitivity is an explicit action (one range analysis per click). The
+  // result is a self-contained snapshot; later pattern edits mark it stale
+  // (a whole-pattern replacement clears it) unless the edit is the swept
+  // item's own amount, which the chart already covers.
   const [sensitivity, setSensitivity] = createSignal<SensitivityState>({
     status: "idle",
   });
-  // A finished chart stays visible but marked stale when the pattern moves on.
+  const currentSnapshot = (s: SensitivityState) =>
+    s.status === "done" || s.status === "stale"
+      ? s.snapshot
+      : s.status === "busy" || s.status === "error"
+        ? s.previous
+        : null;
   createEffect(
-    () => ps.scenario(),
     () => {
-      setSensitivity((s) =>
-        s.status === "done" ? { ...s, status: "stale" } : s,
-      );
+      const swept = currentSnapshot(sensitivity())?.itemId ?? null;
+      const p = deep(ps.pattern);
+      const item = p.items.find((i) => i.id === swept);
+      const sig = JSON.stringify({
+        items: p.items.map((i) => ({
+          ...i,
+          amount: i.id === swept ? null : i.amount,
+        })),
+        settings: p.settings,
+      });
+      return { gen: ps.generation(), sig, swept, exists: !!item?.enabled };
+    },
+    (v, prev) => {
+      if (!prev || v.swept !== prev.swept) return;
+      // Only ever move forward (done → stale, stale/changed → gone, → idle);
+      // returning the same object when nothing changes keeps this from
+      // re-triggering itself.
+      setSensitivity((s) => {
+        if (s.status !== "done" && s.status !== "stale") return s;
+        if (v.gen !== prev.gen) return { status: "idle" };
+        if (!v.exists)
+          return s.status === "stale" && s.reason === "gone"
+            ? s
+            : { status: "stale", snapshot: s.snapshot, reason: "gone" };
+        if (v.sig !== prev.sig && s.status === "done")
+          return { status: "stale", snapshot: s.snapshot, reason: "changed" };
+        // The swept item came back: the chart is stale-but-rerunnable again.
+        if (s.status === "stale" && s.reason === "gone")
+          return { status: "stale", snapshot: s.snapshot, reason: "changed" };
+        return s;
+      });
     },
     { defer: true },
   );
   const runSensitivity = async (itemId: string) => {
     const item = ps.pattern.items.find((i) => i.id === itemId);
-    if (!item) return;
+    const previous = currentSnapshot(sensitivity());
+    if (!item || !item.enabled) {
+      setSensitivity({
+        status: "error",
+        itemId,
+        message:
+          "이 항목이 패턴에서 빠졌습니다 — 다른 항목을 골라 구간으로 보세요.",
+        previous,
+      });
+      return;
+    }
     const t = templateOf(item);
     if (t.currency !== "KRW") {
       setSensitivity({
@@ -105,6 +151,7 @@ export function PatternPage() {
         itemId,
         message:
           "달러 항목은 구간으로 볼 수 없습니다 (원화 금액만 훑을 수 있어요). 금액을 직접 바꿔 비교해 보세요.",
+        previous,
       });
       return;
     }
@@ -114,7 +161,8 @@ export function PatternPage() {
       Math.ceil((currentKrw * 2.5) / 10000) * 10000,
     );
     const resolution = Math.max(1000, Math.round(to / 40 / 1000) * 1000);
-    setSensitivity({ status: "busy", itemId });
+    const itemLabelText = itemLabel(item, ps.pattern.items);
+    setSensitivity({ status: "busy", itemId, previous });
     try {
       const result = await api.range1D(
         ps.cardRefs(),
@@ -123,12 +171,21 @@ export function PatternPage() {
         resolution,
         "current",
       );
-      setSensitivity({ status: "done", itemId, result });
-    } catch (err) {
+      setSensitivity({
+        status: "done",
+        snapshot: {
+          itemId,
+          itemLabel: itemLabelText,
+          amountAtRun: item.amount,
+          result,
+        },
+      });
+    } catch {
       setSensitivity({
         status: "error",
         itemId,
-        message: err instanceof Error ? err.message : String(err),
+        message: "구간 분석을 실행하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+        previous,
       });
     }
   };

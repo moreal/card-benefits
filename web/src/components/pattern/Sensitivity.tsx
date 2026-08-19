@@ -1,6 +1,9 @@
-import { createMemo, createSignal, For, Match, Show, Switch } from "solid-js";
+import { createMemo, createSignal, For, Show } from "solid-js";
 
-import type { SensitivityState } from "~/components/pattern/Results";
+import type {
+  SensitivitySnapshot,
+  SensitivityState,
+} from "~/components/pattern/Results";
 import { SensitivityChart } from "~/components/pattern/SensitivityChart";
 import { itemLabel, templateOf } from "~/pattern/model";
 import { usePattern } from "~/state/pattern";
@@ -25,15 +28,18 @@ export function Sensitivity(props: {
     return enabled().find(sweepable)?.id ?? null;
   };
   const busy = () => props.state.status === "busy";
-  const errored = () => (props.state.status === "error" ? props.state : null);
-  const done = () =>
-    props.state.status === "done" || props.state.status === "stale"
-      ? props.state
-      : null;
-  const labelOf = (id: string) => {
-    const item = ps.pattern.items.find((i) => i.id === id);
-    return item ? itemLabel(item, ps.pattern.items) : id;
+  // Whatever chart there is to show: the live one, a stale one, or the
+  // previous one behind a recomputation / error notice.
+  const snapshot = (): SensitivitySnapshot | null => {
+    const s = props.state;
+    if (s.status === "done" || s.status === "stale") return s.snapshot;
+    if (s.status === "busy" || s.status === "error") return s.previous;
+    return null;
   };
+  const stale = () => (props.state.status === "stale" ? props.state : null);
+  const errored = () => (props.state.status === "error" ? props.state : null);
+  const liveAmount = (id: string) =>
+    ps.pattern.items.find((i) => i.id === id && i.enabled)?.amount ?? null;
   return (
     <Show when={enabled().length > 0}>
       <div class="sensitivity">
@@ -64,57 +70,78 @@ export function Sensitivity(props: {
             {busy() ? "분석 중…" : "구간으로 보기"}
           </button>
         </div>
-        <div class="sens-out">
-          <Switch
-            fallback={
-              <p class="muted">
-                항목을 고르고 실행하면, 그 항목의 월 사용액을 0부터 지금의
-                2.5배까지 바꿔 보며 어느 구간에서 어느 카드가 유리한지
-                보여줍니다.
-              </p>
-            }
-          >
-            <Match when={busy()}>
-              <p class="muted">
-                구간 분석 중… (금액을 0부터 현재의 2.5배까지 훑으며 카드별로
-                다시 계산합니다)
-              </p>
-            </Match>
-            <Match when={errored()}>
-              {(s) => (
-                <p class="muted" role="alert">
-                  {s().message}
-                </p>
-              )}
-            </Match>
-            <Match when={done()}>
-              {(d) => (
-                <div class={["sens-result", { stale: d().status === "stale" }]}>
-                  <Show when={d().status === "stale"}>
-                    <p class="sens-stale" role="status">
+        <div class="sens-out" aria-busy={busy() ? "true" : "false"}>
+          {/* Notices sit above the chart, which stays put (dimmed) meanwhile. */}
+          <Show when={busy()}>
+            <p class="sens-notice" role="status">
+              <span>
+                {snapshot() ? "다시 계산 중…" : "구간 분석 중…"} (금액을 0부터
+                현재의 2.5배까지 훑으며 카드별로 다시 계산합니다)
+              </span>
+              <span class="progress-line" aria-hidden="true" />
+            </p>
+          </Show>
+          <Show when={stale()}>
+            {(s) => (
+              <p class="sens-notice warn" role="status">
+                <Show
+                  when={s().reason === "gone"}
+                  fallback={
+                    <>
                       패턴이 바뀌었습니다 — 이 그래프는 이전 값 기준입니다.{" "}
                       <button
                         class="link-btn"
-                        onClick={() => props.onRun(d().itemId)}
+                        onClick={() => props.onRun(s().snapshot.itemId)}
                       >
                         다시 보기
                       </button>
-                    </p>
-                  </Show>
-                  <SensitivityChart
-                    result={d().result}
-                    months={props.months}
-                    itemLabel={labelOf(d().itemId)}
-                    order={props.order}
-                    currentAmount={
-                      ps.pattern.items.find((i) => i.id === d().itemId)
-                        ?.amount ?? null
-                    }
-                  />
-                </div>
-              )}
-            </Match>
-          </Switch>
+                    </>
+                  }
+                >
+                  "{s().snapshot.itemLabel}" 항목이 패턴에서 빠졌습니다 — 다른
+                  항목을 골라 구간으로 보세요.
+                </Show>
+              </p>
+            )}
+          </Show>
+          <Show when={errored()}>
+            {(e) => (
+              <p class="sens-notice warn" role="alert">
+                {e().message}
+              </p>
+            )}
+          </Show>
+          <Show
+            when={snapshot()}
+            fallback={
+              <Show when={!busy() && !errored()}>
+                <p class="muted">
+                  항목을 고르고 실행하면, 그 항목의 월 사용액을 0부터 지금의
+                  2.5배까지 바꿔 보며 어느 구간에서 어느 카드가 유리한지
+                  보여줍니다.
+                </p>
+              </Show>
+            }
+          >
+            {(snap) => (
+              <div
+                class={[
+                  "sens-result",
+                  { stale: props.state.status !== "done" },
+                ]}
+              >
+                <SensitivityChart
+                  result={snap().result}
+                  months={props.months}
+                  itemLabel={snap().itemLabel}
+                  order={props.order}
+                  currentAmount={
+                    liveAmount(snap().itemId) ?? snap().amountAtRun
+                  }
+                />
+              </div>
+            )}
+          </Show>
         </div>
       </div>
     </Show>

@@ -261,9 +261,9 @@ export const REASON_LABELS: Record<string, string> = {
   eligible_transaction_count_exhausted: "횟수 한도",
   pool_exhausted: "통합한도 소진",
   /** UI refinement of pool_exhausted: the pool had zero capacity that month. */
-  pool_capacity_zero: "실적 미달 (한도 0)",
+  pool_capacity_zero: "전월 실적 미달 (한도 0)",
   period_cap_exhausted: "월 한도",
-  spend_requirement_not_met: "전월실적 미달",
+  spend_requirement_not_met: "전월 실적 미달",
 };
 
 export interface MatrixCell {

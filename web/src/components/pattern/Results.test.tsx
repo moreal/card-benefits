@@ -80,14 +80,27 @@ describe("Results", () => {
 
   it("shows the sensitivity chart and error states", () => {
     const done = mount({
-      sensitivity: { status: "done", itemId: "living", result: range },
+      sensitivity: {
+        status: "done",
+        snapshot: {
+          itemId: "living",
+          itemLabel: "기타 생활비",
+          amountAtRun: 200000,
+          result: range,
+        },
+      },
     });
     expect(done.container.querySelectorAll(".sens-out path").length).toBe(2);
     expect(done.container.querySelectorAll(".sens-out rect").length).toBe(2);
     expect(done.container.textContent).toContain("월 1회 결제로 가정");
     expect(done.container.textContent).toContain("동률/불확실");
     const errored = mount({
-      sensitivity: { status: "error", itemId: "living", message: "boom" },
+      sensitivity: {
+        status: "error",
+        itemId: "living",
+        message: "boom",
+        previous: null,
+      },
     });
     expect(
       errored.container.querySelector(".sens-out [role=alert]")?.textContent,

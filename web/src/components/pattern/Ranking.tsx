@@ -54,13 +54,7 @@ export function reasonFor(c: CardResult, months: number): string {
   }
   // Nothing earned: say why, from the rules this pattern actually matched.
   const blocker = Object.entries(c.blockers).sort((a, b) => b[1] - a[1])[0];
-  if (blocker) {
-    const label =
-      blocker[0] === "pool_capacity_zero"
-        ? "전월 실적 조건 미달 (한도 0)"
-        : (REASON_LABELS[blocker[0]] ?? blocker[0]);
-    return `혜택 없음 — ${label}`;
-  }
+  if (blocker) return `혜택 없음 — ${REASON_LABELS[blocker[0]] ?? blocker[0]}`;
   return "이 패턴에 해당하는 혜택 없음";
 }
 
