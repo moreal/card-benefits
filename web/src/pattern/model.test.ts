@@ -41,6 +41,9 @@ describe("pattern → scenario", () => {
       "hyundai-zero-edition3-discount",
       "hyundai-zero-edition3-point",
       "kb-you-wish-up",
+      "shinhan-cheoeum",
+      "hyundai-zwork-edition2",
+      "kb-my-wesh",
     ]);
   });
 
@@ -101,9 +104,11 @@ describe("pattern → scenario", () => {
       "delivery",
       "telecom",
       "ai-subscription",
+      "transit",
     ])
       q = addItem(q, kind);
     q = setToggle(q, "online-shopping", "night", true);
+    q = setToggle(q, "online-shopping", "immediate", true);
     q = setToggle(q, "dining", "weekend", true);
     q = setToggle(q, "delivery", "solpay", true);
     q = setToggle(q, "telecom", "autopay", true);
@@ -119,6 +124,11 @@ describe("pattern → scenario", () => {
     expect(byId.telecom!.attributes).toEqual(
       expect.arrayContaining(["autopay", "recurring"]),
     );
+    // 즉시결제 toggle (처음 소비관리 보너스) attaches the immediate_paid fact
+    expect(byId["online-shopping"]!.attributes).toContain("immediate_paid");
+    // 대중교통 item carries the public_transport category (Z work 출퇴근 10%)
+    expect(byId.transit!.category).toBe("public_transport");
+    expect(byId.transit!.channel).toBe("direct_card");
     const ai = byId["ai-subscription"]!;
     expect(ai.alternatives.map((a) => [a.id, a.geography, a.default])).toEqual([
       ["ai-subscription-krw", "domestic", false],

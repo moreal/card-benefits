@@ -182,6 +182,9 @@ export function itemToDemand(
     if (!attributes.includes("autopay")) attributes.push("autopay");
     if (!attributes.includes("recurring")) attributes.push("recurring");
   }
+  if (on("immediate") && !attributes.includes("immediate_paid")) {
+    attributes.push("immediate_paid");
+  }
   const channel = on("kbpay")
     ? "kb_pay"
     : on("solpay")

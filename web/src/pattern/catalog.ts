@@ -8,7 +8,7 @@ import type { Assumption } from "../types";
 
 /** Behaviour toggles a template may offer. Each maps onto ledger facts. */
 export type Toggle =
-  "night" | "weekend" | "autopay" | "solpay" | "kbpay" | "usd";
+  "night" | "weekend" | "autopay" | "solpay" | "kbpay" | "usd" | "immediate";
 
 export const TOGGLE_LABELS: Record<Toggle, { label: string; title: string }> = {
   night: {
@@ -32,12 +32,17 @@ export const TOGGLE_LABELS: Record<Toggle, { label: string; title: string }> = {
   kbpay: {
     label: "KB Pay",
     title:
-      "결제 채널을 KB Pay로 둡니다 (KB YOU Wish up 10% 할인; 음식·건강·여가·차량 할인과 중복, 통신·구독 할인과는 중복 불가) — SOL페이와 동시 선택 불가",
+      "결제 채널을 KB Pay로 둡니다 (Wish up·My WE:SH KB Pay 10% 할인; My WE:SH는 모든 영역 할인과 중복, Wish up은 통신·구독 할인과 중복 불가) — SOL페이와 동시 선택 불가",
   },
   usd: {
     label: "해외(USD) 결제",
     title:
       "국내 PG 원화 결제 대신 해외 USD 결제 대안을 기본으로 씁니다 (해외 수수료·해외 혜택 적용)",
+  },
+  immediate: {
+    label: "즉시결제",
+    title:
+      "이번 달 안에 즉시결제(선결제)한 일시불로 둡니다 (처음 소비관리 보너스 0.3% 적립)",
   },
 };
 
@@ -71,11 +76,11 @@ export const TEMPLATES: ItemTemplate[] = [
     kind: "living",
     group: "생활",
     label: "기타 생활비 (일반 국내 결제)",
-    hint: "Simple Plan 1% · ZERO Ed3 0.8% 할인/1.2% M포인트 · SOL트래블 0.5%P · Point Plan 건당 0.5~3% · 모든 카드의 전월 실적에 반영",
+    hint: "Simple Plan 1% · ZERO Ed3 0.8% 할인/1.2% M포인트 · SOL트래블 0.5%P · Point Plan 건당 0.5~3% · 처음 즉시결제 0.3% (토글) · 모든 카드의 전월 실적에 반영",
     merchant: "general-living",
     category: "general",
     currency: "KRW",
-    toggles: [],
+    toggles: ["immediate"],
     defaultAmount: 400000,
     defaultCount: 10,
     step: 10000,
@@ -86,7 +91,7 @@ export const TEMPLATES: ItemTemplate[] = [
     kind: "convenience",
     group: "생활",
     label: "편의점",
-    hint: "Mr.Life TIME 10% (일 1회·월 5회) · KB 편의점(GS25·CU) 10% (건당 최대 2,500원, KB Pay와 중복 가능)",
+    hint: "Mr.Life TIME 10% (일 1회·월 5회) · KB 편의점 10% (Wish up·My WE:SH, 건당 최대 2,500원, KB Pay와 중복 가능) · 처음 오늘도 5% (건당 500P·일 1천P) · Z work 10% (전월 50만↑)",
     merchant: "cu",
     category: "convenience_store",
     currency: "KRW",
@@ -132,10 +137,10 @@ export const TEMPLATES: ItemTemplate[] = [
     kind: "online-shopping",
     group: "쇼핑",
     label: "온라인 쇼핑 (쿠팡·G마켓·11번가 등)",
-    hint: "국민행복 온라인몰 5% (월 2회) · Mr.Life Night 10% (21시 이후) · KB Pay 결제 시 KB Pay 10% (쿠팡은 KB 온라인쇼핑 5% 대상이 아님)",
+    hint: "국민행복 온라인몰 5% (월 2회) · Mr.Life Night 10% (21시 이후) · 처음 오늘도 5% (쿠팡·컬리) · Z work 10% · KB Pay 결제 시 KB Pay 10% (쿠팡은 KB 온라인쇼핑 5% 대상이 아님)",
     merchant: "coupang",
     currency: "KRW",
-    toggles: ["night", "kbpay"],
+    toggles: ["night", "kbpay", "immediate"],
     defaultAmount: 150000,
     defaultCount: 4,
     step: KRW_STEP,
@@ -146,7 +151,7 @@ export const TEMPLATES: ItemTemplate[] = [
     kind: "bookstore",
     group: "쇼핑",
     label: "인터넷서점 (YES24·알라딘·교보문고)",
-    hint: "국민행복 교육 10% (월 2회, 건당 최대 5천원)",
+    hint: "국민행복 교육 10% (월 2회, 건당 최대 5천원) · Z work 도서 10% (교보·YES24)",
     merchant: "yes24",
     currency: "KRW",
     toggles: [],
@@ -160,7 +165,7 @@ export const TEMPLATES: ItemTemplate[] = [
     kind: "fashion",
     group: "쇼핑",
     label: "패션 온라인몰 (무신사·지그재그·29CM)",
-    hint: "KB 온라인쇼핑 5% (KB Pay 결제 시에만) + KB Pay 10% 중복 — KB Pay 토글을 켜야 적용",
+    hint: "KB 온라인쇼핑 5% (KB Pay 결제 시에만) + KB Pay 10% 중복 — KB Pay 토글을 켜야 적용 · 처음 일상 5% (공식몰 직접결제, 건당 최대 2,500P)",
     merchant: "musinsa",
     currency: "KRW",
     toggles: ["night", "kbpay"],
@@ -175,7 +180,7 @@ export const TEMPLATES: ItemTemplate[] = [
     kind: "dining",
     group: "외식·배달",
     label: "외식 (음식점)",
-    hint: "KB 음식점 10% (KB Pay와 중복 가능) · Point Plan 주말 외식 1천P · Mr.Life Night 10% (21시 이후) · SOL트래블 주말 +1.5%P",
+    hint: "KB 음식점 10% (Wish up·My WE:SH, KB Pay 10%와 중복 가능) · 처음 오늘도 5% (건당 500P·일 1천P) · Point Plan 주말 외식 1천P · Mr.Life Night 10% (21시 이후) · SOL트래블 주말 +1.5%P",
     merchant: "restaurant",
     category: "restaurant",
     currency: "KRW",
@@ -191,7 +196,7 @@ export const TEMPLATES: ItemTemplate[] = [
     kind: "delivery",
     group: "외식·배달",
     label: "배달앱 (배달의민족·요기요)",
-    hint: "국민행복 밀딜리버리 10% (앱 내 카드결제, 월 2회) · Point Plan 주말 배달앱 1천P (SOL페이) · SOL트래블 주중 배달앱 +1.5%P (앱 내 카드결제)",
+    hint: "국민행복 밀딜리버리 10% (앱 내 카드결제, 월 2회) · My WE:SH 배달 5% (먹는데 진심) · Point Plan 주말 배달앱 1천P (SOL페이) · SOL트래블 주중 배달앱 +1.5%P (앱 내 카드결제) — 처음 오늘도 5%는 배달앱 제외",
     merchant: "baemin",
     attributes: ["in_app_payment"],
     currency: "KRW",
@@ -207,7 +212,7 @@ export const TEMPLATES: ItemTemplate[] = [
     kind: "coffee",
     group: "외식·배달",
     label: "커피전문점",
-    hint: "KB 여가 5% (오프라인 매장, KB Pay와 중복 가능; 실적 구간별 월 5천/1만 통합한도)",
+    hint: "KB Wish up 여가 5% (오프라인, KB Pay와 중복; 월 5천/1만 통합한도) · My WE:SH 커피 5% (먹는데 진심) · 처음 오늘도 5% (건당 500P·일 1천P) · Z work 10% (스타벅스·투썸 등)",
     merchant: "starbucks",
     category: "coffee_shop",
     currency: "KRW",
@@ -224,7 +229,7 @@ export const TEMPLATES: ItemTemplate[] = [
     kind: "ott",
     group: "구독·고정비",
     label: "OTT 구독 (넷플릭스·유튜브 프리미엄)",
-    hint: "국민행복 OTT 50% (월 1회, 최대 5천원) · KB OTT 30% (공식 사이트 정기결제; KB Pay로 바꾸면 KB Pay 10%만)",
+    hint: "국민행복 OTT 50% (월 1회, 최대 5천원) · KB OTT 30% (Wish up·My WE:SH 공식 사이트 정기결제; My WE:SH는 이동통신과 통합 월 5천) · 처음 OTT 15%",
     merchant: "netflix",
     attributes: ["recurring"],
     currency: "KRW",
@@ -239,7 +244,7 @@ export const TEMPLATES: ItemTemplate[] = [
     kind: "membership",
     group: "구독·고정비",
     label: "온라인 멤버십 (쿠팡와우·네이버플러스)",
-    hint: "국민행복 월회비 3천원 할인 (월 1회)",
+    hint: "국민행복 월회비 3천원 할인 (월 1회) · 처음 멤버십 20% (쿠팡와우·네이버플러스)",
     merchant: "coupang-wow",
     currency: "KRW",
     toggles: [],
@@ -268,7 +273,7 @@ export const TEMPLATES: ItemTemplate[] = [
     kind: "telecom",
     group: "구독·고정비",
     label: "통신요금",
-    hint: "Mr.Life 월납요금 10% · Point Plan 자동납부 2만원당 1천P · KB 이동통신 10% (자동납부; KB Pay 할인과 중복 불가) · SOL트래블 적립 제외",
+    hint: "Mr.Life 월납요금 10% · Point Plan 자동납부 2만원당 1천P · KB 이동통신 10% (Wish up은 KB Pay와 중복 불가, My WE:SH는 OTT와 통합 월 5천) · 처음 통신 10% (자동납부 월 1회, 최대 3만원) · SOL트래블 적립 제외",
     merchant: "skt",
     category: "telecom",
     currency: "KRW",
@@ -372,10 +377,26 @@ export const TEMPLATES: ItemTemplate[] = [
   },
   // ── 교통 ────────────────────────────────────────────────────────────
   {
+    kind: "transit",
+    group: "교통",
+    label: "대중교통 (버스·지하철)",
+    hint: "Z work 출퇴근 10% (전월 50만↑, 월 6천/1만 한도) — My WE:SH 전월 실적에서는 교통요금 제외",
+    merchant: "seoul-metro",
+    category: "public_transport",
+    currency: "KRW",
+    toggles: [],
+    defaultAmount: 1500,
+    defaultCount: 40,
+    step: 100,
+    max: 5000,
+    dayOfMonth: 1,
+    timeOfDay: "08:30",
+  },
+  {
     kind: "taxi",
     group: "교통",
     label: "택시",
-    hint: "Mr.Life Night 10% (21시 이후) · SOL트래블 카카오T +1.5%P (앱 내 카드결제) · Air One 기본적립 제외",
+    hint: "Mr.Life Night 10% (21시 이후) · 처음 일상 5% · Z work 10% · SOL트래블 카카오T +1.5%P (앱 내 카드결제) · Air One 기본적립 제외",
     merchant: "kakao-taxi",
     category: "taxi",
     currency: "KRW",
@@ -390,7 +411,7 @@ export const TEMPLATES: ItemTemplate[] = [
     kind: "rail",
     group: "교통",
     label: "기차 (KTX·SRT)",
-    hint: "SOL트래블 교통 +1.5%P (전월 국내 40만↑) · Air One 기본적립 제외",
+    hint: "처음 일상 5% (KTX) · SOL트래블 교통 +1.5%P (전월 국내 40만↑) · Air One 기본적립 제외",
     merchant: "ktx",
     category: "rail",
     currency: "KRW",
@@ -421,7 +442,7 @@ export const TEMPLATES: ItemTemplate[] = [
     kind: "overseas",
     group: "해외·여행",
     label: "해외 결제 (직구·여행·해외 구독, USD)",
-    hint: "Simple Plan 2% · Air One +1마일/1천원 + 1%P · SOL트래블 0.5%P + 수수료 면제(전월 국내 40만↑) · 그 외 카드는 브랜드 1~1.4% + 해외서비스 0.18~0.25% 수수료",
+    hint: "Simple Plan 2% · Air One +1마일/1천원 + 1%P · SOL트래블 0.5%P + 수수료 면제(전월 국내 40만↑) · 처음 해외 일시불 5% (건당 최대 2,500P) · 그 외 카드는 브랜드 1~1.4% + 해외서비스 0.18~0.25% 수수료",
     merchant: "overseas-merchant",
     geography: "overseas",
     currency: "USD",
@@ -593,6 +614,30 @@ export const PRESETS: Preset[] = [
     feeMode: "acquisition",
   },
   {
+    id: "commuter",
+    name: "출퇴근 직장인",
+    description:
+      "버스·지하철로 출퇴근, 아침 커피, 점심 외식, 편의점, 통신·OTT 정기결제, 온라인 쇼핑은 즉시결제 습관. Z work 출퇴근 10%와 처음의 오늘도 5%·정기결제 적립·즉시결제 0.3%가 어느 쪽이 유리한지 봅니다.",
+    items: [
+      { kind: "living", amount: 300000, count: 6, toggles: ["immediate"] },
+      { kind: "transit", amount: 1500, count: 44 },
+      { kind: "coffee", amount: 5500, count: 18 },
+      { kind: "dining", amount: 12000, count: 12 },
+      { kind: "convenience", amount: 8000, count: 10 },
+      {
+        kind: "online-shopping",
+        amount: 90000,
+        count: 3,
+        toggles: ["immediate"],
+      },
+      { kind: "telecom", amount: 65000, count: 1, toggles: ["autopay"] },
+      { kind: "ott", amount: 17000, count: 1 },
+      { kind: "membership", amount: 7890, count: 1 },
+    ],
+    months: 12,
+    feeMode: "acquisition",
+  },
+  {
     id: "tier-edge",
     name: "실적 경계선 (월 29만원)",
     description:
@@ -690,6 +735,36 @@ export const CARD_META: Record<string, CardMeta> = {
     short: "KB Wish up",
     color: "#a16207",
     assumptions: () => [],
+  },
+  "shinhan-cheoeum": {
+    short: "처음",
+    color: "#0f766e",
+    assumptions: () => [
+      {
+        path: "benefits.telecom-10.limits.eligible_transactions.selection",
+        value: "chronological",
+        note: "가정: 통신 월 1회는 첫 자동납부 건 (약관이 선택 기준을 명시하지 않음)",
+      },
+    ],
+    note: "통신 월 1회의 선택 기준은 약관에 없어 '시간순'으로 가정",
+  },
+  "hyundai-zwork-edition2": {
+    short: "Z work",
+    color: "#4f46e5",
+    assumptions: () => [
+      {
+        path: "spend_metrics.previous-month-spend.date_basis",
+        value: "occurred_date",
+        note: "가정: 전월 이용금액은 이용일 기준 (약관 요약이 산정 기준을 명시하지 않음)",
+      },
+    ],
+    note: "전월 실적 산정 기준은 약관 요약에 없어 '이용일 기준'으로 가정",
+  },
+  "kb-my-wesh": {
+    short: "My WE:SH",
+    color: "#65a30d",
+    assumptions: () => [],
+    note: "더욱 진심 서비스는 '먹는데 진심' 팩 선택 기준",
   },
 };
 
