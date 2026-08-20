@@ -7,7 +7,6 @@
 module CardEngine.Eval.Evaluate
   ( evaluate
   , evaluateVerified
-  , checkSupported
   ) where
 
 import CardEngine.Core.Expr
@@ -31,6 +30,7 @@ import Crypto.Hash.SHA256 qualified as SHA256
 import Data.Aeson (encode)
 import Data.ByteString.Base16 qualified as B16
 import Data.Foldable (foldlM)
+import Data.List (sortOn)
 import Data.Map.Strict (Map)
 import Data.Map.Strict qualified as Map
 import Data.Maybe (mapMaybe)
@@ -46,8 +46,12 @@ import Data.Time (Day, fromGregorian, toGregorian)
 -- in the trace and meta.
 evaluate :: EvalEnvironment -> CoreProgram -> Ledger -> Either EvalError Evaluation
 evaluate env p ledger = do
-  checkSupported p
   nl <- normalizeLedger env p ledger
+  -- decision 0021: a settlement grant has no defined clawback moment, so a
+  -- ledger that needs clawbacks refuses a program with deferred rules.
+  case ([r | r <- cpRules p, isDeferred p r], [revId r | EvClawback _ r <- nlEvents nl]) of
+    (dr : _, rv : _) -> Left (UnsupportedClawbackWithDeferredSettlement (brId dr) rv)
+    _ -> Right ()
   range@(start, end) <- analysisRange env p nl
   let ctx = Ctx env p nl
       st0 =
@@ -112,19 +116,30 @@ evaluateVerified env p ledger
   | cpStatus p == Verified = evaluate env p ledger
   | otherwise = Left (ProgramNotVerified (cpStatus p))
 
--- | Constructs the DSL can express but this engine version does not yet
--- evaluate. Rejected up front, explicitly.
-checkSupported :: CoreProgram -> Either EvalError ()
-checkSupported p = do
-  mapM_ ruleOk (cpRules p)
-  mapM_ poolOk (Map.elems (cpPools p))
+-- | Rules settled at period close instead of in real time (decision 0021):
+-- any count limit with a ranked selection policy, or a pool allocated
+-- by_rule_priority.
+isDeferred :: CoreProgram -> BenefitRule -> Bool
+isDeferred p r =
+  any ((/= Chronological) . clSelection) (brCountLimits r)
+    || case (`Map.lookup` cpPools p) =<< brPool r of
+      Just pool | ByRulePriority _ <- bpAllocation pool -> True
+      _ -> False
+
+-- | Deferred rules in settlement order: declaration order, except that the
+-- consumers of a by_rule_priority pool form one block in the pool's
+-- priority order, at the earliest consumer's declaration position.
+settlementOrder :: CoreProgram -> [BenefitRule]
+settlementOrder p = go [] (cpRules p)
   where
-    ruleOk r = case [cl | cl <- brCountLimits r, clSelection cl /= Chronological] of
-      (cl : _) -> Left (UnsupportedSelectionPolicy (brId r) (clSelection cl))
-      [] -> Right ()
-    poolOk pool = case bpAllocation pool of
-      ByRulePriority _ -> Left (UnsupportedAllocationPolicy (bpId pool))
-      ByTransactionChronology -> Right ()
+    go _ [] = []
+    go seen (r : rest)
+      | brId r `elem` seen || not (isDeferred p r) = go seen rest
+      | otherwise = case bpAllocation <$> ((`Map.lookup` cpPools p) =<< brPool r) of
+          Just (ByRulePriority rids) ->
+            let block = [rule | rid <- rids, Just rule <- [lookupRule rid p], isDeferred p rule, rid `notElem` seen]
+             in block <> go (seen <> map brId block) rest
+          _ -> r : go (brId r : seen) rest
 
 -- | Hash of the canonical ledger (input order does not matter).
 ledgerHash :: Ledger -> Text
@@ -150,6 +165,9 @@ data PeriodState = PeriodState
   , psRuleTotal :: Map RuleId Integer
   , psRuleBase :: Map RuleId Integer
   -- ^ Running eligible base amount per rule (for period-total point accrual).
+  , psCandidates :: Map RuleId [(Transaction, Day)]
+  -- ^ Matched, gate-passing transactions of deferred rules, in chronological
+  -- order, awaiting month-end settlement (decision 0021).
   , psPointsEarned :: Map PointsId Integer
   , psGross :: Integer
   , psDiscount :: Integer
@@ -200,6 +218,7 @@ openPeriod ctx month = do
       , psRuleDayCount = Map.empty
       , psRuleTotal = Map.empty
       , psRuleBase = Map.empty
+      , psCandidates = Map.empty
       , psPointsEarned = Map.empty
       , psGross = 0
       , psDiscount = 0
@@ -209,10 +228,11 @@ openPeriod ctx month = do
     p = ctxProgram ctx
 
 closePeriod :: Ctx -> PeriodState -> EvalState -> EvalState
-closePeriod ctx ps st =
+closePeriod ctx ps0 st0 =
   emit (PeriodClosed (psMonth ps) (m (psGross ps)) [(pid, pm pid (cap - rem'), pm pid cap) | (pid, cap) <- Map.toList (psPoolCapacity ps), let rem' = psPoolRemaining ps Map.! pid]) $
     st{esCurrent = Nothing, esClosed = summary : esClosed st}
   where
+    (ps, st) = settleDeferred ctx ps0 st0
     cur = cpBillingCurrency (ctxProgram ctx)
     m = Money cur
     pm pid = Money (poolCurrencyOf (ctxProgram ctx) pid)
@@ -309,12 +329,15 @@ step ctx (start, end) st = \case
       _ -> amt
 
 -- | Evaluate every rule against one purchase, in declaration order.
+-- Real-time rules grant immediately; deferred rules (decision 0021) only
+-- record candidates here — their outcome is traced at month-end settlement.
 applyRules :: Ctx -> Transaction -> PeriodState -> Either EvalError (PeriodState, [RuleTrace], [(RuleId, RewardKind, Integer)])
 applyRules ctx t ps0 = go ps0 [] [] [] (cpRules p)
   where
     p = ctxProgram ctx
     cur = cpBillingCurrency p
     month = psMonth ps0
+    txDay = transactionDay p t
     go ps _ traces grants [] = Right (ps, reverse traces, reverse grants)
     go ps rewardedBy traces grants (rule : rest) = do
       matches <- either (Left . PredicateFailure (txId t)) Right (evalPredicate (PredicateEnv (cpMerchantGroups p) (cpTimezone p)) (brPredicate rule) t)
@@ -329,16 +352,17 @@ applyRules ctx t ps0 = go ps0 [] [] [] (cpRules p)
         then go ps rewardedBy (trace NotMatched : traces) grants rest
         else case gateOutcome ps rule of
           Just o -> go ps rewardedBy (trace o : traces) grants rest
-          Nothing -> case blockedBy of
-            (by : _) -> go ps rewardedBy (trace (ExcludedByStacking by) : traces) grants rest
-            [] -> case countOutcome ps rule of
-              Just o -> go ps rewardedBy (trace o : traces) grants rest
-              Nothing ->
-                let (outcome, ps') = reward ps rule
-                 in case outcome of
-                      Rewarded d ->
-                        go ps' (rewardedBy <> [brId rule]) (trace outcome : traces) ((brId rule, rdKind d, moneyMinorUnits (rdFinalReward d)) : grants) rest
-                      _ -> go ps rewardedBy (trace outcome : traces) grants rest
+          Nothing
+            | isDeferred p rule ->
+                go ps{psCandidates = Map.insertWith (\new old -> old <> new) (brId rule) [(t, txDay)] (psCandidates ps)} rewardedBy traces grants rest
+            | otherwise -> case blockedBy of
+                (by : _) -> go ps rewardedBy (trace (ExcludedByStacking by) : traces) grants rest
+                [] ->
+                  let (outcome, ps') = attemptReward p t txDay ps rule
+                   in case outcome of
+                        Rewarded d ->
+                          go ps' (rewardedBy <> [brId rule]) (trace outcome : traces) ((brId rule, rdKind d, moneyMinorUnits (rdFinalReward d)) : grants) rest
+                        _ -> go ps rewardedBy (trace outcome : traces) grants rest
 
     gateOutcome ps rule = case brGate rule of
       Nothing -> Nothing
@@ -346,40 +370,64 @@ applyRules ctx t ps0 = go ps0 [] [] [] (cpRules p)
         let value = maybe (zeroMoney cur) mtValue (Map.lookup mid (psMetrics ps))
          in if moneyMinorUnits value < moneyMinorUnits threshold then Just (GateNotMet mid value threshold) else Nothing
 
-    -- the transaction's local day under the card's date basis (period bucketing)
-    txDay = maybe (localDayOf (cpTimezone p) (txOccurredAt t)) (localDayOf (cpTimezone p)) (dateFor (cpDateBasis p) t)
+-- | The transaction's local day under the card's date basis (period
+-- bucketing, daily count buckets).
+transactionDay :: CoreProgram -> Transaction -> Day
+transactionDay p t = maybe (localDayOf (cpTimezone p) (txOccurredAt t)) (localDayOf (cpTimezone p)) (dateFor (cpDateBasis p) t)
 
-    usedFor ps rule cl = case clPeriod cl of
+-- | Raw reward of one transaction before any cap. @baseBefore@ is the
+-- rule's running eligible base (only period_total accrual reads it).
+rawRewardOf :: BenefitRule -> Integer -> Transaction -> Integer
+rawRewardOf rule baseBefore t = case brReward rule of
+  PercentageOff r -> moneyMinorUnits (applyRate (brRounding rule) r (txBilledAmount t))
+  PercentageOffByAmount tiers -> moneyMinorUnits (applyRate (brRounding rule) (rateForAmount tiers (txBilledAmount t)) (txBilledAmount t))
+  FixedDiscount m -> moneyMinorUnits m
+  FixedCashback m -> moneyMinorUnits m
+  PointsRate _ r -> moneyMinorUnits (applyRate (brRounding rule) r (txBilledAmount t))
+  PointsRateByAmount _ tiers -> moneyMinorUnits (applyRate (brRounding rule) (rateForAmount tiers (txBilledAmount t)) (txBilledAmount t))
+  FixedPoints _ n -> n
+  PointsPerUnitReward ppu -> case ppuAccrual ppu of
+    PerTransaction -> unitPoints ppu base
+    -- accrue on the period's running total: what the total earns now minus what it earned before
+    PeriodTotal -> unitPoints ppu (baseBefore + base) - unitPoints ppu baseBefore
+  where
+    base = moneyMinorUnits (txBilledAmount t)
+    unitPoints ppu amount = roundRational (ppuRounding ppu) (fromInteger amount / fromInteger (moneyMinorUnits (ppuUnit ppu))) * ppuPointsPerUnit ppu
+
+-- | Reward after the per-transaction cap, used to rank candidates under
+-- highest_reward. period_total accrual is refused at compile time for that
+-- policy, so ranking with a zero running base is exact.
+rankingReward :: BenefitRule -> Transaction -> Integer
+rankingReward rule t =
+  let base = moneyMinorUnits (txBilledAmount t)
+      raw0 = rawRewardOf rule 0 t
+      raw = case rewardKind (brReward rule) of
+        PointsKind _ -> max 0 raw0
+        _ -> max 0 (min raw0 base)
+   in maybe raw (min raw . moneyMinorUnits) (brPerTransactionCap rule)
+
+-- | Count-limit check then the reward pipeline for one (transaction, rule)
+-- pair. Shared by real-time evaluation and month-end settlement (decision
+-- 0021). On a non-'Rewarded' outcome the input state is returned unchanged.
+attemptReward :: CoreProgram -> Transaction -> Day -> PeriodState -> BenefitRule -> (RuleOutcome, PeriodState)
+attemptReward p t txDay ps rule =
+  case [st | (cl, st) <- zip (brCountLimits rule) selections, usedFor cl >= maxFor cl] of
+    (st : _) -> (CountExhausted st, ps)
+    [] -> reward
+  where
+    cur = cpBillingCurrency p
+    usedFor cl = case clPeriod cl of
       CalendarMonth -> Map.findWithDefault 0 (brId rule) (psRuleCount ps)
       CalendarDay -> Map.findWithDefault 0 (brId rule, txDay) (psRuleDayCount ps)
+    maxFor cl = countForMetrics (Map.map mtValue (psMetrics ps)) (clMaxCount cl)
+    selections = [SelectionTrace (clSelection cl) (usedFor cl + 1) (maxFor cl) (clPeriod cl) | cl <- brCountLimits rule]
 
-    maxFor ps cl = countForMetrics (Map.map mtValue (psMetrics ps)) (clMaxCount cl)
-
-    selectionTraces ps rule = [SelectionTrace (clSelection cl) (usedFor ps rule cl + 1) (maxFor ps cl) (clPeriod cl) | cl <- brCountLimits rule]
-
-    countOutcome ps rule =
-      case [st | (cl, st) <- zip (brCountLimits rule) (selectionTraces ps rule), usedFor ps rule cl >= maxFor ps cl] of
-        (st : _) -> Just (CountExhausted st)
-        [] -> Nothing
-
-    reward ps rule =
+    reward =
       let base = moneyMinorUnits (txBilledAmount t)
           rc = rewardCurrency cur (brReward rule)
           kind = rewardKind (brReward rule)
           baseBefore = Map.findWithDefault 0 (brId rule) (psRuleBase ps)
-          unitPoints ppu amount = roundRational (ppuRounding ppu) (fromInteger amount / fromInteger (moneyMinorUnits (ppuUnit ppu))) * ppuPointsPerUnit ppu
-          raw0 = case brReward rule of
-            PercentageOff r -> moneyMinorUnits (applyRate (brRounding rule) r (txBilledAmount t))
-            PercentageOffByAmount tiers -> moneyMinorUnits (applyRate (brRounding rule) (rateForAmount tiers (txBilledAmount t)) (txBilledAmount t))
-            FixedDiscount m -> moneyMinorUnits m
-            FixedCashback m -> moneyMinorUnits m
-            PointsRate _ r -> moneyMinorUnits (applyRate (brRounding rule) r (txBilledAmount t))
-            PointsRateByAmount _ tiers -> moneyMinorUnits (applyRate (brRounding rule) (rateForAmount tiers (txBilledAmount t)) (txBilledAmount t))
-            FixedPoints _ n -> n
-            PointsPerUnitReward ppu -> case ppuAccrual ppu of
-              PerTransaction -> unitPoints ppu base
-              -- accrue on the period's running total: what the total earns now minus what it earned before
-              PeriodTotal -> unitPoints ppu (baseBefore + base) - unitPoints ppu baseBefore
+          raw0 = rawRewardOf rule baseBefore t
           -- a money reward never exceeds the billed amount (documented engine rule); points may
           raw = case kind of
             PointsKind _ -> max 0 raw0
@@ -389,7 +437,6 @@ applyRules ctx t ps0 = go ps0 [] [] [] (cpRules p)
           afterPeriod = maybe afterTx (min afterTx) periodRemaining
           poolRemaining = fmap (\pid -> Map.findWithDefault 0 pid (psPoolRemaining ps)) (brPool rule)
           final = maybe afterPeriod (min afterPeriod) poolRemaining
-          selections = selectionTraces ps rule
           selection = case [st | st <- selections, stPeriod st == CalendarMonth] of
             (st : _) -> Just st
             [] -> case selections of
@@ -415,7 +462,6 @@ applyRules ctx t ps0 = go ps0 [] [] [] (cpRules p)
           valuedFinal = case kind of
             PointsKind pid -> final * pointValue p pid
             _ -> final
-          -- the eligible base counts toward period-total accrual whether or not anything was granted
           psWithBase = ps{psRuleBase = Map.insertWith (+) (brId rule) base (psRuleBase ps)}
        in if final > 0
             then
@@ -438,7 +484,37 @@ applyRules ctx t ps0 = go ps0 [] [] [] (cpRules p)
                     | raw == 0 = RawRewardZero
                     | afterPeriod == 0 && afterTx > 0 = PeriodCapExhausted
                     | otherwise = PoolExhausted
-               in (ZeroReward reason detail, psWithBase)
+               in (ZeroReward reason detail, ps)
+
+-- | Month-end settlement (decision 0021): walk each deferred rule's
+-- candidates in ranked order against the period's remaining capacity.
+-- Real-time grants always win stacking conflicts; deferred rules block each
+-- other in settlement order.
+settleDeferred :: Ctx -> PeriodState -> EvalState -> (PeriodState, EvalState)
+settleDeferred ctx ps0 st0 = foldl settleRule (ps0, st0) (settlementOrder p)
+  where
+    p = ctxProgram ctx
+    settleRule (ps, st) rule = foldl (settleCandidate rule) (ps, st) (ranked rule ps)
+    ranked rule ps =
+      let cands = Map.findWithDefault [] (brId rule) (psCandidates ps)
+       in case [clSelection cl | cl <- brCountLimits rule, clSelection cl /= Chronological] of
+            (HighestTransactionAmount : _) -> sortOn (negate . moneyMinorUnits . txBilledAmount . fst) cands
+            (HighestReward : _) -> sortOn (negate . rankingReward rule . fst) cands
+            _ -> cands
+    settleCandidate rule (ps, st) (t, day) =
+      let txGrants = [rid | (rid, _, _) <- Map.findWithDefault [] (txId t) (esGrants st)]
+          blockedBy = case cpStacking p of
+            ExclusiveFirstRewarded -> take 1 txGrants
+            Stackable -> take 1 [r | r <- txGrants, r `elem` brExclusiveWith rule]
+          traceO o = RuleEvaluated (RuleTrace (txId t) (brId rule) (psMonth ps) o)
+       in case blockedBy of
+            (by : _) -> (ps, emit (traceO (ExcludedByStacking by)) st)
+            [] ->
+              let (outcome, ps') = attemptReward p t day ps rule
+                  st' = emit (traceO outcome) st
+               in case outcome of
+                    Rewarded d -> (ps', st'{esGrants = Map.insertWith (\new old -> old <> new) (txId t) [(brId rule, rdKind d, moneyMinorUnits (rdFinalReward d))] (esGrants st')})
+                    _ -> (ps, st')
 
 -- ---------------------------------------------------------------------------
 -- Fees

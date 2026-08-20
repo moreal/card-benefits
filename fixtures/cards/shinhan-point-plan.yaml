@@ -279,7 +279,7 @@ benefits:
           selection:
             unresolved:
               reason: "The source states 월 2회/5회 but not which of several eligible transactions is selected."
-              candidates: [chronological]
+              candidates: [chronological, highest_transaction_amount]
     consumes_pool: weekend-dining-cap
     provenance:
       - source_id: shinhan-pointplan-page

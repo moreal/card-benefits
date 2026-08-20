@@ -6,7 +6,6 @@ module CardEngine.Eval.Error
   ) where
 
 import CardEngine.Core.Expr (ExprError)
-import CardEngine.Surface.Types (SelectionPolicy)
 import CardEngine.Types.Ids
 import CardEngine.Types.Ledger (LedgerError)
 import CardEngine.Types.Money (Currency, CurrencyMismatch)
@@ -36,8 +35,10 @@ data EvalError
     MissingTransactionDate TransactionId DateBasis
   | -- | The ledger contains a reversal the card's stated semantics do not cover.
     UnsupportedReversal ReversalId TransactionId ReversalGap
-  | UnsupportedSelectionPolicy RuleId SelectionPolicy
-  | UnsupportedAllocationPolicy PoolId
+  | -- | A ledger whose normalisation produces clawback events cannot be
+    -- evaluated against a program with month-end-settled rules: a settlement
+    -- grant has no defined clawback moment (decision 0021).
+    UnsupportedClawbackWithDeferredSettlement RuleId ReversalId
   | PredicateFailure TransactionId PredicateError
   | CapacityFailure PoolId ExprError
   | ProgramNotVerified VerificationStatus
@@ -57,8 +58,7 @@ instance ToJSON EvalError where
         LedgerCurrencyMismatch t ex ac -> ("ledger_currency_mismatch", "transaction " <> unTransactionId t <> " billed in " <> tshow ac <> ", card bills in " <> tshow ex)
         MissingTransactionDate t b -> ("missing_transaction_date", "transaction " <> unTransactionId t <> " lacks " <> tshow b)
         UnsupportedReversal r t gap -> ("unsupported_reversal", "reversal " <> unReversalId r <> " of " <> unTransactionId t <> ": " <> tshow gap)
-        UnsupportedSelectionPolicy r p -> ("unsupported_selection_policy", "rule " <> unRuleId r <> " uses " <> tshow p <> ", which this engine version does not evaluate")
-        UnsupportedAllocationPolicy p -> ("unsupported_allocation_policy", "pool " <> unPoolId p <> " uses by_rule_priority, which this engine version does not evaluate")
+        UnsupportedClawbackWithDeferredSettlement r rv -> ("unsupported_reversal_with_deferred_settlement", "reversal " <> unReversalId rv <> " needs a clawback, but rule " <> unRuleId r <> " settles at month end and no clawback moment is defined for settlement grants")
         PredicateFailure t pe -> ("predicate_failure", unTransactionId t <> ": " <> tshow pe)
         CapacityFailure p ee -> ("capacity_failure", unPoolId p <> ": " <> tshow ee)
         ProgramNotVerified st -> ("program_not_verified", "verified evaluation refused: program status is " <> tshow st)

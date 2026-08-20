@@ -82,6 +82,8 @@ data CompileErrorKind
   | MissingSelectionPolicy
   | DuplicateCountLimitPeriod Text
   | MissingDateBasisForChronologicalRule
+  | ConflictingSelectionPolicies RuleId
+  | HighestRewardWithPeriodTotalAccrual RuleId
   | MissingMetricDateBasis
   | ConflictingMetricDateBasis
   | AmbiguousPoolAllocation PoolId [RuleId]
@@ -117,6 +119,8 @@ errorCode = \case
   MissingSelectionPolicy -> "missing_selection_policy"
   DuplicateCountLimitPeriod{} -> "duplicate_count_limit_period"
   MissingDateBasisForChronologicalRule -> "missing_date_basis_for_chronological_rule"
+  ConflictingSelectionPolicies{} -> "conflicting_selection_policies"
+  HighestRewardWithPeriodTotalAccrual{} -> "highest_reward_with_period_total_accrual"
   MissingMetricDateBasis -> "missing_metric_date_basis"
   ConflictingMetricDateBasis -> "conflicting_metric_date_basis"
   AmbiguousPoolAllocation{} -> "ambiguous_pool_allocation"
@@ -148,7 +152,9 @@ errorMessage = \case
   InvalidTiers p -> "invalid tiers: " <> tshow p
   MissingSelectionPolicy -> "a transaction-count limit requires an explicit selection policy"
   DuplicateCountLimitPeriod per -> "several count limits use the same period " <> per
-  MissingDateBasisForChronologicalRule -> "chronological selection requires the card's date_basis to be known"
+  MissingDateBasisForChronologicalRule -> "count-limit selection requires the card's date_basis to be known (ordering and daily buckets are date-based)"
+  ConflictingSelectionPolicies r -> "benefit " <> unRuleId r <> " names two different ranked selection policies across its count limits; no joint ranking is defined (decision 0021)"
+  HighestRewardWithPeriodTotalAccrual r -> "benefit " <> unRuleId r <> " combines highest_reward selection with period_total accrual, whose per-transaction reward depends on the settlement order (decision 0021)"
   MissingMetricDateBasis -> "spend metric needs date_basis or both domestic_date_basis and overseas_date_basis"
   ConflictingMetricDateBasis -> "spend metric must use either date_basis or the domestic/overseas pair, not both"
   PoolCurrencyMismatch p pc rc -> "pool " <> unPoolId p <> " is in " <> tshow pc <> " but a consuming rule pays in " <> tshow rc

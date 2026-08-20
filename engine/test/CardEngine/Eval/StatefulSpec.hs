@@ -258,13 +258,89 @@ spec = describe "CardEngine.Eval stateful semantics" $ do
           e = evalOk p (ledgerOf [PurchasePosted (purchase "t" "2025-03-01T10:00:00+09:00" "other" 10000), reversalOf "rev" "t" "2025-03-02T10:00:00+09:00"])
       [t | ClawbackWithoutRecordedReward t _ _ <- evTrace e] `shouldBe` [TransactionId "t"]
 
-  describe "unsupported constructs" $ do
-    it "rejects highest_transaction_amount selection explicitly" $ do
-      let p = programFromYaml (simpleCardHeader <> ["benefits:", "  - id: r", "    when: {merchant: shop}", "    reward: {percentage_off: 0.05}", "    limits: {eligible_transactions: {period: calendar_month, max_count: 1, selection: highest_transaction_amount}}"])
-      evaluate defaultEnvironment p (ledgerOf []) `shouldBe` Left (UnsupportedSelectionPolicy (RuleId "r") HighestTransactionAmount)
-    it "rejects by_rule_priority allocation explicitly" $ do
-      let p = programFromYaml (simpleCardHeader <> ["benefit_pools:", "  - {id: p, period: calendar_month, capacity: {fixed: {KRW: 1000}}, allocation: {by_rule_priority: [a, b]}}", "benefits:", "  - {id: a, when: {merchant: x}, reward: {percentage_off: 0.05}, consumes_pool: p}", "  - {id: b, when: {merchant: yy}, reward: {percentage_off: 0.05}, consumes_pool: p}"])
-      evaluate defaultEnvironment p (ledgerOf []) `shouldBe` Left (UnsupportedAllocationPolicy (PoolId "p"))
+  describe "month-end settlement (decision 0021)" $ do
+    let rewardedTxs e = [(rtTransaction rt, rtRule rt, rdFinalReward d) | RuleEvaluated rt <- evTrace e, Rewarded d <- [rtOutcome rt]]
+        outcomesOf e rid = [(rtTransaction rt, rtOutcome rt) | RuleEvaluated rt <- evTrace e, rtRule rt == rid]
+    it "highest_transaction_amount picks the largest transactions at close" $ do
+      let p = programFromYaml (simpleCardHeader <> ["benefits:", "  - id: r", "    when: {merchant: shop}", "    reward: {fixed_discount: {KRW: 500}}", "    limits: {eligible_transactions: {period: calendar_month, max_count: 1, selection: highest_transaction_amount}}"])
+          e = evalOk p (ledgerOf [PurchasePosted (purchaseAt "small" "2025-03-01T10:00:00+09:00" 10000), PurchasePosted (purchaseAt "big" "2025-03-20T10:00:00+09:00" 50000)])
+      rewardedTxs e `shouldBe` [(TransactionId "big", RuleId "r", krw 500)]
+      [o | (t, o) <- outcomesOf e (RuleId "r"), t == TransactionId "small", CountExhausted _ <- [o]] `shouldSatisfy` (not . null)
+    it "highest_reward ranks by the computed benefit, not the amount" $ do
+      let p = programFromYaml (simpleCardHeader <> ["benefits:", "  - id: r", "    when: {merchant: shop}", "    reward: {percentage_off_by_amount: [{min_inclusive: {KRW: 0}, max_exclusive: {KRW: 20000}, rate: 0.10}, {min_inclusive: {KRW: 20000}, rate: 0.03}]}", "    limits: {eligible_transactions: {period: calendar_month, max_count: 1, selection: highest_reward}}"])
+          e = evalOk p (ledgerOf [PurchasePosted (purchaseAt "big" "2025-03-01T10:00:00+09:00" 40000), PurchasePosted (purchaseAt "small" "2025-03-20T10:00:00+09:00" 15000)])
+      rewardedTxs e `shouldBe` [(TransactionId "small", RuleId "r", krw 1500)]
+    it "enforces daily buckets during the ranked walk" $ do
+      let p =
+            programFromYaml
+              ( simpleCardHeader
+                  <> [ "benefits:"
+                     , "  - id: r"
+                     , "    when: {merchant: shop}"
+                     , "    reward: {fixed_discount: {KRW: 500}}"
+                     , "    limits:"
+                     , "      eligible_transactions:"
+                     , "        - {period: calendar_day, max_count: 1, selection: chronological}"
+                     , "        - {period: calendar_month, max_count: 2, selection: highest_transaction_amount}"
+                     ]
+              )
+          e = evalOk p (ledgerOf [PurchasePosted (purchaseAt "d1a" "2025-03-01T10:00:00+09:00" 50000), PurchasePosted (purchaseAt "d1b" "2025-03-01T15:00:00+09:00" 40000), PurchasePosted (purchaseAt "d2" "2025-03-02T10:00:00+09:00" 10000)])
+      map (\(t, _, _) -> t) (rewardedTxs e) `shouldBe` [TransactionId "d1a", TransactionId "d2"]
+    it "real-time grants win stacking conflicts against month-end settlement" $ do
+      let p =
+            programFromYaml
+              ( simpleCardHeader
+                  <> [ "  benefit_stacking: exclusive_first_rewarded"
+                     , "benefits:"
+                     , "  - id: monthend"
+                     , "    when: {merchant: shop}"
+                     , "    reward: {fixed_discount: {KRW: 300}}"
+                     , "    limits: {eligible_transactions: {period: calendar_month, max_count: 5, selection: highest_transaction_amount}}"
+                     , "  - id: instant"
+                     , "    when: {merchant: shop}"
+                     , "    reward: {percentage_off: 0.01}"
+                     ]
+              )
+          e = evalOk p (ledgerOf [PurchasePosted (purchaseAt "t" "2025-03-01T10:00:00+09:00" 10000)])
+      rewardedTxs e `shouldBe` [(TransactionId "t", RuleId "instant", krw 100)]
+      outcomesOf e (RuleId "monthend") `shouldBe` [(TransactionId "t", ExcludedByStacking (RuleId "instant"))]
+    it "deferred rules block each other in settlement order" $ do
+      let p =
+            programFromYaml
+              ( simpleCardHeader
+                  <> [ "  benefit_stacking: exclusive_first_rewarded"
+                     , "benefits:"
+                     , "  - id: m1"
+                     , "    when: {merchant: shop}"
+                     , "    reward: {fixed_discount: {KRW: 300}}"
+                     , "    limits: {eligible_transactions: {period: calendar_month, max_count: 5, selection: highest_transaction_amount}}"
+                     , "  - id: m2"
+                     , "    when: {merchant: shop}"
+                     , "    reward: {fixed_discount: {KRW: 200}}"
+                     , "    limits: {eligible_transactions: {period: calendar_month, max_count: 5, selection: highest_transaction_amount}}"
+                     ]
+              )
+          e = evalOk p (ledgerOf [PurchasePosted (purchaseAt "t" "2025-03-01T10:00:00+09:00" 10000)])
+      rewardedTxs e `shouldBe` [(TransactionId "t", RuleId "m1", krw 300)]
+      outcomesOf e (RuleId "m2") `shouldBe` [(TransactionId "t", ExcludedByStacking (RuleId "m1"))]
+    it "allocates a by_rule_priority pool in priority order at close" $ do
+      let p = programFromYaml (simpleCardHeader <> ["benefit_pools:", "  - {id: p, period: calendar_month, capacity: {fixed: {KRW: 1000}}, allocation: {by_rule_priority: [b, a]}}", "benefits:", "  - {id: a, when: {merchant: x}, reward: {percentage_off: 0.05}, consumes_pool: p}", "  - {id: b, when: {merchant: yy}, reward: {percentage_off: 0.05}, consumes_pool: p}"])
+          e = evalOk p (ledgerOf [PurchasePosted (purchase "t1" "2025-03-01T10:00:00+09:00" "x" 12000), PurchasePosted (purchase "t2" "2025-03-02T10:00:00+09:00" "yy" 16000)])
+      rewardedTxs e `shouldBe` [(TransactionId "t2", RuleId "b", krw 800), (TransactionId "t1", RuleId "a", krw 200)]
+      evDiscounts e `shouldBe` krw 1000
+    it "settles each month independently" $ do
+      let p = programFromYaml (simpleCardHeader <> ["benefits:", "  - id: r", "    when: {merchant: shop}", "    reward: {fixed_discount: {KRW: 500}}", "    limits: {eligible_transactions: {period: calendar_month, max_count: 1, selection: highest_transaction_amount}}"])
+          e = evalOk p (ledgerOf [PurchasePosted (purchaseAt "m1a" "2025-03-01T10:00:00+09:00" 10000), PurchasePosted (purchaseAt "m1b" "2025-03-20T10:00:00+09:00" 30000), PurchasePosted (purchaseAt "m2a" "2025-04-05T10:00:00+09:00" 25000), PurchasePosted (purchaseAt "m2b" "2025-04-10T10:00:00+09:00" 5000)])
+      map (\(t, _, _) -> t) (rewardedTxs e) `shouldBe` [TransactionId "m1b", TransactionId "m2a"]
+    it "refuses clawbacks against a program with deferred rules" $ do
+      let p = programFromYaml (["dsl_version: 1", "card: {id: c, display_name: C, date_basis: occurred_date, reversal_policy: {same_period: clawback_in_reversal_period}}", "benefits:", "  - id: r", "    when: {merchant: shop}", "    reward: {fixed_discount: {KRW: 500}}", "    limits: {eligible_transactions: {period: calendar_month, max_count: 1, selection: highest_transaction_amount}}"])
+      evaluate defaultEnvironment p (ledgerOf [PurchasePosted (purchaseAt "t" "2025-03-01T10:00:00+09:00" 10000), reversalOf "rev" "t" "2025-03-02T10:00:00+09:00"])
+        `shouldBe` Left (UnsupportedClawbackWithDeferredSettlement (RuleId "r") (ReversalId "rev"))
+    it "accepts removal-mode reversals alongside deferred rules" $ do
+      let p = programFromYaml (["dsl_version: 1", "card: {id: c, display_name: C, date_basis: occurred_date, reversal_policy: {same_period: restore_original_period}}", "benefits:", "  - id: r", "    when: {merchant: shop}", "    reward: {fixed_discount: {KRW: 500}}", "    limits: {eligible_transactions: {period: calendar_month, max_count: 1, selection: highest_transaction_amount}}"])
+          e = evalOk p (ledgerOf [PurchasePosted (purchaseAt "t" "2025-03-01T10:00:00+09:00" 10000), PurchasePosted (purchaseAt "keep" "2025-03-05T10:00:00+09:00" 8000), reversalOf "rev" "t" "2025-03-02T10:00:00+09:00"])
+      map (\(t, _, _) -> t) (rewardedTxs e) `shouldBe` [TransactionId "keep"]
+      [t | TransactionRemovedByReversal t _ _ _ <- evTrace e] `shouldBe` [TransactionId "t"]
 
   describe "assumptions" $
     it "echoes applied assumptions in the trace and meta" $ do

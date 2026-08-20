@@ -53,10 +53,13 @@ Conventions that could change money, all deliberate:
 - **Annual fees**: acquisition mode charges once per started 12-month span of
   the analysis horizon; existing-portfolio mode charges only anniversaries
   that fall inside the horizon (none if no anniversary is supplied).
-- **Not evaluated in this engine version** (explicit `unsupported_*` errors,
+- ~~**Not evaluated in this engine version** (explicit `unsupported_*` errors,
   never silent): `highest_transaction_amount` / `highest_reward` selection and
   `by_rule_priority` pool allocation. They remain representable so cards can
-  be encoded faithfully; adding them is a semantics extension with tests.
+  be encoded faithfully; adding them is a semantics extension with tests.~~
+  *Superseded by decision 0021 (2026-08-21): both are now evaluated via
+  month-end settlement; see 0021 for the interplay rules and the remaining
+  explicit refusals.*
 
 ## Consequences
 

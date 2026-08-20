@@ -20,3 +20,5 @@
 - **Decision**: keep allocation explicit and per-pool. `by_rule_priority`
   stays representable but unevaluated until a real card needs it (explicit
   `unsupported_allocation_policy` at evaluation time).
+  *Update 2026-08-21: decision 0021 makes `by_rule_priority` evaluable via
+  month-end settlement (G22 pins the semantics).*

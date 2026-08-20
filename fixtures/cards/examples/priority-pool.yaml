@@ -1,0 +1,90 @@
+# Example Surface DSL document pinning by_rule_priority allocation and the
+# real-time-first rule for mixed pools (decision 0021). It is not a real
+# card; values are illustrative.
+dsl_version: 1
+
+card:
+  id: example-priority-pool
+  display_name: Example Priority Pool Card
+  billing_currency: KRW
+  timezone: "+09:00"
+  date_basis: occurred_date
+  benefit_stacking: stackable
+
+sources:
+  - id: example-terms
+    url: https://example.invalid/terms
+    fetched_at: 2026-08-21T00:00:00Z
+    content_hash: sha256:0000000000000000000000000000000000000000000000000000000000000000
+    snapshot_path: fixtures/sources/example/terms.html
+    content_type: text/html
+
+benefit_pools:
+  - id: shared-cap
+    display_name: Priority-allocated monthly cap
+    period: calendar_month
+    capacity: { fixed: { KRW: 1500 } }
+    allocation: { by_rule_priority: [beta-discount, alpha-discount] }
+    provenance:
+      - source_id: example-terms
+        locator: "limits > shared cap"
+        status: verified
+  - id: mixed-cap
+    display_name: Chronology cap shared by a real-time and a deferred rule
+    period: calendar_month
+    capacity: { fixed: { KRW: 1000 } }
+    allocation: by_transaction_chronology
+    provenance:
+      - source_id: example-terms
+        locator: "limits > mixed cap"
+        status: verified
+
+benefits:
+  - id: alpha-discount
+    when:
+      merchant: alpha
+    reward:
+      percentage_off: 0.10
+    consumes_pool: shared-cap
+    provenance:
+      - source_id: example-terms
+        locator: "benefits > alpha"
+        status: verified
+
+  - id: beta-discount
+    when:
+      merchant: beta
+    reward:
+      percentage_off: 0.10
+    consumes_pool: shared-cap
+    provenance:
+      - source_id: example-terms
+        locator: "benefits > beta"
+        status: verified
+
+  - id: gamma-instant
+    when:
+      merchant: gamma
+    reward:
+      percentage_off: 0.10
+    consumes_pool: mixed-cap
+    provenance:
+      - source_id: example-terms
+        locator: "benefits > gamma"
+        status: verified
+
+  - id: delta-monthend
+    when:
+      merchant: delta
+    reward:
+      percentage_off: 0.10
+    limits:
+      eligible_transactions:
+        period: calendar_month
+        max_count: 5
+        selection: highest_transaction_amount
+    consumes_pool: mixed-cap
+    provenance:
+      - source_id: example-terms
+        locator: "benefits > delta"
+        status: verified

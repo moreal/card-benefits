@@ -1,0 +1,65 @@
+{
+  "id": "G21",
+  "title": "highest_reward selection ranks by the computed benefit, not the amount (decision 0021)",
+  "description": "The synthetic card discounts 10% under 20,000 and 3% from 20,000, best two per month, selected by highest_reward at month-end settlement. Case 1: the 15,000 transaction produces the largest discount (1,500) even though it is the smallest amount; ranking is 15,000→1,500, 40,000→1,200, 10,000→1,000, 30,000→900, so the two grants are t2 and t4 and the chronologically-first transaction t1 is eligible_transaction_count_exhausted. Case 2: equal rewards tie-break chronologically — both 20,000s discount 600, and the earlier one settles first.",
+  "card": "cards/examples/monthend-select.yaml",
+  "cases": [
+    {
+      "id": "reward-beats-amount",
+      "environment": {
+        "analysis_period": { "from": "2025-03", "to": "2025-03" }
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          { "type": "purchase", "transaction": { "id": "t1", "occurred_at": "2025-03-03T10:00:00+09:00", "merchant": "shop", "billed_amount": { "KRW": 30000 } } },
+          { "type": "purchase", "transaction": { "id": "t2", "occurred_at": "2025-03-05T10:00:00+09:00", "merchant": "shop", "billed_amount": { "KRW": 15000 } } },
+          { "type": "purchase", "transaction": { "id": "t3", "occurred_at": "2025-03-08T10:00:00+09:00", "merchant": "shop", "billed_amount": { "KRW": 10000 } } },
+          { "type": "purchase", "transaction": { "id": "t4", "occurred_at": "2025-03-10T10:00:00+09:00", "merchant": "shop", "billed_amount": { "KRW": 40000 } } }
+        ]
+      },
+      "expected": {
+        "gross_rewards": { "KRW": 2700 },
+        "discounts": { "KRW": 2700 },
+        "cashback": { "KRW": 0 },
+        "card_fees": { "KRW": 0 },
+        "foreign_fees": { "KRW": 0 },
+        "net_card_value": { "KRW": 2700 },
+        "rewards": [
+          { "transaction_id": "t2", "rule_id": "best-of-month", "amount": { "KRW": 1500 }, "position": 1, "raw_reward": { "KRW": 1500 } },
+          { "transaction_id": "t4", "rule_id": "best-of-month", "amount": { "KRW": 1200 }, "position": 2, "raw_reward": { "KRW": 1200 } }
+        ],
+        "outcomes": [
+          { "transaction_id": "t3", "rule_id": "best-of-month", "reason": "eligible_transaction_count_exhausted", "position": 3, "limit": 2 },
+          { "transaction_id": "t1", "rule_id": "best-of-month", "reason": "eligible_transaction_count_exhausted", "position": 3, "limit": 2 }
+        ]
+      }
+    },
+    {
+      "id": "reward-tie-chronological",
+      "environment": {
+        "analysis_period": { "from": "2025-03", "to": "2025-03" }
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          { "type": "purchase", "transaction": { "id": "t1", "occurred_at": "2025-03-08T10:00:00+09:00", "merchant": "shop", "billed_amount": { "KRW": 20000 } } },
+          { "type": "purchase", "transaction": { "id": "t2", "occurred_at": "2025-03-02T10:00:00+09:00", "merchant": "shop", "billed_amount": { "KRW": 20000 } } },
+          { "type": "purchase", "transaction": { "id": "t3", "occurred_at": "2025-03-09T10:00:00+09:00", "merchant": "shop", "billed_amount": { "KRW": 5000 } } }
+        ]
+      },
+      "expected": {
+        "gross_rewards": { "KRW": 1200 },
+        "discounts": { "KRW": 1200 },
+        "net_card_value": { "KRW": 1200 },
+        "rewards": [
+          { "transaction_id": "t2", "rule_id": "best-of-month", "amount": { "KRW": 600 }, "position": 1 },
+          { "transaction_id": "t1", "rule_id": "best-of-month", "amount": { "KRW": 600 }, "position": 2 }
+        ],
+        "outcomes": [
+          { "transaction_id": "t3", "rule_id": "best-of-month", "reason": "eligible_transaction_count_exhausted", "position": 3, "limit": 2 }
+        ]
+      }
+    }
+  ]
+}

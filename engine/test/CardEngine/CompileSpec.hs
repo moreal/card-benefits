@@ -145,6 +145,52 @@ spec = describe "CardEngine.Compile" $ do
       let noBasis = ["dsl_version: 1", "card: {id: t, display_name: T}"]
           r = compileLines [] (noBasis <> benefit ["reward: {percentage_off: 0.05}", "limits: {eligible_transactions: {period: calendar_month, max_count: 2, selection: chronological}}"])
       kinds r `shouldBe` [MissingDateBasisForChronologicalRule]
+    it "requires a known date basis for ranked selection policies too (decision 0021)" $ do
+      let noBasis = ["dsl_version: 1", "card: {id: t, display_name: T}"]
+          r = compileLines [] (noBasis <> benefit ["reward: {percentage_off: 0.05}", "limits: {eligible_transactions: {period: calendar_month, max_count: 2, selection: highest_transaction_amount}}"])
+      kinds r `shouldBe` [MissingDateBasisForChronologicalRule]
+    it "rejects two different ranked selection policies on one rule (decision 0021)" $ do
+      let r =
+            compileLines
+              []
+              ( header
+                  <> benefit
+                    [ "reward: {percentage_off: 0.05}"
+                    , "limits:"
+                    , "  eligible_transactions:"
+                    , "    - {period: calendar_day, max_count: 1, selection: highest_transaction_amount}"
+                    , "    - {period: calendar_month, max_count: 2, selection: highest_reward}"
+                    ]
+              )
+      kinds r `shouldBe` [ConflictingSelectionPolicies (RuleId "b")]
+    it "allows one ranked policy alongside chronological limits (decision 0021)" $ do
+      let r =
+            compileLines
+              []
+              ( header
+                  <> benefit
+                    [ "reward: {percentage_off: 0.05}"
+                    , "limits:"
+                    , "  eligible_transactions:"
+                    , "    - {period: calendar_day, max_count: 1, selection: chronological}"
+                    , "    - {period: calendar_month, max_count: 2, selection: highest_transaction_amount}"
+                    ]
+              )
+      kinds r `shouldBe` []
+    it "rejects highest_reward with period_total accrual (decision 0021)" $ do
+      let r =
+            compileLines
+              []
+              ( header
+                  <> [ "  points:"
+                     , "    - {id: pts, value_per_point: {KRW: 1}}"
+                     ]
+                  <> benefit
+                    [ "reward: {points_per_unit: {points: pts, unit: {KRW: 1000}, points_per_unit: 1, accrual: period_total}}"
+                    , "limits: {eligible_transactions: {period: calendar_month, max_count: 2, selection: highest_reward}}"
+                    ]
+              )
+      kinds r `shouldBe` [HighestRewardWithPeriodTotalAccrual (RuleId "b")]
     it "does not require a date basis for rules without ordering" $ do
       let noBasis = ["dsl_version: 1", "card: {id: t, display_name: T}"]
           Right p = compileLines [] (noBasis <> benefit ["reward: {percentage_off: 0.05}"])

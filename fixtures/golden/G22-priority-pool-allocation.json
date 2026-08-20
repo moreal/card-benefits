@@ -1,0 +1,88 @@
+{
+  "id": "G22",
+  "title": "by_rule_priority allocation settles the pool by declared priority, and real-time rules have first claim on mixed pools (decision 0021)",
+  "description": "shared-cap (1,500) is allocated by_rule_priority [beta-discount, alpha-discount] although alpha is declared first. Case 1: beta's 800 settles before alpha although alpha's transaction is three weeks earlier, leaving alpha 700 of the pool. Case 2: beta exhausts the pool and alpha's grant is pool_exhausted despite chronological precedence. Case 3: mixed-cap (1,000, by_transaction_chronology) is shared by real-time gamma and month-end-settled delta; gamma's real-time 700 has first claim even though delta's transaction came first, so delta gets the remaining 300 at close.",
+  "card": "cards/examples/priority-pool.yaml",
+  "cases": [
+    {
+      "id": "priority-beats-chronology",
+      "environment": { "analysis_period": { "from": "2025-03", "to": "2025-03" } },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          { "type": "purchase", "transaction": { "id": "t1", "occurred_at": "2025-03-01T10:00:00+09:00", "merchant": "alpha", "billed_amount": { "KRW": 10000 } } },
+          { "type": "purchase", "transaction": { "id": "t2", "occurred_at": "2025-03-20T10:00:00+09:00", "merchant": "beta", "billed_amount": { "KRW": 8000 } } }
+        ]
+      },
+      "expected": {
+        "gross_rewards": { "KRW": 1500 },
+        "discounts": { "KRW": 1500 },
+        "net_card_value": { "KRW": 1500 },
+        "rewards": [
+          { "transaction_id": "t2", "rule_id": "beta-discount", "amount": { "KRW": 800 }, "raw_reward": { "KRW": 800 }, "pool_remaining_before": { "KRW": 1500 } },
+          { "transaction_id": "t1", "rule_id": "alpha-discount", "amount": { "KRW": 700 }, "raw_reward": { "KRW": 1000 }, "pool_remaining_before": { "KRW": 700 } }
+        ],
+        "periods": [
+          {
+            "period": "2025-03",
+            "pools": [
+              { "pool_id": "mixed-cap", "used": { "KRW": 0 }, "capacity": { "KRW": 1000 } },
+              { "pool_id": "shared-cap", "used": { "KRW": 1500 }, "capacity": { "KRW": 1500 } }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "priority-starves-late-rule",
+      "environment": { "analysis_period": { "from": "2025-03", "to": "2025-03" } },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          { "type": "purchase", "transaction": { "id": "t1", "occurred_at": "2025-03-01T10:00:00+09:00", "merchant": "alpha", "billed_amount": { "KRW": 20000 } } },
+          { "type": "purchase", "transaction": { "id": "t2", "occurred_at": "2025-03-02T10:00:00+09:00", "merchant": "beta", "billed_amount": { "KRW": 20000 } } }
+        ]
+      },
+      "expected": {
+        "gross_rewards": { "KRW": 1500 },
+        "discounts": { "KRW": 1500 },
+        "net_card_value": { "KRW": 1500 },
+        "rewards": [
+          { "transaction_id": "t2", "rule_id": "beta-discount", "amount": { "KRW": 1500 }, "raw_reward": { "KRW": 2000 }, "pool_remaining_before": { "KRW": 1500 } }
+        ],
+        "outcomes": [
+          { "transaction_id": "t1", "rule_id": "alpha-discount", "reason": "pool_exhausted" }
+        ]
+      }
+    },
+    {
+      "id": "realtime-first-claim",
+      "environment": { "analysis_period": { "from": "2025-03", "to": "2025-03" } },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          { "type": "purchase", "transaction": { "id": "t1", "occurred_at": "2025-03-01T10:00:00+09:00", "merchant": "delta", "billed_amount": { "KRW": 9000 } } },
+          { "type": "purchase", "transaction": { "id": "t2", "occurred_at": "2025-03-25T10:00:00+09:00", "merchant": "gamma", "billed_amount": { "KRW": 7000 } } }
+        ]
+      },
+      "expected": {
+        "gross_rewards": { "KRW": 1000 },
+        "discounts": { "KRW": 1000 },
+        "net_card_value": { "KRW": 1000 },
+        "rewards": [
+          { "transaction_id": "t2", "rule_id": "gamma-instant", "amount": { "KRW": 700 }, "raw_reward": { "KRW": 700 }, "pool_remaining_before": { "KRW": 1000 } },
+          { "transaction_id": "t1", "rule_id": "delta-monthend", "amount": { "KRW": 300 }, "raw_reward": { "KRW": 900 }, "pool_remaining_before": { "KRW": 300 } }
+        ],
+        "periods": [
+          {
+            "period": "2025-03",
+            "pools": [
+              { "pool_id": "mixed-cap", "used": { "KRW": 1000 }, "capacity": { "KRW": 1000 } },
+              { "pool_id": "shared-cap", "used": { "KRW": 0 }, "capacity": { "KRW": 1500 } }
+            ]
+          }
+        ]
+      }
+    }
+  ]
+}

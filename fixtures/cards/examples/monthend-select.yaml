@@ -1,0 +1,40 @@
+# Example Surface DSL document pinning highest_reward selection (decision 0021).
+# It is not a real card; values are illustrative. The descending tiered rate
+# makes the smaller transaction the better one, so highest_reward and
+# highest_transaction_amount disagree — G21 pins the difference.
+dsl_version: 1
+
+card:
+  id: example-monthend-select
+  display_name: Example Month-End Select Card
+  billing_currency: KRW
+  timezone: "+09:00"
+  date_basis: occurred_date
+  benefit_stacking: exclusive_first_rewarded
+
+sources:
+  - id: example-terms
+    url: https://example.invalid/terms
+    fetched_at: 2026-08-21T00:00:00Z
+    content_hash: sha256:0000000000000000000000000000000000000000000000000000000000000000
+    snapshot_path: fixtures/sources/example/terms.html
+    content_type: text/html
+
+benefits:
+  - id: best-of-month
+    display_name: Best-two discount (rate falls with amount)
+    when:
+      merchant: shop
+    reward:
+      percentage_off_by_amount:
+        - { min_inclusive: { KRW: 0 }, max_exclusive: { KRW: 20000 }, rate: 0.10 }
+        - { min_inclusive: { KRW: 20000 }, rate: 0.03 }
+    limits:
+      eligible_transactions:
+        period: calendar_month
+        max_count: 2
+        selection: highest_reward
+    provenance:
+      - source_id: example-terms
+        locator: "benefits > best-of-month"
+        status: verified

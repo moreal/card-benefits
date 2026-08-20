@@ -383,12 +383,14 @@ tierErrors p tiers = map (mkError p . InvalidTiers) problems
 compileRule :: Ctx -> SurfaceCard -> SurfaceBenefit -> V (BenefitRule, Applied)
 compileRule ctx card b =
   checks (predicateCurrencyErrors ctx (p /. "when") (Just (sbWhen b))) $
-    build
-      <$> (resolve ctx (p /. "reward") (sbReward b) `andThen` compileReward ctx (p /. "reward"))
-      <*> (resolveMaybe ctx lp1 (slPerTransactionReward =<< lim) `andThen` checkCap lp1)
-      <*> periodCap
-      <*> countLimits
-      <*> gate
+    ( build
+        <$> (resolve ctx (p /. "reward") (sbReward b) `andThen` compileReward ctx (p /. "reward"))
+        <*> (resolveMaybe ctx lp1 (slPerTransactionReward =<< lim) `andThen` checkCap lp1)
+        <*> periodCap
+        <*> countLimits
+        <*> gate
+    )
+      `andThen` \rule -> checks (selectionPolicyErrors rule) (pure rule)
   where
     p = SpecPath ["benefits", unRuleId (sbId b)]
     lim = sbLimits b
@@ -433,7 +435,10 @@ compileRule ctx card b =
                           Nothing -> failV (base /. "selection") MissingSelectionPolicy
                           Just selR ->
                             resolve ctx (base /. "selection") selR `andThen` \sel ->
-                              checks [mkError (base /. "selection") MissingDateBasisForChronologicalRule | sel == Chronological, not dateBasisKnown] (pure sel)
+                              -- every policy orders or buckets by date:
+                              -- chronological directly, the ranked ones for
+                              -- tie-breaks and daily buckets (decision 0021)
+                              checks [mkError (base /. "selection") MissingDateBasisForChronologicalRule | not dateBasisKnown] (pure sel)
                       )
        in checks dupErrs ((\xs -> (map fst xs, concatMap snd xs)) <$> traverse one cls)
 
@@ -453,6 +458,21 @@ compileRule ctx card b =
       Just (RequireMetricAtLeast metric amt) ->
         let path = p /. "requires" /. "metric_at_least" /. "amount"
          in resolve ctx path amt `andThen` \m -> checks (currencyErrors ctx path [m]) (pure (Just (MetricAtLeast metric m)))
+
+    -- cross-field checks on the resolved rule (decision 0021): count limits
+    -- must agree on one ranked policy, and highest_reward cannot rank a
+    -- reward whose per-transaction value depends on the settlement order
+    selectionPolicyErrors rule =
+      let path = p /. "limits" /. "eligible_transactions"
+          ranked = [clSelection cl | cl <- brCountLimits rule, clSelection cl /= Chronological]
+          conflicting = case ranked of
+            (s : ss) -> any (/= s) ss
+            [] -> False
+          periodTotalPpu = case brReward rule of
+            PointsPerUnitReward ppu -> ppuAccrual ppu == PeriodTotal
+            _ -> False
+       in [mkError path (ConflictingSelectionPolicies (brId rule)) | conflicting]
+            <> [mkError path (HighestRewardWithPeriodTotalAccrual (brId rule)) | HighestReward `elem` ranked, periodTotalPpu]
 
     -- symmetric closure: A excludes B whether A listed B or B listed A
     exclusiveWith =
