@@ -189,6 +189,26 @@ spec = describe "CardEngine.Compile" $ do
       kinds (compileLines [] (header <> ["spend_metrics:", "  - {id: m, window: previous_calendar_month}"])) `shouldBe` [MissingMetricDateBasis]
       kinds (compileLines [] (header <> ["spend_metrics:", "  - {id: m, window: previous_calendar_month, domestic_date_basis: occurred_date}"])) `shouldBe` [MissingMetricDateBasis]
       kinds (compileLines [] (header <> ["spend_metrics:", "  - {id: m, window: previous_calendar_month, date_basis: occurred_date, domestic_date_basis: occurred_date, overseas_date_basis: settled_date}"])) `shouldBe` [ConflictingMetricDateBasis]
+    it "validates exclusive_with references, self-references and stacking mode" $ do
+      let cardWith stacking extra =
+            [ "dsl_version: 1"
+            , "card: {id: t, display_name: T, date_basis: occurred_date, benefit_stacking: " <> stacking <> "}"
+            , "benefits:"
+            , "  - {id: a, when: {merchant: x}, reward: {percentage_off: 0.05}" <> extra <> "}"
+            , "  - {id: b, when: {merchant: yy}, reward: {percentage_off: 0.05}}"
+            ]
+      kinds (compileLines [] (cardWith "stackable" ", exclusive_with: [nope]")) `shouldBe` [UnknownRuleReference (RuleId "nope")]
+      kinds (compileLines [] (cardWith "stackable" ", exclusive_with: [a]")) `shouldBe` [ExclusiveWithSelf (RuleId "a")]
+      kinds (compileLines [] (cardWith "exclusive_first_rewarded" ", exclusive_with: [b]")) `shouldBe` [ExclusiveWithoutStackable (RuleId "a")]
+      let Right p = compileLines [] (cardWith "stackable" ", exclusive_with: [b]")
+      map brExclusiveWith (cpRules p) `shouldBe` [[RuleId "b"], [RuleId "a"]]
+    it "restricts waived_when to rate-based fees with known metrics" $ do
+      let metric = ["spend_metrics:", "  - {id: m, window: previous_calendar_month, date_basis: occurred_date}"]
+          waiver = "waived_when: {metric_at_least: {metric: m, amount: {KRW: 400000}}}"
+      kinds (compileLines [] (header <> metric <> ["fees:", "  - {id: f, kind: annual_fee, amount: {KRW: 1}, " <> waiver <> "}"])) `shouldBe` [FeeWaiverNotApplicable]
+      kinds (compileLines [] (header <> ["fees:", "  - {id: f, kind: foreign_brand_fee, rate: 0.01, " <> waiver <> "}"])) `shouldBe` [UnknownSpendMetric (MetricId "m")]
+      let Right p = compileLines [] (header <> metric <> ["fees:", "  - {id: f, kind: foreign_brand_fee, rate: 0.01, " <> waiver <> "}"])
+      map ccWaivedWhen (cpFees p) `shouldBe` [Just (MetricAtLeast (MetricId "m") (krw 400000))]
     it "validates fee shapes" $ do
       kinds (compileLines [] (header <> ["fees:", "  - {id: f, kind: annual_fee}"])) `shouldBe` [MissingFeeValue]
       kinds (compileLines [] (header <> ["fees:", "  - {id: f, kind: annual_fee, amount: {KRW: 1}, rate: 0.1}"])) `shouldBe` [ConflictingFeeValue]

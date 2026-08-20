@@ -83,6 +83,8 @@ validateSurface c =
       let p = SpecPath ["benefits", unRuleId (sbId b)]
        in predicateRefs (p /. "when") (Just (sbWhen b))
             <> [mkError (p /. "consumes_pool") (UnknownPoolReference pool) | Just pool <- [sbConsumesPool b], not (Set.member pool poolIds)]
+            <> [mkError (p /. "exclusive_with") (UnknownRuleReference r) | r <- sbExclusiveWith b, not (Set.member r ruleIds)]
+            <> [mkError (p /. "exclusive_with") (ExclusiveWithSelf (sbId b)) | sbId b `elem` sbExclusiveWith b]
             <> [mkError (p /. "requires" /. "metric_at_least" /. "metric") (UnknownSpendMetric m) | Just (RequireMetricAtLeast m _) <- [sbRequires b], not (Set.member m metricIds)]
             <> [ mkError (p /. "limits" /. "eligible_transactions" /. "max_count" /. "tiered" /. "metric") (UnknownSpendMetric m)
                | cl <- maybe [] slEligibleTransactions (sbLimits b)
@@ -93,7 +95,9 @@ validateSurface c =
 
     feeRefs f =
       let p = SpecPath ["fees", unFeeId (sfId f)]
-       in predicateRefs (p /. "applies_to") (sfAppliesTo f) <> provRefs p (sfProvenance f)
+       in predicateRefs (p /. "applies_to") (sfAppliesTo f)
+            <> [mkError (p /. "waived_when" /. "metric_at_least" /. "metric") (UnknownSpendMetric m) | Just (RequireMetricAtLeast m _) <- [sfWaivedWhen f], not (Set.member m metricIds)]
+            <> provRefs p (sfProvenance f)
 
     groupProv g = provRefs (SpecPath ["merchant_groups", unMerchantGroupId (smgId g)]) (smgProvenance g)
     clauseProv u = provRefs (SpecPath ["unmodeled_clauses", ucId u]) (ucProvenance u)
@@ -167,7 +171,9 @@ collectUnresolved c =
             <> u (p /. "requires" /. "metric_at_least" /. "amount") ((\(RequireMetricAtLeast _ a) -> a) <$> sbRequires b)
     feeLevel f =
       let p = SpecPath ["fees", unFeeId (sfId f)]
-       in u (p /. "amount") (sfAmount f) <> u (p /. "rate") (sfRate f)
+       in u (p /. "amount") (sfAmount f)
+            <> u (p /. "rate") (sfRate f)
+            <> u (p /. "waived_when" /. "metric_at_least" /. "amount") ((\(RequireMetricAtLeast _ a) -> a) <$> sfWaivedWhen f)
 
 -- | Source ids referenced by any provenance entry.
 referencedSourceIds :: SurfaceCard -> Set SourceId

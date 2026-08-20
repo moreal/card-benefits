@@ -145,6 +145,12 @@ compile opts card = do
           , ctxPoints = Set.fromList (map spoId (cmPoints (scCard card)))
           }
   (program, applied) <- runV (compileWith ctx card)
+  -- exclusive_with is only meaningful when the card stacks benefits; under
+  -- exclusive_first_rewarded it would be dead configuration. Only the rules
+  -- that declared the relation are flagged (not their closure partners).
+  case [b | cpStacking program == ExclusiveFirstRewarded, b <- scBenefits card, not (null (sbExclusiveWith b))] of
+    [] -> Right ()
+    offending -> Left [mkError (SpecPath ["benefits", unRuleId (sbId b), "exclusive_with"]) (ExclusiveWithoutStackable (sbId b)) | b <- offending]
   let usedPaths = Set.fromList (map aaPath applied)
       unused = [a | a <- coAssumptions opts, not (Set.member (asPath a) usedPaths)]
   case unused of
@@ -448,6 +454,16 @@ compileRule ctx card b =
         let path = p /. "requires" /. "metric_at_least" /. "amount"
          in resolve ctx path amt `andThen` \m -> checks (currencyErrors ctx path [m]) (pure (Just (MetricAtLeast metric m)))
 
+    -- symmetric closure: A excludes B whether A listed B or B listed A
+    exclusiveWith =
+      let listed = sbExclusiveWith b
+          listedBy = [sbId o | o <- scBenefits card, sbId b `elem` sbExclusiveWith o]
+          dedupe seen = \case
+            [] -> []
+            (x : xs) | x `elem` seen -> dedupe seen xs
+            (x : xs) -> x : dedupe (x : seen) xs
+       in dedupe [sbId b] (listed <> listedBy)
+
     build (reward, a1) (perTx, a2) (pcap, a3) (cl, a4) (g, a5) =
       ( BenefitRule
           { brId = sbId b
@@ -460,6 +476,7 @@ compileRule ctx card b =
           , brCountLimits = cl
           , brGate = g
           , brPool = sbConsumesPool b
+          , brExclusiveWith = exclusiveWith
           , brProvenance = sbProvenance b
           }
       , a1 <> a2 <> a3 <> a4 <> a5
@@ -522,12 +539,25 @@ isPointsCurrency = \case
 compileFee :: Ctx -> SurfaceFee -> V (CardCost, Applied)
 compileFee ctx f =
   checks (predicateCurrencyErrors ctx (p /. "applies_to") (sfAppliesTo f)) $
-    build <$> kind
+    build <$> kind <*> waiver
   where
     p = SpecPath ["fees", unFeeId (sfId f)]
     appliesTo = maybe (GeographyIs Overseas) id (sfAppliesTo f)
     amountV = resolveMaybe ctx (p /. "amount") (sfAmount f)
     rateV = resolveMaybe ctx (p /. "rate") (sfRate f)
+    rateBased = sfKind f `elem` [FeeForeignBrand, FeeIssuerForeignService]
+    waiver :: V (Maybe Gate, Applied)
+    waiver = case sfWaivedWhen f of
+      Nothing -> pure (Nothing, [])
+      Just (RequireMetricAtLeast metric amt) ->
+        let path = p /. "waived_when" /. "metric_at_least" /. "amount"
+         in resolve ctx path amt `andThen` \m ->
+              checks
+                ( currencyErrors ctx path [m]
+                    <> negativeErrors path [m]
+                    <> [mkError (p /. "waived_when") FeeWaiverNotApplicable | not rateBased]
+                )
+                (pure (Just (MetricAtLeast metric m)))
     kind :: V (CostKind, Applied)
     kind = case sfKind f of
       FeeAnnual -> amountOnly AnnualFee
@@ -550,7 +580,7 @@ compileFee ctx f =
           Just r
             | unRate r > 1 -> failV (p /. "rate") (InvalidPercentage r)
             | otherwise -> pure (mk r)
-    build (k, as) = (CardCost (sfId f) (sfDisplayName f) k (sfProvenance f), as)
+    build (k, as) (w, ws) = (CardCost (sfId f) (sfDisplayName f) k w (sfProvenance f), as <> ws)
 
 -- Shared checks ---------------------------------------------------------------
 

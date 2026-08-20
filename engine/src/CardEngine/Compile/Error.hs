@@ -88,6 +88,9 @@ data CompileErrorKind
   | PoolCurrencyMismatch PoolId Currency Currency
   | MissingFeeValue
   | ConflictingFeeValue
+  | ExclusiveWithSelf RuleId
+  | ExclusiveWithoutStackable RuleId
+  | FeeWaiverNotApplicable
   | UnsupportedRefundSemantics Text
   | -- unresolved
     UnresolvedSourceValue UnresolvedReason
@@ -120,6 +123,9 @@ errorCode = \case
   PoolCurrencyMismatch{} -> "pool_currency_mismatch"
   MissingFeeValue -> "missing_fee_value"
   ConflictingFeeValue -> "conflicting_fee_value"
+  ExclusiveWithSelf{} -> "exclusive_with_self"
+  ExclusiveWithoutStackable{} -> "exclusive_with_without_stackable"
+  FeeWaiverNotApplicable -> "fee_waiver_not_applicable"
   UnsupportedRefundSemantics{} -> "unsupported_refund_semantics"
   UnresolvedSourceValue{} -> "unresolved_source_value"
   AssumptionDoesNotApply{} -> "assumption_does_not_apply"
@@ -149,6 +155,9 @@ errorMessage = \case
   AmbiguousPoolAllocation p rs -> "pool " <> unPoolId p <> " is consumed by several rules (" <> T.intercalate ", " (map unRuleId rs) <> ") but has no allocation policy"
   MissingFeeValue -> "fee needs an amount (annual_fee, fixed_fee) or a rate (foreign fees)"
   ConflictingFeeValue -> "fee must not specify both amount and rate"
+  ExclusiveWithSelf r -> "benefit " <> unRuleId r <> " cannot be exclusive with itself"
+  ExclusiveWithoutStackable r -> "benefit " <> unRuleId r <> " uses exclusive_with, which requires benefit_stacking: stackable (exclusive_first_rewarded already prevents stacking)"
+  FeeWaiverNotApplicable -> "waived_when applies only to rate-based fees (foreign_brand_fee, issuer_foreign_service_fee)"
   UnsupportedRefundSemantics d -> d
   UnresolvedSourceValue r -> "unresolved: " <> urReason r
   AssumptionDoesNotApply d -> d

@@ -17,7 +17,7 @@ import CardEngine.Types.Ids
 import CardEngine.Types.Ledger
 import CardEngine.Types.Money
 import CardEngine.Types.Time
-import CardEngine.Types.Transaction (TransactionGeography (..))
+import CardEngine.Types.Transaction (PaymentChannel (..), TransactionGeography (..))
 import Data.Aeson (Value (..))
 import Data.ByteString.Char8 qualified as BS8
 import Data.Map.Strict qualified as Map
@@ -200,6 +200,53 @@ spec = describe "CardEngine.Eval stateful semantics" $ do
     it "stackable lets both rules pay" $ do
       let e = evalOk (programFromYaml (two "stackable")) (ledgerOf [PurchasePosted (purchaseAt "t" "2025-03-01T10:00:00+09:00" 10000)])
       map (\(_, _, m) -> m) (rewardedAmounts e) `shouldBe` [krw 500, krw 100]
+    -- KB YOU Wish up: KB Pay 할인은 통신/구독 할인과 중복 적용 불가 (docs/decisions/0018)
+    it "exclusive_with blocks only the declared pair under stackable" $ do
+      let card =
+            simpleCardHeader
+              <> [ "  benefit_stacking: stackable"
+                 , "benefits:"
+                 , "  - {id: area, when: {category: telecom}, reward: {percentage_off: 0.10}}"
+                 , "  - {id: pay, when: {channel: kb_pay}, reward: {percentage_off: 0.05}, exclusive_with: [area]}"
+                 , "  - {id: extra, when: {merchant: shop}, reward: {percentage_off: 0.01}}"
+                 ]
+          tx = purchaseWith (setChannel (OtherChannel "kb_pay") . setCategory "telecom") "t" "2025-03-01T10:00:00+09:00" "shop" 10000
+          e = evalOk (programFromYaml card) (ledgerOf [PurchasePosted tx])
+      rewardedAmounts e `shouldBe` [(TransactionId "t", RuleId "area", krw 1000), (TransactionId "t", RuleId "extra", krw 100)]
+      outcomeFor "t" "pay" e `shouldBe` Just (ExcludedByStacking (RuleId "area"))
+    it "exclusive_with is symmetric: the closure also blocks the rule that did not list it" $ do
+      let card =
+            simpleCardHeader
+              <> [ "  benefit_stacking: stackable"
+                 , "benefits:"
+                 , "  - {id: pay, when: {channel: kb_pay}, reward: {percentage_off: 0.05}, exclusive_with: [area]}"
+                 , "  - {id: area, when: {category: telecom}, reward: {percentage_off: 0.10}}"
+                 ]
+          tx = purchaseWith (setChannel (OtherChannel "kb_pay") . setCategory "telecom") "t" "2025-03-01T10:00:00+09:00" "shop" 10000
+          e = evalOk (programFromYaml card) (ledgerOf [PurchasePosted tx])
+      rewardedAmounts e `shouldBe` [(TransactionId "t", RuleId "pay", krw 500)]
+      outcomeFor "t" "area" e `shouldBe` Just (ExcludedByStacking (RuleId "pay"))
+
+  -- SOL트래블: 해외 수수료는 전월 국내 40만원 이상이면 면제 (docs/decisions/0019)
+  describe "conditional fee waivers" $
+    it "waives a rate fee when the period's metric meets the gate and charges it otherwise" $ do
+      let p =
+            programFromYaml
+              ( simpleCardHeader
+                  <> [ "spend_metrics:"
+                     , "  - {id: prev, window: previous_calendar_month, date_basis: occurred_date}"
+                     , "benefits:"
+                     , "  - {id: r, when: {geography: overseas}, reward: {percentage_off: 0.01}}"
+                     , "fees:"
+                     , "  - {id: brand, kind: foreign_brand_fee, rate: 0.01, waived_when: {metric_at_least: {metric: prev, amount: {KRW: 400000}}}}"
+                     ]
+              )
+          env = (mkEnv (2025, 3) (2025, 4)){envMetricOverrides = Map.singleton (MetricId "prev") (Map.fromList [(MonthKey 2025 2, krw 500000), (MonthKey 2025 3, krw 100000)])}
+          abroad ident when = purchaseWith (setGeography Overseas) ident when "abroad" 100000
+          e = evalOkWith env p (ledgerOf [PurchasePosted (abroad "t1" "2025-03-05T10:00:00+09:00"), PurchasePosted (abroad "t2" "2025-04-05T10:00:00+09:00")])
+      evForeignFees e `shouldBe` krw 1000
+      [(t, f, m) | TransactionFeeWaived t f _ m _ _ _ <- evTrace e] `shouldBe` [(TransactionId "t1", FeeId "brand", krw 1000)]
+      [(t, f, m) | TransactionFeeCharged t f _ m <- evTrace e] `shouldBe` [(TransactionId "t2", FeeId "brand", krw 1000)]
 
   describe "reversals" $ do
     it "refuses same-month reversals when the card does not specify a policy" $ do

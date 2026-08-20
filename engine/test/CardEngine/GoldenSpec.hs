@@ -211,6 +211,7 @@ data Expected = Expected
   , exOutcomes :: [ExpectedOutcome]
   , exPeriods :: [ExpectedPeriod]
   , exTransactionFees :: Maybe [ExpectedFee]
+  , exTransactionFeeWaivers :: Maybe [ExpectedFee]
   , exClawbacks :: Maybe [ExpectedClawback]
   , exRemoved :: Maybe [TransactionId]
   }
@@ -230,6 +231,7 @@ instance FromJSON Expected where
       <*> o .:? "outcomes" .!= []
       <*> o .:? "periods" .!= []
       <*> o .:? "transaction_fees"
+      <*> o .:? "transaction_fee_waivers"
       <*> o .:? "clawbacks"
       <*> o .:? "removed_by_reversal"
 
@@ -389,6 +391,11 @@ goldenCaseSpec program gc = describe ("case " <> T.unpack (gcId gc)) $ do
         Just fees ->
           it "charges the expected transaction fees" $
             [(t, f, m) | TransactionFeeCharged t f _ m <- evTrace e] `shouldBe` [(t, f, m) | ExpectedFee t f m <- fees]
+      case exTransactionFeeWaivers ex of
+        Nothing -> pure ()
+        Just fees ->
+          it "waives the expected transaction fees" $
+            [(t, f, m) | TransactionFeeWaived t f _ m _ _ _ <- evTrace e] `shouldBe` [(t, f, m) | ExpectedFee t f m <- fees]
       case exClawbacks ex of
         Nothing -> pure ()
         Just cbs ->

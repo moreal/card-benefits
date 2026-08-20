@@ -360,6 +360,9 @@ data BenefitRule = BenefitRule
   -- monthly). Every limit must have room for a transaction to be rewarded.
   , brGate :: Maybe Gate
   , brPool :: Maybe PoolId
+  , brExclusiveWith :: [RuleId]
+  -- ^ Rules this one must not stack with on one transaction (symmetric
+  -- closure, computed by the compiler). Only consulted under 'Stackable'.
   , brProvenance :: [Provenance]
   }
   deriving stock (Eq, Show)
@@ -377,6 +380,7 @@ instance ToJSON BenefitRule where
       , "count_limits" .= brCountLimits r
       , "gate" .= brGate r
       , "pool" .= brPool r
+      , "exclusive_with" .= brExclusiveWith r
       , "provenance" .= brProvenance r
       ]
 
@@ -398,12 +402,15 @@ data CardCost = CardCost
   { ccId :: FeeId
   , ccDisplayName :: Maybe Text
   , ccKind :: CostKind
+  , ccWaivedWhen :: Maybe Gate
+  -- ^ Rate-based fees only: the fee is waived on transactions of a period
+  -- whose metric meets the gate (e.g. 전월 국내 40만원 이상 → 해외 수수료 면제).
   , ccProvenance :: [Provenance]
   }
   deriving stock (Eq, Show)
 
 instance ToJSON CardCost where
-  toJSON c = object ["id" .= ccId c, "display_name" .= ccDisplayName c, "cost" .= ccKind c, "provenance" .= ccProvenance c]
+  toJSON c = object ["id" .= ccId c, "display_name" .= ccDisplayName c, "cost" .= ccKind c, "waived_when" .= ccWaivedWhen c, "provenance" .= ccProvenance c]
 
 -- | An assumption the caller supplied for an unresolved value. Echoed in
 -- every trace produced from the program (ARCHITECTURE.md §24).

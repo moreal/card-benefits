@@ -310,7 +310,7 @@ step ctx (start, end) st = \case
 
 -- | Evaluate every rule against one purchase, in declaration order.
 applyRules :: Ctx -> Transaction -> PeriodState -> Either EvalError (PeriodState, [RuleTrace], [(RuleId, RewardKind, Integer)])
-applyRules ctx t ps0 = go ps0 Nothing [] [] (cpRules p)
+applyRules ctx t ps0 = go ps0 [] [] [] (cpRules p)
   where
     p = ctxProgram ctx
     cur = cpBillingCurrency p
@@ -319,19 +319,25 @@ applyRules ctx t ps0 = go ps0 Nothing [] [] (cpRules p)
     go ps rewardedBy traces grants (rule : rest) = do
       matches <- either (Left . PredicateFailure (txId t)) Right (evalPredicate (PredicateEnv (cpMerchantGroups p) (cpTimezone p)) (brPredicate rule) t)
       let trace o = RuleTrace (txId t) (brId rule) month o
+          -- rewardedBy holds this transaction's rewarding rules in
+          -- declaration order; under exclusive_first_rewarded any earlier
+          -- reward blocks, under stackable only a declared exclusivity does
+          blockedBy = case cpStacking p of
+            ExclusiveFirstRewarded -> take 1 rewardedBy
+            Stackable -> take 1 [r | r <- rewardedBy, r `elem` brExclusiveWith rule]
       if not matches
         then go ps rewardedBy (trace NotMatched : traces) grants rest
         else case gateOutcome ps rule of
           Just o -> go ps rewardedBy (trace o : traces) grants rest
-          Nothing -> case (cpStacking p, rewardedBy) of
-            (ExclusiveFirstRewarded, Just by) -> go ps rewardedBy (trace (ExcludedByStacking by) : traces) grants rest
-            _ -> case countOutcome ps rule of
+          Nothing -> case blockedBy of
+            (by : _) -> go ps rewardedBy (trace (ExcludedByStacking by) : traces) grants rest
+            [] -> case countOutcome ps rule of
               Just o -> go ps rewardedBy (trace o : traces) grants rest
               Nothing ->
                 let (outcome, ps') = reward ps rule
                  in case outcome of
                       Rewarded d ->
-                        go ps' (Just (brId rule)) (trace outcome : traces) ((brId rule, rdKind d, moneyMinorUnits (rdFinalReward d)) : grants) rest
+                        go ps' (rewardedBy <> [brId rule]) (trace outcome : traces) ((brId rule, rdKind d, moneyMinorUnits (rdFinalReward d)) : grants) rest
                       _ -> go ps rewardedBy (trace outcome : traces) grants rest
 
     gateOutcome ps rule = case brGate rule of
@@ -452,9 +458,23 @@ chargeTransactionFees ctx t st0 = foldl charge st0 (cpFees p)
         Right True ->
           let fee = moneyMinorUnits (applyRate RoundDown rate (txBilledAmount t))
            in if fee > 0
-                then emit (TransactionFeeCharged (txId t) (ccId cost) kind (Money cur fee)) st{esForeignFees = esForeignFees st + fee}
+                then case waiver st cost of
+                  Just (mid, value, threshold) ->
+                    emit (TransactionFeeWaived (txId t) (ccId cost) kind (Money cur fee) mid value threshold) st
+                  Nothing ->
+                    emit (TransactionFeeCharged (txId t) (ccId cost) kind (Money cur fee)) st{esForeignFees = esForeignFees st + fee}
                 else st
         _ -> st
+    -- the fee's gate, evaluated against the open period's metrics; a gate
+    -- that is not met (or an absent period, which cannot happen for a
+    -- purchase) charges the fee
+    waiver st cost = do
+      MetricAtLeast mid threshold <- ccWaivedWhen cost
+      ps <- esCurrent st
+      let value = maybe (zeroMoney cur) mtValue (Map.lookup mid (psMetrics ps))
+      if moneyMinorUnits value >= moneyMinorUnits threshold
+        then Just (mid, value, threshold)
+        else Nothing
 
 -- | Ownership costs over the analysis horizon (ARCHITECTURE.md §16).
 cardFeeCharges :: EvalEnvironment -> (MonthKey, MonthKey) -> CoreProgram -> (Money, [TraceEvent])

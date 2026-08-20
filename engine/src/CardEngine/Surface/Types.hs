@@ -647,6 +647,10 @@ data SurfaceBenefit = SurfaceBenefit
   , sbLimits :: Maybe SurfaceLimits
   , sbRequires :: Maybe SurfaceRequirement
   , sbConsumesPool :: Maybe PoolId
+  , sbExclusiveWith :: [RuleId]
+  -- ^ Benefits this one must not stack with on a single transaction, under
+  -- card-level @benefit_stacking: stackable@ (e.g. KB Pay 할인은 통신/구독
+  -- 할인과 중복 적용 불가). Symmetric; the compiler closes the relation.
   , sbProvenance :: [Provenance]
   }
   deriving stock (Eq, Show)
@@ -655,7 +659,7 @@ instance FromJSON SurfaceBenefit where
   parseJSON =
     strictObject
       "benefit"
-      ["id", "display_name", "when", "reward", "limits", "requires", "consumes_pool", "provenance"]
+      ["id", "display_name", "when", "reward", "limits", "requires", "consumes_pool", "exclusive_with", "provenance"]
       $ \o -> do
         rewardV <- field o "reward"
         (reward, rounding) <- parseReward rewardV
@@ -668,6 +672,7 @@ instance FromJSON SurfaceBenefit where
           <*> optField o "limits"
           <*> optField o "requires"
           <*> optField o "consumes_pool"
+          <*> listField o "exclusive_with"
           <*> listField o "provenance"
     where
       parseReward v@(Object o)
@@ -692,6 +697,7 @@ instance ToJSON SurfaceBenefit where
       , "limits" .= sbLimits b
       , "requires" .= sbRequires b
       , "consumes_pool" .= sbConsumesPool b
+      , "exclusive_with" .= sbExclusiveWith b
       , "provenance" .= sbProvenance b
       ]
     where
@@ -737,12 +743,15 @@ data SurfaceFee = SurfaceFee
   -- ^ For rate-based fees.
   , sfAppliesTo :: Maybe TxPredicate
   -- ^ Which transactions a rate-based fee applies to (default: overseas).
+  , sfWaivedWhen :: Maybe SurfaceRequirement
+  -- ^ Condition under which a rate-based fee is waived per transaction
+  -- (e.g. SOL트래블: 전월 국내 이용금액 40만원 이상이면 해외 수수료 면제).
   , sfProvenance :: [Provenance]
   }
   deriving stock (Eq, Show)
 
 instance FromJSON SurfaceFee where
-  parseJSON = strictObject "fee" ["id", "display_name", "kind", "amount", "rate", "applies_to", "provenance"] $ \o ->
+  parseJSON = strictObject "fee" ["id", "display_name", "kind", "amount", "rate", "applies_to", "waived_when", "provenance"] $ \o ->
     SurfaceFee
       <$> field o "id"
       <*> optField o "display_name"
@@ -750,6 +759,7 @@ instance FromJSON SurfaceFee where
       <*> optResolvedField o "amount"
       <*> optResolvedField o "rate"
       <*> optField o "applies_to"
+      <*> optField o "waived_when"
       <*> listField o "provenance"
 
 instance ToJSON SurfaceFee where
@@ -761,6 +771,7 @@ instance ToJSON SurfaceFee where
       , "amount" .= sfAmount f
       , "rate" .= sfRate f
       , "applies_to" .= sfAppliesTo f
+      , "waived_when" .= sfWaivedWhen f
       , "provenance" .= sfProvenance f
       ]
 

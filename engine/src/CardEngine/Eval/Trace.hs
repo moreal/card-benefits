@@ -196,6 +196,10 @@ data TraceEvent
   | PeriodClosed MonthKey Money [(PoolId, Money, Money)]
   | FeeCharged FeeId Text Money Int
   | TransactionFeeCharged TransactionId FeeId Text Money
+  | -- | A rate-based fee that would have been charged but was waived because
+    -- the period's metric met the fee's gate (fee id, kind, waived amount,
+    -- metric, metric value, threshold).
+    TransactionFeeWaived TransactionId FeeId Text Money MetricId Money Money
   | -- | Billed amount derived from the original amount with an explicit quote.
     FxApplied TransactionId Money Money Rational Text (Maybe Text)
   deriving stock (Eq, Show)
@@ -212,6 +216,7 @@ instance ToJSON TraceEvent where
     PeriodClosed m total pools -> tagged "period_closed" ["period" .= m, "gross_rewards" .= total, "pools" .= [object ["pool_id" .= p, "used" .= u, "capacity" .= c] | (p, u, c) <- pools]]
     FeeCharged f kind amt n -> tagged "fee_charged" ["fee_id" .= f, "kind" .= kind, "amount" .= amt, "occurrences" .= n]
     TransactionFeeCharged t f kind amt -> tagged "transaction_fee_charged" ["transaction_id" .= t, "fee_id" .= f, "kind" .= kind, "amount" .= amt]
+    TransactionFeeWaived t f kind amt m v thr -> tagged "transaction_fee_waived" ["transaction_id" .= t, "fee_id" .= f, "kind" .= kind, "amount" .= amt, "metric_id" .= m, "metric_value" .= v, "threshold" .= thr]
     FxApplied t original billed rate source snapshot ->
       tagged "fx_applied" ["transaction_id" .= t, "original_amount" .= original, "billed_amount" .= billed, "rate" .= (fromRational rate :: Double), "source" .= source, "fx_snapshot_id" .= snapshot]
     where
