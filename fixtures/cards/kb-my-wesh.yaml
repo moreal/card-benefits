@@ -1,0 +1,366 @@
+# KB국민 My WE:SH 카드 (국내전용/국내외겸용 Mastercard·AMEX 일반, 연회비 15,000)
+# — hand-authored Surface DSL.
+#
+# STATUS: verified against the source snapshot (fixtures/sources/kb-mywesh-page,
+# content hash below) on 2026-08-21. Every material element carries a verbatim
+# `excerpt` that is checked against the snapshot by CardEngine.Provenance.Verify.
+# Interpretations beyond the literal text are recorded in docs/decisions/0022.
+#
+# Structural notes: unlike KB YOU Wish up (0020), no 중복 불가 clause exists —
+# KB Pay 10% stacks with the area discounts (a restaurant paid via KB Pay earns
+# both). 이동통신 and OTT share one 5,000원 monthly limit (rowspan in the source
+# table). The 더욱 진심 서비스 is 택1 (three selectable packs); this fixture
+# encodes the 먹는데 진심 selection — the others are unmodeled clauses.
+dsl_version: 1
+
+card:
+  id: kb-my-wesh
+  display_name: KB국민 My WE:SH 카드 (먹는데 진심)
+  issuer: KB국민카드
+  billing_currency: KRW
+  timezone: "+09:00"
+  # "적용 기간은 매월 1일~말일까지(승인시점 기준)" → usage (approval/occurred)
+  # date orders and buckets discounts.
+  date_basis: occurred_date
+  # No 중복 불가 clause anywhere on the source page; each service has its own
+  # 월 할인한도, so the benefits stack (decision 0022).
+  benefit_stacking: stackable
+  reversal_policy:
+    same_period: restore_original_period
+  provenance:
+    - source_id: kb-mywesh-page
+      locator: "이용 전 확인사항 > 기타 (월간 할인한도 적용 기간)"
+      excerpt: "KB국민 My WE:SH 카드는 본인회원 기준으로 월간 할인한도가 제공되며, 적용 기간은 매월 1일~말일까지(승인시점 기준)입니다."
+      status: verified
+    - source_id: kb-mywesh-page
+      locator: "이용 전 확인사항 > 기타 (chronological order, no carry-over)"
+      excerpt: "이용 순서대로 월간 한도 내 할인이 적용되며 잔여 할인한도는 이월되지 않습니다."
+      status: verified
+    - source_id: kb-mywesh-page
+      locator: "이용 전 확인사항 > 기타 (cancellation restores the limit)"
+      excerpt: "할인 받은 이용 건을 취소할 경우 취소전표가 실시간으로 접수되지 않아 할인한도가 즉시 복원되지 않을 수 있습니다."
+      status: verified
+
+sources:
+  - id: kb-mywesh-page
+    url: https://card.kbcard.com/CRD/DVIEW/HCAMCXPRICAC0076?mainCC=a&cooperationcode=09123
+    fetched_at: 2026-08-20T23:03:16Z
+    content_hash: sha256:86de175e477670774b67e0001b4e447eb228dce86056138d3f61c2c12f26c74a
+    snapshot_path: fixtures/sources/kb-mywesh-page/snapshot.html
+    content_type: text/html
+    note: "Official product detail page (server-rendered benefit, fee and 실적 text; the cooperationcode parameter selects the product view)."
+
+merchant_groups:
+  - id: kb-convenience
+    display_name: 편의점 (GS25, CU)
+    members: [gs25, cu]
+    provenance:
+      - source_id: kb-mywesh-page
+        locator: "상세혜택 > 음식점, 편의점 10% 할인 (대상)"
+        excerpt: "음식점(한식, 일식, 중식, 양식, 뷔페, 패밀리레스토랑, 일반음식점 업종), 편의점(GS25, CU)"
+        status: verified
+  - id: ott-services
+    display_name: OTT (넷플릭스, 유튜브 프리미엄, 웨이브, 티빙, 디즈니 플러스)
+    members: [netflix, youtube-premium, wavve, tving, disney-plus]
+    provenance:
+      - source_id: kb-mywesh-page
+        locator: "상세혜택 > OTT 30% 할인 (대상, 공식 홈페이지 정기결제)"
+        excerpt: "넷플릭스, 유튜브 프리미엄, 웨이브, 티빙, 디즈니 플러스 공식 홈페이지를 통한 정기결제 이용건"
+        status: verified
+  - id: kb-delivery
+    display_name: 배달앱 (배달의 민족, 요기요, 마켓컬리)
+    members: [baemin, yogiyo, kurly]
+    provenance:
+      - source_id: kb-mywesh-page
+        locator: "상세혜택 > 더욱 진심 (먹는데 진심) 배달/커피 (대상)"
+        excerpt: "배달앱(배달의 민족, 요기요, 마켓컬리), 커피(커피/음료전문점 업종)"
+        status: verified
+
+spend_metrics:
+  - id: previous-month-spend
+    display_name: 전월 이용실적
+    window: previous_calendar_month
+    domestic_date_basis: occurred_date
+    overseas_date_basis: posted_date
+    exclude:
+      any_of:
+        - attribute: discount_service_applied
+        - category: cash_advance
+        - category: card_loan
+        - category: gift_card
+        - category: prepaid_card
+        - category: apartment_fees
+        - category: school_fees
+        - category: taxes
+        - category: electricity
+        - category: water_utility
+        - category: national_insurance
+        - category: fees_and_interest
+        - category: annual_fee
+        - category: public_transport
+    provenance:
+      - source_id: kb-mywesh-page
+        locator: "이용 전 확인사항 > 전월 이용실적 기준 (basis)"
+        excerpt: "전월 1일 ~ 말일(승인시점 기준) 'KB국민 My WE:SH 카드' 일시불 및 할부 승인금액 기준"
+        status: verified
+      - source_id: kb-mywesh-page
+        locator: "이용 전 확인사항 > 전월 이용실적 기준 (overseas by 매입완료)"
+        excerpt: "해외 이용금액은 전월 1일 ~ 말일까지 일시불 매입완료 기준"
+        status: verified
+      - source_id: kb-mywesh-page
+        locator: "이용 전 확인사항 > 전월 이용실적 제외 대상"
+        excerpt: "KB국민 My WE:SH 카드로 할인 받은 이용건(해당 이용금액 전체), 단기카드대출(현금서비스), 장기카드대출(카드론), 상품권 및 선불카드(선불전자지급수단 포함) 구입·충전금액, 아파트관리비, 초·중·고등학교 납입금 전체, 정부지원금(보육료/유치원보조비/바우처 이용금액 등), 대학(대학원)등록금, 각종 세금, 공과금(전기/수도 등), 4대 사회보험료(건강/연금/고용/산재), 각종 수수료 및 이자, 연체료, 연회비, 교통요금, 무승인전표(자판기, 터널통행료, 항공기내 이용 등), 취소금액"
+        status: verified
+      - source_id: kb-mywesh-page
+        locator: "이용 전 확인사항 > 전월 이용실적 기준 (취소금액 차감)"
+        excerpt: "취소금액은 취소전표가 KB국민카드에 접수된 월의 실적에서 차감"
+        status: verified
+
+benefit_pools:
+  - id: kbpay-limit
+    display_name: KB Pay 월 할인한도
+    period: calendar_month
+    capacity:
+      tiered:
+        metric: previous-month-spend
+        tiers:
+          - { min_inclusive: { KRW: 400000 }, value: { KRW: 5000 } }
+    allocation: by_transaction_chronology
+    provenance:
+      - source_id: kb-mywesh-page
+        locator: "상세혜택 > 나한테 진심 서비스 월 할인한도 (KB Pay)"
+        excerpt: "KB Pay 10% 5,000원 (건당 2,500원 한도)"
+        status: verified
+      - source_id: kb-mywesh-page
+        locator: "상세혜택 > 나한테 진심 서비스 (전월실적 조건)"
+        excerpt: "전월 이용실적 40만원 이상 시 제공"
+        status: verified
+  - id: dining-limit
+    display_name: 음식점/편의점 월 할인한도
+    period: calendar_month
+    capacity:
+      tiered:
+        metric: previous-month-spend
+        tiers:
+          - { min_inclusive: { KRW: 400000 }, value: { KRW: 5000 } }
+    allocation: by_transaction_chronology
+    provenance:
+      - source_id: kb-mywesh-page
+        locator: "상세혜택 > 나한테 진심 서비스 월 할인한도 (음식점, 편의점)"
+        excerpt: "음식점, 편의점 10% 5,000원 (건당 2,500원 한도)"
+        status: verified
+  - id: telecom-ott-limit
+    display_name: 이동통신/OTT 월 할인한도 (통합)
+    period: calendar_month
+    capacity:
+      tiered:
+        metric: previous-month-spend
+        tiers:
+          - { min_inclusive: { KRW: 400000 }, value: { KRW: 5000 } }
+    allocation: by_transaction_chronology
+    provenance:
+      - source_id: kb-mywesh-page
+        locator: "상세혜택 > 나한테 진심 서비스 월 할인한도 (이동통신+OTT rowspan)"
+        excerpt: "이동통신요금 10% 5,000원 (건당 2,500원 한도) OTT 30%"
+        status: verified
+  - id: meokneun-limit
+    display_name: 먹는데 진심 (배달/커피) 월 할인한도
+    period: calendar_month
+    capacity:
+      tiered:
+        metric: previous-month-spend
+        tiers:
+          - { min_inclusive: { KRW: 400000 }, value: { KRW: 5000 } }
+    allocation: by_transaction_chronology
+    provenance:
+      - source_id: kb-mywesh-page
+        locator: "상세혜택 > 더욱 진심 서비스 월 할인한도 (먹는데 진심)"
+        excerpt: "먹는데 진심 배달, 커피 5% 5,000원"
+        status: verified
+
+benefits:
+  - id: kb-pay
+    display_name: KB Pay 10% 할인
+    when:
+      all_of:
+        - channel: kb_pay
+        - geography: domestic
+    reward:
+      percentage_off: 0.10
+    limits:
+      per_transaction_reward: { KRW: 2500 }
+    consumes_pool: kbpay-limit
+    provenance:
+      - source_id: kb-mywesh-page
+        locator: "상세혜택 > KB Pay 10% 할인 (scope, domestic only)"
+        excerpt: "국내 가맹점에서 KB Pay로 결제한 이용건"
+        status: verified
+      - source_id: kb-mywesh-page
+        locator: "상세혜택 > KB Pay 10% 할인 (해외 제외)"
+        excerpt: "※ 해외 가맹점 결제건 제외"
+        status: verified
+
+  - id: dining
+    display_name: 음식점/편의점 10% 할인
+    when:
+      any_of:
+        - category: restaurant
+        - merchant_group: kb-convenience
+    reward:
+      percentage_off: 0.10
+    limits:
+      per_transaction_reward: { KRW: 2500 }
+    consumes_pool: dining-limit
+    provenance:
+      - source_id: kb-mywesh-page
+        locator: "상세혜택 > 음식점, 편의점 10% 할인 (rate, scope)"
+        excerpt: "음식점, 편의점 10% 할인"
+        status: verified
+      - source_id: kb-mywesh-page
+        locator: "상세혜택 > 나한테 진심 서비스 월 할인한도 (건당 한도)"
+        excerpt: "음식점, 편의점 10% 5,000원 (건당 2,500원 한도)"
+        status: verified
+
+  - id: telecom
+    display_name: 이동통신요금 10% 할인
+    when:
+      all_of:
+        - category: telecom
+        - attribute: autopay
+    reward:
+      percentage_off: 0.10
+    limits:
+      per_transaction_reward: { KRW: 2500 }
+    consumes_pool: telecom-ott-limit
+    provenance:
+      - source_id: kb-mywesh-page
+        locator: "상세혜택 > 이동통신요금 10% 할인 (rate, autopay)"
+        excerpt: "이동통신요금 10% 할인  SKT, KT, LG U+, Liiv M 자동납부 이용금액"
+        status: verified
+
+  - id: ott
+    display_name: OTT 30% 할인
+    when:
+      all_of:
+        - merchant_group: ott-services
+        - channel: direct_card
+    reward:
+      percentage_off: 0.30
+    limits:
+      per_transaction_reward: { KRW: 2500 }
+    consumes_pool: telecom-ott-limit
+    provenance:
+      - source_id: kb-mywesh-page
+        locator: "상세혜택 > OTT 30% 할인 (rate)"
+        excerpt: "OTT 30% 할인 넷플릭스, 유튜브 프리미엄, 웨이브, 티빙, 디즈니 플러스 공식 홈페이지를 통한 정기결제 이용건"
+        status: verified
+      - source_id: kb-mywesh-page
+        locator: "상세혜택 > OTT 30% 할인 (간편결제/인앱 제외)"
+        excerpt: "※ 간편결제 또는 인앱 결제건 등은 제외"
+        status: verified
+
+  - id: meokneun-delivery-coffee
+    display_name: 먹는데 진심 — 배달/커피 5% 할인
+    when:
+      any_of:
+        - merchant_group: kb-delivery
+        - category: coffee_shop
+    reward:
+      percentage_off: 0.05
+    consumes_pool: meokneun-limit
+    provenance:
+      - source_id: kb-mywesh-page
+        locator: "상세혜택 > 더욱 진심 (먹는데 진심) 배달/커피 (rate)"
+        excerpt: "배달/커피 5% 할인"
+        status: verified
+      - source_id: kb-mywesh-page
+        locator: "상세혜택 > 더욱 진심 서비스 (택1)"
+        excerpt: "서비스팩(먹는데 진심/노는데 진심/관리에 진심) 중 1개 선택"
+        status: verified
+
+fees:
+  - id: annual-fee
+    display_name: 연회비 (국내전용/국내외겸용 일반)
+    kind: annual_fee
+    amount: { KRW: 15000 }
+    provenance:
+      - source_id: kb-mywesh-page
+        locator: "연회비 > 연회비 표 (일반 발급유형)"
+        excerpt: "국내전용/국내외겸용 (Mastercard, AMEX) 일반 7천원 8천원 1만5천원"
+        status: verified
+  - id: foreign-brand-fee
+    display_name: 국제브랜드 수수료 (Mastercard 1.0%)
+    kind: foreign_brand_fee
+    rate: 0.01
+    provenance:
+      - source_id: kb-mywesh-page
+        locator: "이용 전 확인사항 > 해외 이용 확인사항 (수수료율)"
+        excerpt: "국제브랜드사가 부과하는 국제브랜드 수수료(Master 1.0%, AMEX 1.4%)와 KB국민카드가 부과하는 해외서비스 수수료 (0.25%)를 포함하여 원화로 청구됩니다"
+        status: verified
+  - id: issuer-foreign-service-fee
+    display_name: KB국민카드 해외서비스 수수료 (0.25%)
+    kind: issuer_foreign_service_fee
+    rate: 0.0025
+    provenance:
+      - source_id: kb-mywesh-page
+        locator: "이용 전 확인사항 > 해외 이용 확인사항 (해외서비스 수수료 산출)"
+        excerpt: "해외서비스 수수료 = (거래미화금액 X 해외서비스 수수료율) X 전신환매도율"
+        status: verified
+
+unmodeled_clauses:
+  - id: pack-selection
+    summary: "더욱 진심 서비스는 3개 팩 중 택1 (월 단위 변경 가능). This fixture encodes the 먹는데 진심 pack; 노는데 진심 (택시/커피 5%, 영화관 30%, 영화 연 4회·연 2만원) and 관리에 진심 (미용실/스포츠/온라인서점/올리브영 5%, 월 1만원) are not encoded."
+    provenance:
+      - source_id: kb-mywesh-page
+        locator: "이용 전 확인사항 > 선택서비스 안내사항"
+        excerpt: "선택서비스 변경 시 신청일 기준 다음달 1일부터 적용(월 단위 제공)"
+        status: verified
+  - id: movie-annual-limit
+    summary: "노는데 진심 영화관 30% 할인은 연 4회(연 2만원) 이내 — annual count/amount limits are not representable (calendar-month/day periods only)."
+    provenance:
+      - source_id: kb-mywesh-page
+        locator: "상세혜택 > 더욱 진심 서비스 월 할인한도 (영화 연간 한도)"
+        excerpt: "영화 할인은 연 4회(연 2만원) 이내 제공"
+        status: verified
+  - id: happy-birth-month
+    summary: "생일 월에는 더욱 진심 서비스 월 할인한도 2배 — the member's birthday is not part of the transaction model."
+    provenance:
+      - source_id: kb-mywesh-page
+        locator: "상세혜택 > WE:SH 서비스 (Happy Birth Month)"
+        excerpt: "생일 월에「더욱 진심 서비스(택1)」월 할인한도 2배 제공"
+        status: verified
+  - id: chaewodrim
+    summary: "전월실적 채워드림 — 전월 35만~40만원 구간에서 연 2회 신청으로 실적을 채워주는 서비스; member-initiated actions are not modelled."
+    provenance:
+      - source_id: kb-mywesh-page
+        locator: "상세혜택 > WE:SH 서비스 (전월실적 채워드림)"
+        excerpt: "5만원 한도 내로 연 2회 무료로 전월 실적을 채워드리는 서비스"
+        status: verified
+  - id: grace-period
+    summary: "실적유예기간 — 최초 사용등록일부터 다음달 말일까지는 전월 이용실적 40만원 미만이어도 할인서비스 제공. New-card grace periods are not modelled."
+    provenance:
+      - source_id: kb-mywesh-page
+        locator: "상세혜택 > 나한테 진심 서비스 (실적유예기간)"
+        excerpt: "최초 발급받은 My WE:SH 카드 사용등록일(KB Pay 등 간편결제 등록 포함)로 부터 다음달 말일(실적유예기간)까지는 전월 이용실적 40만원 미만 시에도 할인서비스 제공"
+        status: verified
+  - id: mobile-only-variant
+    summary: "모바일 단독 발급유형: 연회비 9,000원 (기본 1천원 + 제휴 8천원). Only the 일반 발급유형 (연회비 15,000원) is encoded."
+    provenance:
+      - source_id: kb-mywesh-page
+        locator: "연회비 > 연회비 표 (모바일 단독 발급유형)"
+        excerpt: "모바일 단독 1천원 8천원 9천원"
+        status: verified
+  - id: amex-variant
+    summary: "AMEX 브랜드 발급 시 국제브랜드 수수료 1.4%. Only the Mastercard variant (1.0%) is encoded."
+    provenance:
+      - source_id: kb-mywesh-page
+        locator: "이용 전 확인사항 > 해외 이용 확인사항 (AMEX rate)"
+        excerpt: "국제브랜드 수수료(Master 1.0%, AMEX 1.4%)"
+        status: verified
+  - id: pg-reclassification
+    summary: "별도 전용 가맹점번호로 승인되는 PG/일부 간편결제 거래는 할인 대상에서 제외될 수 있음 — merchant reclassification is outside the transaction model."
+    provenance:
+      - source_id: kb-mywesh-page
+        locator: "이용 전 확인사항 > 기타 (PG/간편결제 재분류)"
+        excerpt: "별도 전용 가맹점번호로 승인처리되는 PG(결제대행)업체 또는 일부 간편결제(Pay)이용 시 할인대상에서 제외될 수 있습니다."
+        status: verified

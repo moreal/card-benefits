@@ -35,6 +35,9 @@ seedCards =
   , ("cards/shinhan-sol-travel.yaml", [], Verified)
   , ("cards/hyundai-zero-edition3-discount.yaml", [], Verified)
   , ("cards/hyundai-zero-edition3-point.yaml", [Assumption (SpecPath ["card", "points", "mpoint", "value_per_point"]) (object ["KRW" .= (1 :: Int)]) Nothing], AssumptionBased)
+  , ("cards/kb-my-wesh.yaml", [], Verified)
+  , ("cards/hyundai-zwork-edition2.yaml", [Assumption (SpecPath ["spend_metrics", "previous-month-spend", "date_basis"]) (String "occurred_date") Nothing], AssumptionBased)
+  , ("cards/shinhan-cheoeum.yaml", [Assumption (SpecPath ["benefits", "telecom-10", "limits", "eligible_transactions", "selection"]) (String "chronological") Nothing], AssumptionBased)
   ]
 
 spec :: Spec

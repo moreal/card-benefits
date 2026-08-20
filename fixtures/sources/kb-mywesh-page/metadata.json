@@ -1,0 +1,12 @@
+{
+  "source_id": "kb-mywesh-page",
+  "url": "https://card.kbcard.com/CRD/DVIEW/HCAMCXPRICAC0076?mainCC=a&cooperationcode=09123",
+  "fetched_at": "2026-08-20T23:03:16Z",
+  "http_status": 200,
+  "content_type": "text/html; charset=UTF-8",
+  "content_hash": "sha256:86de175e477670774b67e0001b4e447eb228dce86056138d3f61c2c12f26c74a",
+  "bytes": 401801,
+  "snapshot_path": "fixtures/sources/kb-mywesh-page/snapshot.html",
+  "user_agent": "card-benefits-snapshot/0.1 (+https://github.com/moreal/card-benefits)",
+  "note": "Official product detail page (server-rendered; cooperationcode selects the product view)."
+}

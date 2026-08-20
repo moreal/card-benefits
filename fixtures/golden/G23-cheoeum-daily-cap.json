@@ -1,0 +1,333 @@
+{
+  "id": "G23",
+  "title": "신한카드 처음: daily reward cap, 통신 월 1회 selection, and the recurring pool",
+  "description": "오늘도 5% caps at 500P per transaction (1만원 base) AND 1,000P per day (매일 최대 1천포인트) — on Mar 3 the third grant is truncated to 275P and the fourth is period_cap_exhausted, but Mar 4 opens a fresh daily budget (this pinned the calendar_day period-cap semantics, decision 0022). 통신 10% is 월 1회: under the chronological assumption the second autopay charge is count-exhausted. 멤버십 20%·OTT 15% share the 정기결제 pool with 통신. Case 2: below 전월 30만원 every pool has zero capacity (the ranked 통신 reading is pinned in G23b).",
+  "card": "cards/shinhan-cheoeum.yaml",
+  "expected_program_status": "assumption_based",
+  "assumptions": [
+    {
+      "path": "benefits.telecom-10.limits.eligible_transactions.selection",
+      "value": "chronological",
+      "note": "assumed: first eligible autopay charge of the month"
+    }
+  ],
+  "cases": [
+    {
+      "id": "daily-cap-and-monthly-1",
+      "environment": {
+        "analysis_period": {
+          "from": "2025-03",
+          "to": "2025-03"
+        },
+        "fee_mode": "existing_portfolio",
+        "metric_overrides": {
+          "previous-month-spend": {
+            "2025-02": {
+              "KRW": 600000
+            }
+          }
+        }
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t1",
+              "occurred_at": "2025-03-03T09:00:00+09:00",
+              "merchant": "ediya",
+              "category": "coffee_shop",
+              "billed_amount": {
+                "KRW": 4500
+              }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t2",
+              "occurred_at": "2025-03-03T12:00:00+09:00",
+              "merchant": "kimbap-heaven",
+              "category": "restaurant",
+              "billed_amount": {
+                "KRW": 12000
+              }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t3",
+              "occurred_at": "2025-03-03T19:00:00+09:00",
+              "merchant": "gs25",
+              "billed_amount": {
+                "KRW": 8000
+              }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t4",
+              "occurred_at": "2025-03-03T21:00:00+09:00",
+              "merchant": "sushi-bar",
+              "category": "restaurant",
+              "billed_amount": {
+                "KRW": 20000
+              }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t5",
+              "occurred_at": "2025-03-04T12:00:00+09:00",
+              "merchant": "pasta-lab",
+              "category": "restaurant",
+              "billed_amount": {
+                "KRW": 30000
+              }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t9",
+              "occurred_at": "2025-03-05T10:00:00+09:00",
+              "merchant": "coupang-wow",
+              "billed_amount": {
+                "KRW": 7890
+              }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t6",
+              "occurred_at": "2025-03-10T09:00:00+09:00",
+              "merchant": "skt",
+              "category": "telecom",
+              "attributes": [
+                "autopay"
+              ],
+              "billed_amount": {
+                "KRW": 65000
+              }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t7",
+              "occurred_at": "2025-03-20T09:00:00+09:00",
+              "merchant": "skt",
+              "category": "telecom",
+              "attributes": [
+                "autopay"
+              ],
+              "billed_amount": {
+                "KRW": 30000
+              }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t8",
+              "occurred_at": "2025-03-25T14:00:00+09:00",
+              "merchant": "netflix",
+              "attributes": [
+                "recurring"
+              ],
+              "billed_amount": {
+                "KRW": 17000
+              }
+            }
+          }
+        ]
+      },
+      "expected": {
+        "points_earned": {
+          "mysh": 8628
+        },
+        "points_value": {
+          "KRW": 8628
+        },
+        "gross_rewards": {
+          "KRW": 8628
+        },
+        "discounts": {
+          "KRW": 0
+        },
+        "card_fees": {
+          "KRW": 0
+        },
+        "foreign_fees": {
+          "KRW": 0
+        },
+        "net_card_value": {
+          "KRW": 8628
+        },
+        "rewards": [
+          {
+            "transaction_id": "t1",
+            "rule_id": "today-5",
+            "amount": {
+              "POINTS:mysh": 225
+            }
+          },
+          {
+            "transaction_id": "t2",
+            "rule_id": "today-5",
+            "amount": {
+              "POINTS:mysh": 500
+            }
+          },
+          {
+            "transaction_id": "t3",
+            "rule_id": "today-5",
+            "amount": {
+              "POINTS:mysh": 275
+            }
+          },
+          {
+            "transaction_id": "t5",
+            "rule_id": "today-5",
+            "amount": {
+              "POINTS:mysh": 500
+            }
+          },
+          {
+            "transaction_id": "t9",
+            "rule_id": "membership-20",
+            "amount": {
+              "POINTS:mysh": 1578
+            }
+          },
+          {
+            "transaction_id": "t6",
+            "rule_id": "telecom-10",
+            "amount": {
+              "POINTS:mysh": 3000
+            }
+          },
+          {
+            "transaction_id": "t8",
+            "rule_id": "ott-15",
+            "amount": {
+              "POINTS:mysh": 2550
+            }
+          }
+        ],
+        "outcomes": [
+          {
+            "transaction_id": "t4",
+            "rule_id": "today-5",
+            "reason": "period_cap_exhausted"
+          },
+          {
+            "transaction_id": "t7",
+            "rule_id": "telecom-10",
+            "reason": "eligible_transaction_count_exhausted",
+            "position": 2,
+            "limit": 1
+          }
+        ],
+        "periods": [
+          {
+            "period": "2025-03",
+            "pools": [
+              {
+                "pool_id": "bonus-cap",
+                "used": {
+                  "POINTS:mysh": 0
+                },
+                "capacity": {
+                  "POINTS:mysh": 6000
+                }
+              },
+              {
+                "pool_id": "lifestyle-cap",
+                "used": {
+                  "POINTS:mysh": 0
+                },
+                "capacity": {
+                  "POINTS:mysh": 10000
+                }
+              },
+              {
+                "pool_id": "recurring-cap",
+                "used": {
+                  "POINTS:mysh": 7128
+                },
+                "capacity": {
+                  "POINTS:mysh": 10000
+                }
+              },
+              {
+                "pool_id": "today-cap",
+                "used": {
+                  "POINTS:mysh": 1500
+                },
+                "capacity": {
+                  "POINTS:mysh": 10000
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "below-tier1",
+      "environment": {
+        "analysis_period": {
+          "from": "2025-03",
+          "to": "2025-03"
+        },
+        "fee_mode": "existing_portfolio",
+        "metric_overrides": {
+          "previous-month-spend": {
+            "2025-02": {
+              "KRW": 200000
+            }
+          }
+        }
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t1",
+              "occurred_at": "2025-03-03T12:00:00+09:00",
+              "merchant": "kimbap-heaven",
+              "category": "restaurant",
+              "billed_amount": {
+                "KRW": 15000
+              }
+            }
+          }
+        ]
+      },
+      "expected": {
+        "points_earned": {},
+        "gross_rewards": {
+          "KRW": 0
+        },
+        "net_card_value": {
+          "KRW": 0
+        },
+        "outcomes": [
+          {
+            "transaction_id": "t1",
+            "rule_id": "today-5",
+            "reason": "pool_exhausted"
+          }
+        ]
+      }
+    }
+  ]
+}

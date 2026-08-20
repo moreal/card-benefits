@@ -163,6 +163,9 @@ data PeriodState = PeriodState
   , psRuleDayCount :: Map (RuleId, Day) Int
   -- ^ Daily counts, keyed by rule and local day.
   , psRuleTotal :: Map RuleId Integer
+  , psRuleDayTotal :: Map (RuleId, Day) Integer
+  -- ^ Granted reward per rule and local day, for calendar_day period caps
+  -- (decision 0022).
   , psRuleBase :: Map RuleId Integer
   -- ^ Running eligible base amount per rule (for period-total point accrual).
   , psCandidates :: Map RuleId [(Transaction, Day)]
@@ -217,6 +220,7 @@ openPeriod ctx month = do
       , psRuleCount = Map.empty
       , psRuleDayCount = Map.empty
       , psRuleTotal = Map.empty
+      , psRuleDayTotal = Map.empty
       , psRuleBase = Map.empty
       , psCandidates = Map.empty
       , psPointsEarned = Map.empty
@@ -433,7 +437,13 @@ attemptReward p t txDay ps rule =
             PointsKind _ -> max 0 raw0
             _ -> max 0 (min raw0 base)
           afterTx = maybe raw (min raw . moneyMinorUnits) (brPerTransactionCap rule)
-          periodRemaining = fmap (\pc -> max 0 (moneyMinorUnits (pcMax pc) - Map.findWithDefault 0 (brId rule) (psRuleTotal ps))) (brPeriodCap rule)
+          -- the cap's own period decides which running total bounds it:
+          -- calendar_month the rule's month total, calendar_day the rule's
+          -- total for the transaction's local day (decision 0022)
+          capUsed pc = case pcPeriod pc of
+            CalendarMonth -> Map.findWithDefault 0 (brId rule) (psRuleTotal ps)
+            CalendarDay -> Map.findWithDefault 0 (brId rule, txDay) (psRuleDayTotal ps)
+          periodRemaining = fmap (\pc -> max 0 (moneyMinorUnits (pcMax pc) - capUsed pc)) (brPeriodCap rule)
           afterPeriod = maybe afterTx (min afterTx) periodRemaining
           poolRemaining = fmap (\pid -> Map.findWithDefault 0 pid (psPoolRemaining ps)) (brPool rule)
           final = maybe afterPeriod (min afterPeriod) poolRemaining
@@ -471,6 +481,7 @@ attemptReward p t txDay ps rule =
                   , psRuleCount = Map.insertWith (+) (brId rule) 1 (psRuleCount ps)
                   , psRuleDayCount = Map.insertWith (+) (brId rule, txDay) 1 (psRuleDayCount ps)
                   , psRuleTotal = Map.insertWith (+) (brId rule) final (psRuleTotal ps)
+                  , psRuleDayTotal = Map.insertWith (+) (brId rule, txDay) final (psRuleDayTotal ps)
                   , psPointsEarned = case kind of
                       PointsKind pid -> Map.insertWith (+) pid final (psPointsEarned ps)
                       _ -> psPointsEarned ps

@@ -1,0 +1,95 @@
+{
+  "id": "G23b",
+  "title": "신한카드 처음: 통신 월 1회 under the highest_transaction_amount reading (decision 0021)",
+  "description": "The 통신 적립 clause states 월 1회 but not which autopay charge is selected; G23 evaluates the chronological reading, this golden the ranked one. At month-end settlement the larger 65,000원 charge is selected even though the 30,000원 charge came first — the points are identical here (both hit the 3,000P per-transaction cap), the selected transaction is not.",
+  "card": "cards/shinhan-cheoeum.yaml",
+  "expected_program_status": "assumption_based",
+  "assumptions": [
+    {
+      "path": "benefits.telecom-10.limits.eligible_transactions.selection",
+      "value": "highest_transaction_amount",
+      "note": "assumed: the issuer settles at month end and picks the largest eligible autopay charge"
+    }
+  ],
+  "cases": [
+    {
+      "id": "ranked-telecom",
+      "environment": {
+        "analysis_period": {
+          "from": "2025-03",
+          "to": "2025-03"
+        },
+        "fee_mode": "existing_portfolio",
+        "metric_overrides": {
+          "previous-month-spend": {
+            "2025-02": {
+              "KRW": 600000
+            }
+          }
+        }
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t1",
+              "occurred_at": "2025-03-05T09:00:00+09:00",
+              "merchant": "skt",
+              "category": "telecom",
+              "attributes": [
+                "autopay"
+              ],
+              "billed_amount": {
+                "KRW": 30000
+              }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t2",
+              "occurred_at": "2025-03-20T09:00:00+09:00",
+              "merchant": "skt",
+              "category": "telecom",
+              "attributes": [
+                "autopay"
+              ],
+              "billed_amount": {
+                "KRW": 65000
+              }
+            }
+          }
+        ]
+      },
+      "expected": {
+        "points_earned": {
+          "mysh": 3000
+        },
+        "gross_rewards": {
+          "KRW": 3000
+        },
+        "rewards": [
+          {
+            "transaction_id": "t2",
+            "rule_id": "telecom-10",
+            "amount": {
+              "POINTS:mysh": 3000
+            },
+            "position": 1
+          }
+        ],
+        "outcomes": [
+          {
+            "transaction_id": "t1",
+            "rule_id": "telecom-10",
+            "reason": "eligible_transaction_count_exhausted",
+            "position": 2,
+            "limit": 1
+          }
+        ]
+      }
+    }
+  ]
+}

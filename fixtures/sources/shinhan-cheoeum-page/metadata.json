@@ -1,0 +1,12 @@
+{
+  "source_id": "shinhan-cheoeum-page",
+  "url": "https://www.shinhancard.com/pconts/html/card/apply/credit/1227020_2207.html",
+  "fetched_at": "2026-08-20T22:57:10Z",
+  "http_status": 200,
+  "content_type": "text/html",
+  "content_hash": "sha256:936e34896d6d0d9baf257399cc103377842af47a96fdd6752477ace91d496a9c",
+  "bytes": 58451,
+  "snapshot_path": "fixtures/sources/shinhan-cheoeum-page/snapshot.html",
+  "user_agent": "card-benefits-snapshot/0.1 (+https://github.com/moreal/card-benefits)",
+  "note": "Official product page (신한카드 처음)."
+}

@@ -1,0 +1,12 @@
+{
+  "source_id": "shinhan-cheoeum-product-api",
+  "url": "https://shapi.shinhancard.com/card-apply/search/v1.0/getCardProductsInformation?entryId=202404150001",
+  "fetched_at": "2026-08-20T22:57:11Z",
+  "http_status": 200,
+  "content_type": "application/json",
+  "content_hash": "sha256:d3ebd08ecacd194a4277562b05367bc75c51e3f59a5d62e787025cdde2773fe7",
+  "bytes": 4109,
+  "snapshot_path": "fixtures/sources/shinhan-cheoeum-product-api/snapshot.json",
+  "user_agent": "card-benefits-snapshot/0.1 (+https://github.com/moreal/card-benefits)",
+  "note": "Product information JSON (annual fee per brand; 0 = 국내전용, 1 = Mastercard)."
+}

@@ -1,0 +1,12 @@
+{
+  "source_id": "hyundai-zwork2-terms",
+  "url": "https://www.hyundaicard.com/docfiles/resources/pc/html/carDtl/ZWE2_PC.html",
+  "fetched_at": "2026-08-20T23:03:16Z",
+  "http_status": 200,
+  "content_type": "text/html",
+  "content_hash": "sha256:47569506a25543f2ac34c6600bd2d6d08c3596e73a59e9ccffad53684f09c3e7",
+  "bytes": 80245,
+  "snapshot_path": "fixtures/sources/hyundai-zwork2-terms/snapshot.html",
+  "user_agent": "card-benefits-snapshot/0.1 (+https://github.com/moreal/card-benefits)",
+  "note": "Server-rendered benefit fragment (rates, merchant lists, monthly cap tiers)."
+}

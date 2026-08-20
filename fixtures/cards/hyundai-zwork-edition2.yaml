@@ -1,0 +1,210 @@
+# 현대카드Z work Edition2 (국내외겸용 Visa Platinum, 연회비 20,000) —
+# hand-authored Surface DSL.
+#
+# STATUS: assumption_based. The benefit fragment states the 출퇴근 영역 10%
+# 청구할인, its merchant lists and the 전월 이용금액 50만/100만 → 월 6천원/1만원
+# 한도, but neither a date basis for the 전월 이용금액 nor its exclusion list —
+# the metric's date basis is deliberately UNRESOLVED and needs an assumption.
+# `date_basis` at card level is omitted like ZERO Edition3 (decision 0020):
+# the source states no ordering rule, and nothing on this card needs one.
+# reversal_policy is omitted on purpose: the source says nothing about
+# cancellations, so ledgers with reversals are refused, not guessed.
+# Interpretations are recorded in docs/decisions/0022.
+dsl_version: 1
+
+card:
+  id: hyundai-zwork-edition2
+  display_name: 현대카드Z work Edition2
+  issuer: 현대카드
+  billing_currency: KRW
+  timezone: "+09:00"
+  benefit_stacking: stackable
+  provenance:
+    - source_id: hyundai-zwork2-detail
+      locator: "기본 혜택 (요약)"
+      excerpt: "출퇴근 영역 10 % 청구 할인"
+      status: verified
+
+sources:
+  - id: hyundai-zwork2-detail
+    url: https://www.hyundaicard.com/docfiles/resources/pc/html/carDtl/ZWE2_PC.html
+    fetched_at: 2026-08-20T23:03:16Z
+    content_hash: sha256:47569506a25543f2ac34c6600bd2d6d08c3596e73a59e9ccffad53684f09c3e7
+    snapshot_path: fixtures/sources/hyundai-zwork2-terms/snapshot.html
+    content_type: text/html
+    note: "Server-rendered card-detail fragment the product page (CPCCR0201_01.hc?cardWcd=ZWE2) loads; carries the benefit areas, merchant lists and monthly cap tiers."
+  - id: hyundai-zwork2-page
+    url: https://www.hyundaicard.com/cpc/cr/CPCCR0201_01.hc?cardWcd=ZWE2
+    fetched_at: 2026-08-20T23:03:16Z
+    content_hash: sha256:f59e73b42bbbd758ae56526d56f0cfe25e5c531a5ae3c2b04f27e600dc90609c
+    snapshot_path: fixtures/sources/hyundai-zwork2-product/snapshot.html
+    content_type: text/html
+    note: "Official product/apply page (server-rendered annual fee popup)."
+  - id: hyundai-overseas-guide
+    url: https://img.hyundaicard.com/cms_content/card_benefits/comm/520051_benefit_M.html
+    fetched_at: 2026-08-20T13:42:21Z
+    content_hash: sha256:49b6e2b7c4c2ce79c2b969fffd5c1b428bdf6d648d9622dce6990807d8808045
+    snapshot_path: fixtures/sources/hyundai-overseas-guide/snapshot.html
+    content_type: text/html
+    note: "Hyundai Card overseas payment guide (issuer-wide fee formula: VISA 1.1%, MasterCard 1%, 해외서비스 수수료 0.18%)."
+
+merchant_groups:
+  - id: zwork-online-malls
+    display_name: 온라인 쇼핑몰
+    members: [naver-shopping, coupang, gmarket, auction, elevenst, ssg, kurly]
+    provenance:
+      - source_id: hyundai-zwork2-detail
+        locator: "기본 혜택 > 온라인 쇼핑몰 (대상)"
+        excerpt: "온라인 쇼핑몰 네이버쇼핑, 쿠팡, G마켓, 옥션, 11번가, SSG.COM, 컬리"
+        status: verified
+  - id: zwork-convenience
+    display_name: 편의점
+    members: [gs25, cu, seven-eleven, emart24]
+    provenance:
+      - source_id: hyundai-zwork2-detail
+        locator: "기본 혜택 > 편의점 (대상)"
+        excerpt: "편의점 GS25, CU, 세븐일레븐, 이마트 24"
+        status: verified
+  - id: zwork-coffee
+    display_name: 커피전문점
+    members: [starbucks, twosome-place, coffee-bean, paul-bassett]
+    provenance:
+      - source_id: hyundai-zwork2-detail
+        locator: "기본 혜택 > 커피전문점 (대상)"
+        excerpt: "커피전문점 스타벅스, 투썸플레이스, 커피빈, 폴 바셋"
+        status: verified
+  - id: zwork-books
+    display_name: 도서
+    members: [kyobo, yes24]
+    provenance:
+      - source_id: hyundai-zwork2-detail
+        locator: "기본 혜택 > 도서 (대상)"
+        excerpt: "도서 교보문고(온라인 서점 및 오프라인 매장), YES24"
+        status: verified
+
+spend_metrics:
+  - id: previous-month-spend
+    display_name: 전월 이용금액
+    window: previous_calendar_month
+    date_basis:
+      unresolved:
+        reason: "The fragment states 전월 이용금액 tiers but neither a date basis (승인 vs 매입) nor an exclusion list."
+        candidates: [occurred_date]
+    provenance:
+      - source_id: hyundai-zwork2-detail
+        locator: "기본 혜택 > 한도 (전월 이용금액 기준)"
+        excerpt: "전월 이용금액 50만원/100만원 이상 시 월 6천원/1만원 한도"
+        status: verified
+
+benefit_pools:
+  - id: commute-limit
+    display_name: 출퇴근 영역 월 할인한도
+    period: calendar_month
+    capacity:
+      tiered:
+        metric: previous-month-spend
+        tiers:
+          - { min_inclusive: { KRW: 500000 }, max_exclusive: { KRW: 1000000 }, value: { KRW: 6000 } }
+          - { min_inclusive: { KRW: 1000000 }, value: { KRW: 10000 } }
+    provenance:
+      - source_id: hyundai-zwork2-detail
+        locator: "기본 혜택 > 한도 (구간별 월 한도)"
+        excerpt: "전월 이용금액 50만원/100만원 이상 시 월 6천원/1만원 한도"
+        status: verified
+
+benefits:
+  - id: commute-10
+    display_name: 출퇴근 영역 10% 청구 할인
+    when:
+      any_of:
+        - merchant_group: zwork-online-malls
+        - merchant_group: zwork-convenience
+        - merchant_group: zwork-coffee
+        - merchant_group: zwork-books
+        - category: public_transport
+        - category: taxi
+    reward:
+      percentage_off: 0.10
+    consumes_pool: commute-limit
+    provenance:
+      - source_id: hyundai-zwork2-detail
+        locator: "기본 혜택 (rate)"
+        excerpt: "출퇴근 영역 10 % 청구 할인"
+        status: verified
+      - source_id: hyundai-zwork2-detail
+        locator: "기본 혜택 > 대중교통 (대상)"
+        excerpt: "대중교통 시내버스, 지하철, 택시"
+        status: verified
+
+fees:
+  - id: annual-fee
+    display_name: 연회비 (국내외겸용 Visa Platinum / Amex Platinum)
+    kind: annual_fee
+    amount: { KRW: 20000 }
+    provenance:
+      - source_id: hyundai-zwork2-page
+        locator: "연회비 (국내외겸용)"
+        excerpt: "국내외겸용(Visa Platinum / Amex Platinum) 20,000원 (기본연회비 10,000원 + 제휴연회비 10,000원)"
+        status: verified
+  - id: foreign-brand-fee
+    display_name: 국제브랜드 수수료 (VISA 1.1%)
+    kind: foreign_brand_fee
+    rate: 0.011
+    provenance:
+      - source_id: hyundai-overseas-guide
+        locator: "해외 결제 이용 안내 (국제브랜드 수수료율)"
+        excerpt: "국제브랜드사가 부과하는 국제브랜드 수수료(VISA 1.1%, MasterCard 1%)와 현대카드가 부과하는 해외서비스 수수료(0.18%)를 포함하여 원화로 청구됩니다."
+        status: verified
+  - id: issuer-foreign-service-fee
+    display_name: 현대카드 해외서비스 수수료 (0.18%)
+    kind: issuer_foreign_service_fee
+    rate: 0.0018
+    provenance:
+      - source_id: hyundai-overseas-guide
+        locator: "해외 결제 이용 안내 (해외서비스 수수료 산출)"
+        excerpt: "해외서비스 수수료=(거래미화금액ⅹ해외서비스 수수료율 0.18%)ⅹ전신환매도율"
+        status: verified
+
+unmodeled_clauses:
+  - id: kpass
+    summary: "K-패스 (대중교통 이용에 따른 정부 환급) — government rebate programmes are not card rewards in this model."
+    provenance:
+      - source_id: hyundai-zwork2-detail
+        locator: "정부 지원 혜택 > K-패스"
+        excerpt: "대중교통 이용에 따라 환급받는 교통비 혜택"
+        status: verified
+  - id: climate-card
+    summary: "후불형 기후동행카드 (월정액 대중교통 정기권) — subscription transit passes are not modelled."
+    provenance:
+      - source_id: hyundai-zwork2-detail
+        locator: "정부 지원 혜택 > 후불형 기후동행카드"
+        excerpt: "월정액으로 대중교통 횟수 제한 없이 이용 가능"
+        status: verified
+  - id: metal-plate
+    summary: "Z Metal 메탈 플레이트 제공 (2026년) — physical perks are not card rewards in this model."
+    provenance:
+      - source_id: hyundai-zwork2-detail
+        locator: "메탈 플레이트"
+        excerpt: "차별화된 가치를 느낄 수 있는 메탈 플레이트 제공"
+        status: verified
+  - id: platinum-brand-services
+    summary: "Visa/Amex 플래티넘 브랜드 기본 서비스 — brand services are not card rewards in this model."
+    provenance:
+      - source_id: hyundai-zwork2-detail
+        locator: "Visa/Amex 플래티넘 서비스"
+        excerpt: "Visa/Amex 브랜드 플래티넘 기본 서비스 제공"
+        status: verified
+  - id: amex-brand-fee
+    summary: "Amex Platinum 발급 시 국제브랜드 수수료율이 해외 결제 안내에 명시되어 있지 않음 — the Visa variant (1.1%)만 encoded."
+    provenance:
+      - source_id: hyundai-overseas-guide
+        locator: "해외 결제 이용 안내 (brands listed)"
+        excerpt: "국제브랜드 수수료(VISA 1.1%, MasterCard 1%)"
+        status: verified
+  - id: subscription-packages
+    summary: "3층 시스템 혜택 패키지 구독 — optional subscription packages are not modelled."
+    provenance:
+      - source_id: hyundai-zwork2-detail
+        locator: "3층 시스템"
+        excerpt: "이제 3층 시스템을 통해 원하는 혜택 패키지를 구독하고,"
+        status: verified

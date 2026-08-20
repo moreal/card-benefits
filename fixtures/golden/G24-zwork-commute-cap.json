@@ -1,0 +1,114 @@
+{
+  "id": "G24",
+  "title": "현대카드Z work Edition2: 출퇴근 10% under the tiered 월 한도",
+  "description": "One 10% discount rule over 대중교통/택시/편의점/커피/온라인몰/도서 with a 전월 이용금액-tiered pool: 50만~100만 → 6,000원, 100만+ → 10,000원, below 50만 → nothing. The metric's date basis is unstated in the source, so the card only compiles with an assumption (occurred_date). Case 1 (전월 70만): the 6,000원 pool truncates the second grant and starves the third. Case 2 (전월 120만): the same basket fits inside 10,000원. Case 3 (전월 40만): zero capacity.",
+  "card": "cards/hyundai-zwork-edition2.yaml",
+  "expected_program_status": "assumption_based",
+  "assumptions": [
+    {
+      "path": "spend_metrics.previous-month-spend.date_basis",
+      "value": "occurred_date",
+      "note": "assumed: usage-date basis for the 전월 이용금액 (the fragment states none)"
+    }
+  ],
+  "cases": [
+    {
+      "id": "tier1-truncates",
+      "environment": {
+        "analysis_period": { "from": "2025-03", "to": "2025-03" },
+        "fee_mode": "existing_portfolio",
+        "metric_overrides": {
+          "previous-month-spend": { "2025-02": { "KRW": 700000 } }
+        }
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          { "type": "purchase", "transaction": { "id": "t1", "occurred_at": "2025-03-03T08:30:00+09:00", "merchant": "seoul-metro", "category": "public_transport", "billed_amount": { "KRW": 50000 } } },
+          { "type": "purchase", "transaction": { "id": "t2", "occurred_at": "2025-03-10T09:00:00+09:00", "merchant": "starbucks", "billed_amount": { "KRW": 12000 } } },
+          { "type": "purchase", "transaction": { "id": "t3", "occurred_at": "2025-03-15T20:00:00+09:00", "merchant": "coupang", "billed_amount": { "KRW": 30000 } } }
+        ]
+      },
+      "expected": {
+        "gross_rewards": { "KRW": 6000 },
+        "discounts": { "KRW": 6000 },
+        "card_fees": { "KRW": 0 },
+        "net_card_value": { "KRW": 6000 },
+        "rewards": [
+          { "transaction_id": "t1", "rule_id": "commute-10", "amount": { "KRW": 5000 }, "raw_reward": { "KRW": 5000 }, "pool_remaining_before": { "KRW": 6000 } },
+          { "transaction_id": "t2", "rule_id": "commute-10", "amount": { "KRW": 1000 }, "raw_reward": { "KRW": 1200 }, "pool_remaining_before": { "KRW": 1000 } }
+        ],
+        "outcomes": [
+          { "transaction_id": "t3", "rule_id": "commute-10", "reason": "pool_exhausted" }
+        ],
+        "periods": [
+          {
+            "period": "2025-03",
+            "pools": [
+              { "pool_id": "commute-limit", "used": { "KRW": 6000 }, "capacity": { "KRW": 6000 } }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "tier2-fits",
+      "environment": {
+        "analysis_period": { "from": "2025-03", "to": "2025-03" },
+        "fee_mode": "existing_portfolio",
+        "metric_overrides": {
+          "previous-month-spend": { "2025-02": { "KRW": 1200000 } }
+        }
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          { "type": "purchase", "transaction": { "id": "t1", "occurred_at": "2025-03-03T08:30:00+09:00", "merchant": "seoul-metro", "category": "public_transport", "billed_amount": { "KRW": 50000 } } },
+          { "type": "purchase", "transaction": { "id": "t2", "occurred_at": "2025-03-10T09:00:00+09:00", "merchant": "starbucks", "billed_amount": { "KRW": 12000 } } },
+          { "type": "purchase", "transaction": { "id": "t3", "occurred_at": "2025-03-15T20:00:00+09:00", "merchant": "coupang", "billed_amount": { "KRW": 30000 } } }
+        ]
+      },
+      "expected": {
+        "gross_rewards": { "KRW": 9200 },
+        "discounts": { "KRW": 9200 },
+        "net_card_value": { "KRW": 9200 },
+        "rewards": [
+          { "transaction_id": "t1", "rule_id": "commute-10", "amount": { "KRW": 5000 } },
+          { "transaction_id": "t2", "rule_id": "commute-10", "amount": { "KRW": 1200 } },
+          { "transaction_id": "t3", "rule_id": "commute-10", "amount": { "KRW": 3000 } }
+        ],
+        "periods": [
+          {
+            "period": "2025-03",
+            "pools": [
+              { "pool_id": "commute-limit", "used": { "KRW": 9200 }, "capacity": { "KRW": 10000 } }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "below-tier1",
+      "environment": {
+        "analysis_period": { "from": "2025-03", "to": "2025-03" },
+        "fee_mode": "existing_portfolio",
+        "metric_overrides": {
+          "previous-month-spend": { "2025-02": { "KRW": 400000 } }
+        }
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          { "type": "purchase", "transaction": { "id": "t1", "occurred_at": "2025-03-03T08:30:00+09:00", "merchant": "seoul-metro", "category": "public_transport", "billed_amount": { "KRW": 50000 } } }
+        ]
+      },
+      "expected": {
+        "gross_rewards": { "KRW": 0 },
+        "net_card_value": { "KRW": 0 },
+        "outcomes": [
+          { "transaction_id": "t1", "rule_id": "commute-10", "reason": "pool_exhausted" }
+        ]
+      }
+    }
+  ]
+}

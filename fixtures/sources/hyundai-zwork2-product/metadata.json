@@ -1,0 +1,12 @@
+{
+  "source_id": "hyundai-zwork2-product",
+  "url": "https://www.hyundaicard.com/cpc/cr/CPCCR0201_01.hc?cardWcd=ZWE2",
+  "fetched_at": "2026-08-20T23:03:16Z",
+  "http_status": 200,
+  "content_type": "text/html;charset=UTF-8",
+  "content_hash": "sha256:f59e73b42bbbd758ae56526d56f0cfe25e5c531a5ae3c2b04f27e600dc90609c",
+  "bytes": 185427,
+  "snapshot_path": "fixtures/sources/hyundai-zwork2-product/snapshot.html",
+  "user_agent": "card-benefits-snapshot/0.1 (+https://github.com/moreal/card-benefits)",
+  "note": "Official product page (annual fee popup text is server-rendered)."
+}

@@ -332,6 +332,11 @@ spec = describe "CardEngine.Eval stateful semantics" $ do
       let p = programFromYaml (simpleCardHeader <> ["benefits:", "  - id: r", "    when: {merchant: shop}", "    reward: {fixed_discount: {KRW: 500}}", "    limits: {eligible_transactions: {period: calendar_month, max_count: 1, selection: highest_transaction_amount}}"])
           e = evalOk p (ledgerOf [PurchasePosted (purchaseAt "m1a" "2025-03-01T10:00:00+09:00" 10000), PurchasePosted (purchaseAt "m1b" "2025-03-20T10:00:00+09:00" 30000), PurchasePosted (purchaseAt "m2a" "2025-04-05T10:00:00+09:00" 25000), PurchasePosted (purchaseAt "m2b" "2025-04-10T10:00:00+09:00" 5000)])
       map (\(t, _, _) -> t) (rewardedTxs e) `shouldBe` [TransactionId "m1b", TransactionId "m2a"]
+    it "honors a calendar_day period cap independently per day (decision 0022)" $ do
+      let p = programFromYaml (simpleCardHeader <> ["benefits:", "  - id: r", "    when: {merchant: shop}", "    reward: {percentage_off: 0.05}", "    limits: {per_period_reward: {period: calendar_day, max: {KRW: 1000}}}"])
+          e = evalOk p (ledgerOf [PurchasePosted (purchaseAt "d1a" "2025-03-01T10:00:00+09:00" 12000), PurchasePosted (purchaseAt "d1b" "2025-03-01T12:00:00+09:00" 12000), PurchasePosted (purchaseAt "d1c" "2025-03-01T14:00:00+09:00" 12000), PurchasePosted (purchaseAt "d2" "2025-03-02T10:00:00+09:00" 12000)])
+      rewardedTxs e `shouldBe` [(TransactionId "d1a", RuleId "r", krw 600), (TransactionId "d1b", RuleId "r", krw 400), (TransactionId "d2", RuleId "r", krw 600)]
+      [t | (t, o) <- outcomesOf e (RuleId "r"), ZeroReward PeriodCapExhausted _ <- [o]] `shouldBe` [TransactionId "d1c"]
     it "refuses clawbacks against a program with deferred rules" $ do
       let p = programFromYaml (["dsl_version: 1", "card: {id: c, display_name: C, date_basis: occurred_date, reversal_policy: {same_period: clawback_in_reversal_period}}", "benefits:", "  - id: r", "    when: {merchant: shop}", "    reward: {fixed_discount: {KRW: 500}}", "    limits: {eligible_transactions: {period: calendar_month, max_count: 1, selection: highest_transaction_amount}}"])
       evaluate defaultEnvironment p (ledgerOf [PurchasePosted (purchaseAt "t" "2025-03-01T10:00:00+09:00" 10000), reversalOf "rev" "t" "2025-03-02T10:00:00+09:00"])

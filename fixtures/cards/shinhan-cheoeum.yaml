@@ -1,0 +1,536 @@
+# 신한카드 처음 (해외겸용 Mastercard, 연회비 18,000) — hand-authored Surface DSL.
+#
+# STATUS: assumption_based. Every material value is verified against the
+# source snapshots below, but the 통신 적립 "월 1회" clause does not state
+# WHICH transaction is selected — the selection policy is deliberately
+# UNRESOLVED (candidates: chronological, highest_transaction_amount; decision
+# 0021 made the ranked reading evaluable). Interpretations beyond the literal
+# text are recorded in docs/decisions/0022.
+#
+# Structural novelty: "매일 최대 1천포인트" on 오늘도 5% is a DAILY reward cap
+# (per_period_reward with period: calendar_day) — the clause that motivated
+# honoring the cap's period in the evaluator (decision 0022).
+dsl_version: 1
+
+card:
+  id: shinhan-cheoeum
+  display_name: 신한카드 처음
+  issuer: 신한카드
+  billing_currency: KRW
+  timezone: "+09:00"
+  # "이번 달(1일~말일) 거래에 대하여" and 전월 이용금액 by 거래 시점 → the
+  # occurred (approval) date buckets rewards and orders transactions.
+  date_basis: occurred_date
+  # Only one 중복 clause exists (쿠팡 와우 멤버십: 멤버십 20%만 적용); the
+  # services otherwise cover disjoint merchants → stackable with one
+  # exclusive_with pair, membership-20 declared first so it wins (0018).
+  benefit_stacking: stackable
+  reversal_policy:
+    same_period: restore_original_period
+  points:
+    - id: mysh
+      display_name: 마이신한포인트
+      value_per_point: { KRW: 1 }
+      provenance:
+        - source_id: shinhan-cheoeum-page
+          locator: "공통 유의사항 (1p = 1원)"
+          excerpt: "모든 적립은 현금처럼 사용할 수 있는 마이신한포인트로 적립됩니다.(1p = 1원)"
+          status: verified
+        - source_id: shinhan-mypoint-guide
+          locator: "포인트 안내 > 적립 (rounding)"
+          excerpt: "예) 98,500원 물품구매 0.5%(적립률)의 경우 소수점 이하 절사한 492P 적립"
+          status: verified
+  provenance:
+    - source_id: shinhan-cheoeum-page
+      locator: "적립 서비스 유의사항 (period basis)"
+      excerpt: "‘신한카드 처음’의 모든 적립 서비스는 ‘신한카드 처음’의 전월(1일~말일) 이용금액에 따른 서비스별 월 통합 적립 한도 내에서 이번 달(1일~말일) 거래에 대하여 마이신한포인트로 적립됩니다."
+      status: verified
+    - source_id: shinhan-cheoeum-page
+      locator: "적립 서비스 유의사항 (취소 시 한도/횟수 복원)"
+      excerpt: "포인트 적립 서비스가 적용된 거래 건이 해당 월에 취소된 경우, 해당 취소 내역이 신한카드로 접수된 이후 포인트 적립 한도 및 서비스 횟수가 복원되어 즉시 적립이 어려울 수 있습니다."
+      status: verified
+
+sources:
+  - id: shinhan-cheoeum-page
+    url: https://www.shinhancard.com/pconts/html/card/apply/credit/1227020_2207.html
+    fetched_at: 2026-08-20T22:57:10Z
+    content_hash: sha256:936e34896d6d0d9baf257399cc103377842af47a96fdd6752477ace91d496a9c
+    snapshot_path: fixtures/sources/shinhan-cheoeum-page/snapshot.html
+    content_type: text/html
+    note: "Official product page (신한카드 처음)."
+  - id: shinhan-cheoeum-product-api
+    url: https://shapi.shinhancard.com/card-apply/search/v1.0/getCardProductsInformation?entryId=202404150001
+    fetched_at: 2026-08-20T22:57:11Z
+    content_hash: sha256:d3ebd08ecacd194a4277562b05367bc75c51e3f59a5d62e787025cdde2773fe7
+    snapshot_path: fixtures/sources/shinhan-cheoeum-product-api/snapshot.json
+    content_type: application/json
+    note: "Product information JSON (annual fee per brand; 0 = 국내전용, 1 = Mastercard)."
+  - id: shinhan-mypoint-guide
+    url: https://www.shinhancard.com/pconts/html/benefit/my/point/pointExplain/CONFM50047/CONFM50047R01.html
+    fetched_at: 2026-08-18T11:57:00Z
+    content_hash: sha256:a29973d7a3e0f9aaee3c10b9934d063e8f05dae34c159ecd027023a4a3b43f9f
+    snapshot_path: fixtures/sources/shinhan-mypoint-guide/snapshot.html
+    content_type: text/html
+    note: "마이신한포인트 guide: value of a point and rounding of accrual."
+  - id: shinhan-overseas-fees
+    url: https://www.shinhancard.com/cconts/html/benefit/CRP46000/2204036_101715.html
+    fetched_at: 2026-08-18T09:49:23Z
+    content_hash: sha256:1cd8e58d97d8744323185171858a0e29c37ba2008ecfbd7022280dcda6224d89
+    snapshot_path: fixtures/sources/shinhan-overseas-fees/snapshot.html
+    content_type: text/html
+    note: "Shinhan Card overseas usage guide (issuer-wide fee formula)."
+
+merchant_groups:
+  - id: cheoeum-convenience
+    display_name: 편의점 (CU, GS25, 이마트24, 세븐일레븐)
+    members: [cu, gs25, emart24, seven-eleven]
+    provenance:
+      - source_id: shinhan-cheoeum-page
+        locator: "혜택 안내 > 오늘도 5% 적립 (편의점 대상)"
+        excerpt: "편의점: CU, GS25, 이마트24, 세븐일레븐"
+        status: verified
+  - id: cheoeum-online
+    display_name: 온라인쇼핑 (쿠팡, 컬리)
+    members: [coupang, kurly]
+    provenance:
+      - source_id: shinhan-cheoeum-page
+        locator: "혜택 안내 > 오늘도 5% 적립 (온라인쇼핑 대상)"
+        excerpt: "온라인쇼핑: 쿠팡, 컬리"
+        status: verified
+  - id: delivery-apps
+    display_name: 배달앱 (적립 제외)
+    members: [baemin, yogiyo, ddangyo]
+    provenance:
+      - source_id: shinhan-cheoeum-page
+        locator: "혜택 안내 > 오늘도 5% 적립 (배달앱 제외)"
+        excerpt: "배달앱을 통해 이용한 거래는 포인트가 적립되지 않습니다."
+        status: verified
+  - id: cheoeum-life
+    display_name: 생활 (올리브영, 다이소, 오늘의집)
+    members: [oliveyoung, daiso, ohouse]
+    provenance:
+      - source_id: shinhan-cheoeum-page
+        locator: "혜택 안내 > 일상 속 5% 적립 (생활 대상)"
+        excerpt: "생활: 올리브영(온·오프라인), 다이소(오프라인), 오늘의집(온라인)"
+        status: verified
+  - id: cheoeum-fashion
+    display_name: 패션 (무신사, 지그재그, W컨셉, 29CM, 에이블리)
+    members: [musinsa, zigzag, wconcept, 29cm, ably]
+    provenance:
+      - source_id: shinhan-cheoeum-page
+        locator: "혜택 안내 > 일상 속 5% 적립 (패션 대상)"
+        excerpt: "패션: 무신사, 지그재그, W컨셉, 29CM, 에이블리"
+        status: verified
+  - id: cheoeum-ott
+    display_name: OTT (넷플릭스, 유튜브 프리미엄, 티빙, 디즈니+, SPOTV NOW)
+    members: [netflix, youtube-premium, tving, disney-plus, spotv-now]
+    provenance:
+      - source_id: shinhan-cheoeum-page
+        locator: "혜택 안내 > 정기결제 (OTT 대상)"
+        excerpt: "OTT 15% 적립: 넷플릭스, 유튜브 프리미엄, 티빙, 디즈니+, SPOTV NOW"
+        status: verified
+  - id: cheoeum-memberships
+    display_name: 멤버십 (쿠팡 와우, 네이버플러스)
+    members: [coupang-wow, naver-plus-membership]
+    provenance:
+      - source_id: shinhan-cheoeum-page
+        locator: "혜택 안내 > 정기결제 (멤버십 대상)"
+        excerpt: "멤버십 20% 적립: 쿠팡 와우 멤버십, 네이버플러스멤버십"
+        status: verified
+
+spend_metrics:
+  - id: previous-month-spend
+    display_name: 전월 이용금액
+    window: previous_calendar_month
+    domestic_date_basis: occurred_date
+    overseas_date_basis: posted_date
+    exclude:
+      any_of:
+        - category: cash_advance
+        - category: card_loan
+        - category: annual_fee
+        - category: fees_and_interest
+        - category: gift_card
+        - category: prepaid_card
+        - category: taxes
+        - category: water_utility
+        - category: national_insurance
+        - category: city_gas
+        - category: electricity
+        - category: apartment_fees
+        - category: tv_license
+        - category: school_fees
+        - category: university_tuition
+    provenance:
+      - source_id: shinhan-cheoeum-page
+        locator: "전월 이용금액 산정기준 (basis)"
+        excerpt: "전월 이용금액은 ‘신한카드 처음’의 전월(1일~말일)의 거래 시점 이용금액(일시불+할부)을 기준으로 반영됩니다."
+        status: verified
+      - source_id: shinhan-cheoeum-page
+        locator: "전월 이용금액 산정기준 (해외 매입일자)"
+        excerpt: "해외 이용금액은 매입일자를 기준으로 반영됩니다."
+        status: verified
+      - source_id: shinhan-cheoeum-page
+        locator: "전월 이용금액 산정기준 (제외: 대출)"
+        excerpt: "단기카드대출(현금서비스), 장기카드대출(카드론)"
+        status: verified
+      - source_id: shinhan-cheoeum-page
+        locator: "전월 이용금액 산정기준 (제외: 수수료/공과금/보험/납입금)"
+        excerpt: "연회비, 각종 수수료/이자(할부수수료, 연체이자 등)"
+        status: verified
+      - source_id: shinhan-cheoeum-page
+        locator: "전월 이용금액 산정기준 (제외: 세금/공과)"
+        excerpt: "국세, 지방세, 수도요금, 지방세외수입, 환경개선부담금"
+        status: verified
+      - source_id: shinhan-cheoeum-page
+        locator: "전월 이용금액 산정기준 (제외: 유틸리티)"
+        excerpt: "도시가스, 전기요금, 아파트관리비, TV수신료"
+        status: verified
+
+benefit_pools:
+  - id: today-cap
+    display_name: 오늘도 5% 적립 서비스 월 통합 적립 한도
+    period: calendar_month
+    capacity:
+      tiered:
+        metric: previous-month-spend
+        tiers:
+          - { min_inclusive: { KRW: 300000 }, max_exclusive: { KRW: 500000 }, value: { "POINTS:mysh": 5000 } }
+          - { min_inclusive: { KRW: 500000 }, max_exclusive: { KRW: 1000000 }, value: { "POINTS:mysh": 10000 } }
+          - { min_inclusive: { KRW: 1000000 }, value: { "POINTS:mysh": 20000 } }
+    provenance:
+      - source_id: shinhan-cheoeum-page
+        locator: "혜택 안내 > 오늘도 5% > 월 통합 적립 한도 표"
+        excerpt: "30만원 이상 50만원 미만 5천 포인트 50만원 이상 100만원 미만 1만 포인트 100만원 이상 2만 포인트"
+        status: verified
+  - id: lifestyle-cap
+    display_name: 일상 속 5% 적립 서비스 월 통합 적립 한도
+    period: calendar_month
+    capacity:
+      tiered:
+        metric: previous-month-spend
+        tiers:
+          - { min_inclusive: { KRW: 300000 }, max_exclusive: { KRW: 500000 }, value: { "POINTS:mysh": 5000 } }
+          - { min_inclusive: { KRW: 500000 }, max_exclusive: { KRW: 1000000 }, value: { "POINTS:mysh": 10000 } }
+          - { min_inclusive: { KRW: 1000000 }, value: { "POINTS:mysh": 20000 } }
+    provenance:
+      - source_id: shinhan-cheoeum-page
+        locator: "혜택 안내 > 일상 속 5% > 월 통합 적립 한도 표"
+        excerpt: "일상 속 5% 적립 서비스는 [일상 속 5% 적립 서비스 월 통합 적립 한도] 내에서 마이신한포인트로 적립됩니다."
+        status: verified
+      - source_id: shinhan-cheoeum-page
+        locator: "공통 유의사항 > 서비스별 월 통합 적립 한도 (일상 속 5%, 1구간)"
+        excerpt: "일상 속 5% 5천 포인트"
+        status: verified
+  - id: recurring-cap
+    display_name: 정기결제 최대 20% 적립 서비스 월 통합 적립 한도
+    period: calendar_month
+    capacity:
+      tiered:
+        metric: previous-month-spend
+        tiers:
+          - { min_inclusive: { KRW: 300000 }, max_exclusive: { KRW: 500000 }, value: { "POINTS:mysh": 5000 } }
+          - { min_inclusive: { KRW: 500000 }, max_exclusive: { KRW: 1000000 }, value: { "POINTS:mysh": 10000 } }
+          - { min_inclusive: { KRW: 1000000 }, value: { "POINTS:mysh": 20000 } }
+    allocation: by_transaction_chronology
+    provenance:
+      - source_id: shinhan-cheoeum-page
+        locator: "혜택 안내 > 정기결제 > 월 통합 적립 한도 표"
+        excerpt: "정기결제 최대 20% 적립 서비스는 [정기결제 최대 20% 적립 서비스 월 통합 적립 한도] 내에서 마이신한포인트로 적립됩니다."
+        status: verified
+      - source_id: shinhan-cheoeum-page
+        locator: "공통 유의사항 > 서비스별 월 통합 적립 한도 (정기결제, 1구간)"
+        excerpt: "정기결제 최대 20% 5천 포인트"
+        status: verified
+  - id: bonus-cap
+    display_name: 소비관리 보너스 적립 서비스 월 통합 적립 한도
+    period: calendar_month
+    capacity:
+      tiered:
+        metric: previous-month-spend
+        tiers:
+          - { min_inclusive: { KRW: 300000 }, max_exclusive: { KRW: 500000 }, value: { "POINTS:mysh": 3000 } }
+          - { min_inclusive: { KRW: 500000 }, max_exclusive: { KRW: 1000000 }, value: { "POINTS:mysh": 6000 } }
+          - { min_inclusive: { KRW: 1000000 }, value: { "POINTS:mysh": 10000 } }
+    provenance:
+      - source_id: shinhan-cheoeum-page
+        locator: "공통 유의사항 > 서비스별 월 통합 적립 한도 (소비관리 보너스, 1구간)"
+        excerpt: "소비관리 보너스 (계획소비/즉시결제) 3천 포인트"
+        status: verified
+      - source_id: shinhan-cheoeum-page
+        locator: "혜택 안내 > 소비관리 보너스 (계획소비 우선 순서)"
+        excerpt: "계획소비, 즉시결제 순서대로 적립해드려요."
+        status: verified
+
+benefits:
+  # membership-20 is declared before today-5 so that a 쿠팡 와우 멤버십 charge
+  # (which also matches 온라인쇼핑 쿠팡) rewards only the membership service —
+  # "'멤버십 20% 적립 서비스'만 적용" (exclusive_with, winner = declaration
+  # order per decision 0018).
+  - id: membership-20
+    display_name: 멤버십 20% 적립
+    when:
+      all_of:
+        - merchant_group: cheoeum-memberships
+        - channel: direct_card
+    reward:
+      points_rate: { points: mysh, rate: 0.20 }
+    consumes_pool: recurring-cap
+    exclusive_with: [today-5]
+    provenance:
+      - source_id: shinhan-cheoeum-page
+        locator: "혜택 안내 > 정기결제 (멤버십 rate)"
+        excerpt: "멤버십 20% 적립: 쿠팡 와우 멤버십, 네이버플러스멤버십"
+        status: verified
+      - source_id: shinhan-cheoeum-page
+        locator: "혜택 안내 > 정기결제 (쿠팡 와우 중복 불가)"
+        excerpt: "쿠팡 와우 멤버십 요금은 ‘멤버십 20% 적립 서비스’만 적용되며, ‘오늘도 5% 적립 서비스’와 중복으로 적용되지 않습니다."
+        status: verified
+
+  - id: today-5
+    display_name: 오늘도 5% 적립 (음식점·카페·편의점·온라인쇼핑)
+    when:
+      all_of:
+        - any_of:
+            - category: restaurant
+            - category: coffee_shop
+            - merchant_group: cheoeum-convenience
+            - merchant_group: cheoeum-online
+        - channel: direct_card
+        - not:
+            any_of:
+              - merchant_group: delivery-apps
+              - attribute: installment_interest_free
+              - attribute: promotional_discount_applied
+    reward:
+      points_rate: { points: mysh, rate: 0.05 }
+    limits:
+      # "1회 이용금액 최대 1만원까지 서비스가 적용" — for a linear 5% rate a
+      # 10,000원 base cap is exactly a 500P reward cap (decision 0022).
+      per_transaction_reward: { "POINTS:mysh": 500 }
+      # "매일 최대 1천포인트" — a DAILY reward cap (decision 0022).
+      per_period_reward: { period: calendar_day, max: { "POINTS:mysh": 1000 } }
+    consumes_pool: today-cap
+    provenance:
+      - source_id: shinhan-cheoeum-page
+        locator: "혜택 안내 > 오늘도 5% 적립 (rate)"
+        excerpt: "음식점·카페·편의점·온라인쇼핑 5% 마이신한포인트 적립"
+        status: verified
+      - source_id: shinhan-cheoeum-page
+        locator: "혜택 안내 > 오늘도 5% 적립 (음식점 업종)"
+        excerpt: "음식점: 한식, 중식, 일식, 양식, 일반대중음식, 패스트푸드, 뷔페 업종"
+        status: verified
+      - source_id: shinhan-cheoeum-page
+        locator: "혜택 안내 > 오늘도 5% 적립 (카페 업종)"
+        excerpt: "카페: 스타벅스, 블루보틀, 엔제리너스, 이디야, 폴바셋, 투썸플레이스, 빽다방, 커피전문점 업종"
+        status: verified
+      - source_id: shinhan-cheoeum-page
+        locator: "혜택 안내 > 오늘도 5% 적립 (건당/일 한도)"
+        excerpt: "1회 이용금액 최대 1만원까지 서비스가 적용되며, 매일 최대 1천포인트까지만 적립됩니다."
+        status: verified
+      - source_id: shinhan-cheoeum-page
+        locator: "혜택 안내 > 오늘도 5% 적립 (오프라인 매장 조건)"
+        excerpt: "편의점, 음식점, 카페는 오프라인 매장에서 이용한 경우만 포인트가 적립됩니다."
+        status: verified
+      - source_id: shinhan-cheoeum-page
+        locator: "공통 유의사항 (무이자할부 제외)"
+        excerpt: "무이자할부(슬림할부 등 부분 무이자 포함) 이용거래"
+        status: verified
+
+  - id: lifestyle-5
+    display_name: 일상 속 5% 적립 (생활·여행·패션)
+    when:
+      all_of:
+        - any_of:
+            - merchant_group: cheoeum-life
+            - category: taxi
+            - category: rail
+            - all_of:
+                - merchant_group: cheoeum-fashion
+                - channel: direct_card
+            - all_of:
+                - geography: overseas
+                - not: { attribute: installment_converted }
+        - not:
+            any_of:
+              - attribute: installment_interest_free
+              - attribute: promotional_discount_applied
+    reward:
+      points_rate: { points: mysh, rate: 0.05 }
+    limits:
+      # "1회 이용금액 최대 5만원까지 서비스가 적용" ≡ 2,500P per transaction.
+      per_transaction_reward: { "POINTS:mysh": 2500 }
+    consumes_pool: lifestyle-cap
+    provenance:
+      - source_id: shinhan-cheoeum-page
+        locator: "혜택 안내 > 일상 속 5% 적립 (rate)"
+        excerpt: "생활·여행·패션 5% 마이신한포인트 적립"
+        status: verified
+      - source_id: shinhan-cheoeum-page
+        locator: "혜택 안내 > 일상 속 5% 적립 (여행 대상)"
+        excerpt: "여행: 택시, KTX, 해외 일시불(해외이용·직구 포함)"
+        status: verified
+      - source_id: shinhan-cheoeum-page
+        locator: "혜택 안내 > 일상 속 5% 적립 (건당 한도)"
+        excerpt: "1회 이용금액 최대 5만원까지 서비스가 적용됩니다."
+        status: verified
+      - source_id: shinhan-cheoeum-page
+        locator: "혜택 안내 > 일상 속 5% 적립 (패션 공식몰 조건)"
+        excerpt: "패션 적립은 대상 가맹점 공식 홈페이지 또는 모바일앱 이용 시에만 제공됩니다."
+        status: verified
+      - source_id: shinhan-cheoeum-page
+        locator: "혜택 안내 > 일상 속 5% 적립 (해외 원화 청구금액 기준)"
+        excerpt: "해외 일시불 적립은 최종 원화 청구금액을 기준으로 제공됩니다."
+        status: verified
+      - source_id: shinhan-cheoeum-page
+        locator: "혜택 안내 > 일상 속 5% 적립 (해외 할부 전환 제외)"
+        excerpt: "해외 일시불 거래 후 할부로 전환하면 포인트가 적립되지 않습니다."
+        status: verified
+
+  - id: telecom-10
+    display_name: 통신 10% 적립
+    when:
+      all_of:
+        - category: telecom
+        - attribute: autopay
+    reward:
+      points_rate: { points: mysh, rate: 0.10 }
+    limits:
+      # "이용금액 최대 3만원까지" ≡ 3,000P per transaction at 10%.
+      per_transaction_reward: { "POINTS:mysh": 3000 }
+      eligible_transactions:
+        period: calendar_month
+        max_count: 1
+        selection:
+          unresolved:
+            reason: "월 1회에 한해서 적용되지만 여러 건 중 어느 결제가 선택되는지는 명시되어 있지 않다."
+            candidates: [chronological, highest_transaction_amount]
+    consumes_pool: recurring-cap
+    provenance:
+      - source_id: shinhan-cheoeum-page
+        locator: "혜택 안내 > 정기결제 (통신 rate)"
+        excerpt: "통신 10% 적립: SKT, KT, LGU+"
+        status: verified
+      - source_id: shinhan-cheoeum-page
+        locator: "혜택 안내 > 정기결제 (통신 월 1회, 건당 한도)"
+        excerpt: "통신 적립은 월 1회에 한해서 이용금액 최대 3만원까지 서비스가 적용됩니다."
+        status: verified
+      - source_id: shinhan-cheoeum-page
+        locator: "혜택 안내 > 정기결제 (자동납부 조건)"
+        excerpt: "통신비는 순수 통신요금 자동납부 시에만 포인트가 적립됩니다.(약정금액 대납, 지점을 통한 월납 제외)"
+        status: verified
+
+  - id: ott-15
+    display_name: OTT 15% 적립
+    when:
+      all_of:
+        - merchant_group: cheoeum-ott
+        - channel: direct_card
+        - attribute: recurring
+    reward:
+      points_rate: { points: mysh, rate: 0.15 }
+    consumes_pool: recurring-cap
+    provenance:
+      - source_id: shinhan-cheoeum-page
+        locator: "혜택 안내 > 정기결제 (OTT rate)"
+        excerpt: "OTT 15% 적립: 넷플릭스, 유튜브 프리미엄, 티빙, 디즈니+, SPOTV NOW"
+        status: verified
+      - source_id: shinhan-cheoeum-page
+        locator: "혜택 안내 > 정기결제 (OTT 공식 홈페이지 정기결제)"
+        excerpt: "OTT는 공식 홈페이지를 통한 정기결제(자동이체) 시에만 포인트가 적립됩니다.(1회성 일반구매 결제, 구글 플레이/애플 앱스토어 등 앱마켓을 통한 인앱결제, 통신 요금 포함(합산) 결제 제외)"
+        status: verified
+
+  - id: immediate-03
+    display_name: 즉시결제 0.3% 적립
+    when:
+      all_of:
+        - attribute: immediate_paid
+        - not:
+            any_of:
+              - attribute: installment_interest_free
+              - attribute: promotional_discount_applied
+    reward:
+      points_rate: { points: mysh, rate: 0.003 }
+    consumes_pool: bonus-cap
+    provenance:
+      - source_id: shinhan-cheoeum-page
+        locator: "혜택 안내 > 소비관리 보너스 ② 즉시결제 (rate)"
+        excerpt: "이번 달 일시불 이용금액을 이번 달 ‘즉시결제’하면, 결제금액의 0.3% 마이신한포인트 적립"
+        status: verified
+
+fees:
+  - id: annual-fee
+    display_name: 연회비 (해외겸용 Mastercard)
+    kind: annual_fee
+    amount: { KRW: 18000 }
+    provenance:
+      - source_id: shinhan-cheoeum-product-api
+        locator: "payload.cardProduct.afeInfoList[cardBrandCode=1 (Mastercard)]"
+        excerpt: '"cardBrandCode": "1", "afeCode": "1", "afeName": "기본", "basicAmount": "7,000", "aflAmount": "11,000", "allAmount": "18,000"'
+        status: verified
+  - id: foreign-brand-fee
+    display_name: 국제브랜드수수료 (Mastercard)
+    kind: foreign_brand_fee
+    rate: 0.01
+    provenance:
+      - source_id: shinhan-overseas-fees
+        locator: "해외이용안내 > 원화청구금액 산출 > 국제브랜드수수료율"
+        excerpt: "국제브랜드수수료율 (VISA/MASTER/URS 1%, AMEX/S& 1.4%, JCB/UPI 없음)"
+        status: verified
+  - id: issuer-foreign-service-fee
+    display_name: 신한카드 해외서비스수수료
+    kind: issuer_foreign_service_fee
+    rate: 0.0018
+    provenance:
+      - source_id: shinhan-overseas-fees
+        locator: "해외이용안내 > 원화청구금액 산출 > ② 해외서비스수수료"
+        excerpt: "② 해외서비스수수료=거래미화금액(국제브랜드수수료가 포함안된 달러금액)X신용0.18%/체크0.2%X전신환매도율"
+        status: verified
+
+unmodeled_clauses:
+  - id: planned-spending-bonus
+    summary: "계획소비 적립 — 매월 1~5일 목표 소비금액 설정 시 500P, 이번 달 이용금액이 목표 ±5만원이면 5,000P (소비관리 보너스 한도 내, 계획소비가 즉시결제보다 우선). Member goal-setting is not part of the transaction model; the bonus-cap pool's declared priority (계획소비 first) would be a by_rule_priority allocation if both consumers were modelled (decision 0021)."
+    provenance:
+      - source_id: shinhan-cheoeum-page
+        locator: "혜택 안내 > 소비관리 보너스 ① 계획소비 (목표 설정)"
+        excerpt: "이번 달 목표 소비 금액 설정하면 5백 마이신한포인트 적립"
+        status: verified
+      - source_id: shinhan-cheoeum-page
+        locator: "혜택 안내 > 소비관리 보너스 ① 계획소비 (달성 기준)"
+        excerpt: "이번 달 이용금액이 설정한 목표 소비 금액 ±5만원 이내이면 5천 마이신한포인트 적립"
+        status: verified
+  - id: new-member-grace
+    summary: "최초 신규 발급 회원은 사용 등록월+1개월까지 전월 30만~50만 구간 서비스가 적용 — new-member grace periods are not modelled."
+    provenance:
+      - source_id: shinhan-cheoeum-page
+        locator: "전월 이용금액 산정기준 (신규 회원 유예)"
+        excerpt: "‘신한카드 처음’ 최초 신규 발급 회원*의 경우 카드 사용 등록월의 다음 달 말(등록월+1개월)까지는 전월 이용금액 30만원 이상 50만원 미만 구간의 서비스가 적용됩니다."
+        status: verified
+  - id: transit-lag
+    summary: "교통카드 이용금액은 전전월 이용금액이 전월 이용금액에 반영 — two-month transit lag is not modelled."
+    provenance:
+      - source_id: shinhan-cheoeum-page
+        locator: "전월 이용금액 산정기준 (교통카드 반영 시차)"
+        excerpt: "교통카드 이용금액은 전전월 이용금액이 전월 이용금액에 반영됩니다."
+        status: verified
+  - id: pay-name-reclassification
+    summary: "간편결제(Pay) 결제 시 가맹점명이 간편결제명인 경우 서비스 미적용 — merchant reclassification is outside the transaction model."
+    provenance:
+      - source_id: shinhan-cheoeum-page
+        locator: "공통 유의사항 (간편결제 가맹점명)"
+        excerpt: "간편결제(Pay)로 결제시 가맹점명이 간편결제명(네이버페이, 카카오페이 등)인 경우는 서비스 적용되지 않으니 유의하시기 바랍니다."
+        status: verified
+  - id: tenant-store-exclusion
+    summary: "백화점, 할인점, 면세점, 공항, 기차역 등 임대 매장 결제 건은 오늘도 5% 적립 제외 — tenant-store reclassification is outside the transaction model."
+    provenance:
+      - source_id: shinhan-cheoeum-page
+        locator: "혜택 안내 > 오늘도 5% 적립 (임대 매장 제외)"
+        excerpt: "(단, 백화점, 할인점, 면세점, 공항, 기차역 등 임대 매장에서는 포인트가 적립되지 않습니다.)"
+        status: verified
+  - id: local-only-variant
+    summary: "국내전용 발급 시 연회비 15,000원, 해외 일시불 적립 없음. Only the 해외겸용 Mastercard variant (연회비 18,000원) is encoded."
+    provenance:
+      - source_id: shinhan-cheoeum-product-api
+        locator: "payload.cardProduct.afeInfoList[cardBrandCode=0 (국내전용)]"
+        excerpt: '"cardBrandCode": "0", "afeCode": "1", "afeName": "기본", "basicAmount": "7,000", "aflAmount": "8,000", "allAmount": "15,000"'
+        status: verified

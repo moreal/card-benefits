@@ -1,0 +1,83 @@
+{
+  "id": "G25",
+  "title": "KB국민 My WE:SH: KB Pay stacks with every area discount; 통신+OTT share one 한도",
+  "description": "Unlike YOU Wish up (G16), no 중복 불가 clause exists — a restaurant purchase paid with KB Pay earns both the KB Pay 10% and the 음식점 10% (2,400 + 2,400 on one 24,000원 bill). 이동통신 and OTT share one 5,000원 monthly pool (rowspan in the source table): after the 통신 2,500 and one OTT 2,500 the second OTT charge gets nothing. The 먹는데 진심 pack discounts 배달앱/커피 5%. All pools have zero capacity below 전월 40만원 (case 2).",
+  "card": "cards/kb-my-wesh.yaml",
+  "expected_program_status": "verified",
+  "cases": [
+    {
+      "id": "kbpay-stacks-with-dining",
+      "environment": {
+        "analysis_period": { "from": "2025-03", "to": "2025-03" },
+        "fee_mode": "existing_portfolio",
+        "metric_overrides": {
+          "previous-month-spend": { "2025-02": { "KRW": 500000 } }
+        }
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          { "type": "purchase", "transaction": { "id": "t1", "occurred_at": "2025-03-05T12:10:00+09:00", "merchant": "kimbap-heaven", "category": "restaurant", "channel": "kb_pay", "billed_amount": { "KRW": 24000 } } },
+          { "type": "purchase", "transaction": { "id": "t2", "occurred_at": "2025-03-10T09:00:00+09:00", "merchant": "skt", "category": "telecom", "attributes": ["autopay"], "billed_amount": { "KRW": 55000 } } },
+          { "type": "purchase", "transaction": { "id": "t3", "occurred_at": "2025-03-12T20:00:00+09:00", "merchant": "netflix", "billed_amount": { "KRW": 17000 } } },
+          { "type": "purchase", "transaction": { "id": "t4", "occurred_at": "2025-03-18T20:00:00+09:00", "merchant": "tving", "billed_amount": { "KRW": 13900 } } },
+          { "type": "purchase", "transaction": { "id": "t5", "occurred_at": "2025-03-20T19:00:00+09:00", "merchant": "baemin", "attributes": ["in_app_payment"], "billed_amount": { "KRW": 30000 } } },
+          { "type": "purchase", "transaction": { "id": "t6", "occurred_at": "2025-03-22T10:00:00+09:00", "merchant": "starbucks", "category": "coffee_shop", "billed_amount": { "KRW": 8000 } } }
+        ]
+      },
+      "expected": {
+        "gross_rewards": { "KRW": 11700 },
+        "discounts": { "KRW": 11700 },
+        "card_fees": { "KRW": 0 },
+        "foreign_fees": { "KRW": 0 },
+        "net_card_value": { "KRW": 11700 },
+        "rewards": [
+          { "transaction_id": "t1", "rule_id": "kb-pay", "amount": { "KRW": 2400 } },
+          { "transaction_id": "t1", "rule_id": "dining", "amount": { "KRW": 2400 } },
+          { "transaction_id": "t2", "rule_id": "telecom", "amount": { "KRW": 2500 }, "pool_remaining_before": { "KRW": 5000 } },
+          { "transaction_id": "t3", "rule_id": "ott", "amount": { "KRW": 2500 }, "pool_remaining_before": { "KRW": 2500 } },
+          { "transaction_id": "t5", "rule_id": "meokneun-delivery-coffee", "amount": { "KRW": 1500 } },
+          { "transaction_id": "t6", "rule_id": "meokneun-delivery-coffee", "amount": { "KRW": 400 } }
+        ],
+        "outcomes": [
+          { "transaction_id": "t4", "rule_id": "ott", "reason": "pool_exhausted" }
+        ],
+        "periods": [
+          {
+            "period": "2025-03",
+            "pools": [
+              { "pool_id": "dining-limit", "used": { "KRW": 2400 }, "capacity": { "KRW": 5000 } },
+              { "pool_id": "kbpay-limit", "used": { "KRW": 2400 }, "capacity": { "KRW": 5000 } },
+              { "pool_id": "meokneun-limit", "used": { "KRW": 1900 }, "capacity": { "KRW": 5000 } },
+              { "pool_id": "telecom-ott-limit", "used": { "KRW": 5000 }, "capacity": { "KRW": 5000 } }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "below-40man",
+      "environment": {
+        "analysis_period": { "from": "2025-03", "to": "2025-03" },
+        "fee_mode": "existing_portfolio",
+        "metric_overrides": {
+          "previous-month-spend": { "2025-02": { "KRW": 300000 } }
+        }
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          { "type": "purchase", "transaction": { "id": "t1", "occurred_at": "2025-03-05T12:10:00+09:00", "merchant": "kimbap-heaven", "category": "restaurant", "channel": "kb_pay", "billed_amount": { "KRW": 24000 } } }
+        ]
+      },
+      "expected": {
+        "gross_rewards": { "KRW": 0 },
+        "net_card_value": { "KRW": 0 },
+        "outcomes": [
+          { "transaction_id": "t1", "rule_id": "kb-pay", "reason": "pool_exhausted" },
+          { "transaction_id": "t1", "rule_id": "dining", "reason": "pool_exhausted" }
+        ]
+      }
+    }
+  ]
+}
