@@ -74,10 +74,14 @@ tests). Highlights:
   (`CARD_DB_PATH`, `/runs`) — decision 0015
 - a usage-pattern web page (default route `#/pattern`): adjust monthly
   amounts, purchase counts and behaviour (21시 이후, 주말, 자동납부, SOL페이,
-  USD) per spend item and watch the five cards re-rank live, with a per-item ×
-  card benefit matrix (engine trace projection), a one-dimensional sensitivity
-  chart, and example patterns seeded from goldens G7/G10 — decision 0016,
-  experiment 0011
+  KB Pay, USD) per spend item and watch the cards re-rank live, with a
+  per-item × card benefit matrix (engine trace projection), a one-dimensional
+  sensitivity chart, and example patterns seeded from goldens G7/G10 —
+  decision 0016, experiment 0011
+- four cards across three issuers (신한카드 SOL트래블, 현대카드ZERO
+  Edition3 할인형/포인트형, KB YOU Wish up) that drove benefit-level partial
+  stacking (`exclusive_with`) and metric-gated fee waivers (`waived_when`),
+  goldens G16–G19 — decisions 0018–0020
 - experiment log in docs/experiments/
 
 Run it: `cabal run card-api` (port 8080; set `CARD_DB_PATH=card-benefits.sqlite`

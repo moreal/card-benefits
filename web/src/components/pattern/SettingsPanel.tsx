@@ -26,7 +26,8 @@ export function SettingsPanel(props: { cards: CardSummary[] }) {
         <span class="sum">
           카드 {s().cards.length}장 · {s().months}개월 · 연회비{" "}
           {s().feeMode === "acquisition" ? "신규 발급 기준" : "보유 중(매몰)"} ·
-          $1={s().fxRate.toLocaleString("ko-KR")}원 · 1마일={s().mileValue}원
+          $1={s().fxRate.toLocaleString("ko-KR")}원 · 1마일={s().mileValue}원 ·
+          1M포인트={s().mpointValue}원
         </span>
       </summary>
       <div class="settings-grid">
@@ -114,6 +115,22 @@ export function SettingsPanel(props: { cards: CardSummary[] }) {
               }
             />{" "}
             원 <span class="muted">(Air One 가정)</span>
+          </span>
+        </label>
+        <label>
+          M포인트 1점 가치
+          <span>
+            <input
+              type="number"
+              min="0"
+              step="0.1"
+              data-set="mpoint"
+              value={s().mpointValue}
+              onChange={(e) =>
+                ps.updateSettings({ mpointValue: Math.max(0, number(e) || 0) })
+              }
+            />{" "}
+            원 <span class="muted">(ZERO 포인트형 가정)</span>
           </span>
         </label>
       </div>

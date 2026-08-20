@@ -278,6 +278,71 @@ describe("summarizeCards", () => {
       { unit: "mysh", amount: 3000 },
     ]);
   });
+  it("sums waived foreign fees from transaction_fee_waived events", () => {
+    const sol = card(
+      "shinhan-sol-travel",
+      "신한카드 SOL트래블",
+      1000,
+      1000,
+      [],
+      {
+        "overseas-points": { KRW: 1000 },
+      },
+    );
+    sol.evaluation.trace = [
+      {
+        event: "transaction_fee_waived",
+        transaction_id: "overseas-2026-09-1",
+        fee_id: "foreign-brand-fee",
+        kind: "foreign_brand_fee",
+        amount: { KRW: 10000 },
+        metric_id: "previous-month-domestic-spend",
+        metric_value: { KRW: 500000 },
+        threshold: { KRW: 400000 },
+      },
+      {
+        event: "transaction_fee_waived",
+        transaction_id: "overseas-2026-09-1",
+        fee_id: "issuer-foreign-service-fee",
+        kind: "issuer_foreign_service_fee",
+        amount: { KRW: 1800 },
+        metric_id: "previous-month-domestic-spend",
+        metric_value: { KRW: 500000 },
+        threshold: { KRW: 400000 },
+      },
+    ];
+    const [summary] = summarizeCards(
+      { ...comparison, cards: [sol] },
+      details,
+      settings,
+    );
+    expect(summary!.feesWaived).toBe(11800);
+    expect(cards[0]!.feesWaived).toBe(0);
+  });
+  it("counts exclusive-with exclusions as a blocker reason", () => {
+    const kb = card(
+      "kb-you-wish-up",
+      "KB YOU Wish up 카드",
+      500,
+      500,
+      [
+        rule("telecom-2026-09-1", "telecom", { KRW: 2500 }),
+        rule(
+          "telecom-2026-09-1",
+          "kb-pay",
+          null,
+          "already_rewarded_by_other_rule",
+        ),
+      ],
+      { telecom: { KRW: 2500 } },
+    );
+    const [summary] = summarizeCards(
+      { ...comparison, cards: [kb] },
+      details,
+      settings,
+    );
+    expect(summary!.blockers).toEqual({ already_rewarded_by_other_rule: 1 });
+  });
   it("summarises pool usage including months at zero capacity", () => {
     const h = cards[1]!;
     expect(h.pools).toEqual([

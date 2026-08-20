@@ -20,6 +20,7 @@ export const card = (
   gross: net + 18000,
   cardFees: 18000,
   foreignFees: 0,
+  feesWaived: 0,
   points: [],
   pointsValue: 0,
   ruleTotals: [

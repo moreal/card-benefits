@@ -12,6 +12,7 @@ import type {
   CardComparison,
   CardDetail,
   ComparisonResult,
+  FeeWaivedEvent,
   Money,
   RuleTrace,
 } from "../types";
@@ -86,6 +87,8 @@ export interface CardResult {
   gross: number;
   cardFees: number;
   foreignFees: number;
+  /** 해외 수수료 중 카드 조건 충족으로 면제된 금액 (transaction_fee_waived). */
+  feesWaived: number;
   points: { unit: string; amount: number }[];
   pointsValue: number;
   ruleTotals: RuleTotal[];
@@ -199,6 +202,11 @@ function summarizeCard(
 
   const net = moneyAmount(c.net_value);
   const blockers = countBlockers(c);
+  let feesWaived = 0;
+  for (const e of c.evaluation.trace) {
+    if (e.event !== "transaction_fee_waived") continue;
+    feesWaived += moneyAmount((e as FeeWaivedEvent).amount);
+  }
   return {
     cardId: c.card_id,
     name: c.display_name,
@@ -211,6 +219,7 @@ function summarizeCard(
     gross,
     cardFees: moneyAmount(c.card_fees),
     foreignFees: moneyAmount(c.foreign_fees),
+    feesWaived,
     points: Object.entries(c.evaluation.points_earned ?? {}).map(
       ([unit, amount]) => ({
         unit,
@@ -258,6 +267,7 @@ function countBlockers(c: CardComparison): Record<string, number> {
 
 /** Machine reasons the engine records for matched-but-unrewarded rules. */
 export const REASON_LABELS: Record<string, string> = {
+  already_rewarded_by_other_rule: "다른 혜택과 중복 불가",
   eligible_transaction_count_exhausted: "횟수 한도",
   pool_exhausted: "통합한도 소진",
   /** UI refinement of pool_exhausted: the pool had zero capacity that month. */

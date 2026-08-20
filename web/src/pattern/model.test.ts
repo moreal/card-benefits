@@ -37,6 +37,10 @@ describe("pattern → scenario", () => {
       "shinhan-mrlife",
       "shinhan-point-plan",
       "shinhan-air-one",
+      "shinhan-sol-travel",
+      "hyundai-zero-edition3-discount",
+      "hyundai-zero-edition3-point",
+      "kb-you-wish-up",
     ]);
   });
 
@@ -121,6 +125,28 @@ describe("pattern → scenario", () => {
       ["ai-subscription-usd", "overseas", true],
     ]);
     expect(ai.alternatives[1]!.amount).toEqual({ USD: 222.22 }); // 300,000 / 1,350
+  });
+
+  it("maps the KB Pay toggle onto the kb_pay channel", () => {
+    const settings = defaultSettings(NOW);
+    let q: Pattern = { version: 1, presetId: null, items: [], settings };
+    q = addItem(q, "dining");
+    q = setToggle(q, "dining", "kbpay", true);
+    const s = toScenario(q);
+    expect(s.fixed_demands[0]!.channel).toBe("kb_pay");
+  });
+
+  it("treats SOL페이 and KB Pay as mutually exclusive channels", () => {
+    const settings = defaultSettings(NOW);
+    let q: Pattern = { version: 1, presetId: null, items: [], settings };
+    q = addItem(q, "delivery");
+    q = setToggle(q, "delivery", "solpay", true);
+    q = setToggle(q, "delivery", "kbpay", true);
+    expect(q.items[0]!.toggles).toMatchObject({ kbpay: true, solpay: false });
+    q = setToggle(q, "delivery", "solpay", true);
+    expect(q.items[0]!.toggles).toMatchObject({ kbpay: false, solpay: true });
+    // note: the delivery template offers solpay only; channel projection is
+    // covered by the dining test above
   });
 
   it("ignores toggles a template does not offer", () => {

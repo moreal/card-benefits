@@ -149,6 +149,9 @@ export function createPatternState(
         const it = item(p, id);
         if (!it) return;
         it.toggles[toggle] = on;
+        // SOL페이/KB Pay are both payment channels: only one can be on.
+        if (on && toggle === "solpay") it.toggles.kbpay = false;
+        if (on && toggle === "kbpay") it.toggles.solpay = false;
         p.presetId = null;
       });
     },

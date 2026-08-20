@@ -36,6 +36,8 @@ export interface PatternSettings {
   fxRate: number;
   /** KRW per Korean Air mile (Air One valuation assumption). */
   mileValue: number;
+  /** KRW per Hyundai M포인트 (ZERO Edition3 포인트형 valuation assumption). */
+  mpointValue: number;
   cards: string[];
 }
 
@@ -66,6 +68,7 @@ export function defaultSettings(now: Date = new Date()): PatternSettings {
     feeMode: "acquisition",
     fxRate: 1350,
     mileValue: 15,
+    mpointValue: 1,
     cards: [...DEFAULT_CARDS],
   };
 }
@@ -179,7 +182,11 @@ export function itemToDemand(
     if (!attributes.includes("autopay")) attributes.push("autopay");
     if (!attributes.includes("recurring")) attributes.push("recurring");
   }
-  const channel = on("solpay") ? "sol_pay" : (t.channel ?? "direct_card");
+  const channel = on("kbpay")
+    ? "kb_pay"
+    : on("solpay")
+      ? "sol_pay"
+      : (t.channel ?? "direct_card");
   const timeOfDay = on("night") ? NIGHT_TIME : (t.timeOfDay ?? "12:00");
   const geography = t.geography ?? "domestic";
   const amountValue =
@@ -289,11 +296,26 @@ export function setToggle(
   toggle: Toggle,
   on: boolean,
 ): Pattern {
+  // SOL페이 and KB Pay are both payment channels: turning one on clears the other.
+  const counterpart: Partial<Record<Toggle, Toggle>> = {
+    solpay: "kbpay",
+    kbpay: "solpay",
+  };
+  const other = on ? counterpart[toggle] : undefined;
   return {
     ...p,
     presetId: null,
     items: p.items.map((i) =>
-      i.id === id ? { ...i, toggles: { ...i.toggles, [toggle]: on } } : i,
+      i.id === id
+        ? {
+            ...i,
+            toggles: {
+              ...i.toggles,
+              [toggle]: on,
+              ...(other ? { [other]: false } : {}),
+            },
+          }
+        : i,
     ),
   };
 }
@@ -368,6 +390,10 @@ export function normalizePattern(
         s.mileValue !== undefined && Number(s.mileValue) >= 0
           ? Number(s.mileValue)
           : fallback.settings.mileValue,
+      mpointValue:
+        s.mpointValue !== undefined && Number(s.mpointValue) >= 0
+          ? Number(s.mpointValue)
+          : fallback.settings.mpointValue,
       cards: cards.length ? cards : fallback.settings.cards,
     },
   };

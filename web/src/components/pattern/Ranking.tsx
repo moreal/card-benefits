@@ -283,6 +283,13 @@ export function Ranking(props: {
                     </Show>{" "}
                     − 연회비 {won(c().cardFees)} − 해외수수료{" "}
                     {won(c().foreignFees)} = 순가치 {won(c().net)}
+                    <Show when={c().feesWaived > 0}>
+                      {" "}
+                      <span class="muted">
+                        (해외수수료 {won(c().feesWaived)}은 실적 조건 충족으로
+                        면제)
+                      </span>
+                    </Show>
                   </div>
                   <Show
                     when={

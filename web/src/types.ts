@@ -189,7 +189,20 @@ export interface RuleTrace {
   selection?: { position: number; limit: number };
 }
 
-export type TraceEvent = RuleTrace | { event: string; [k: string]: unknown };
+/** A rate-based fee skipped because the period's metric met the fee's gate. */
+export interface FeeWaivedEvent {
+  event: "transaction_fee_waived";
+  transaction_id: string;
+  fee_id: string;
+  kind: string;
+  amount: Money;
+  metric_id: string;
+  metric_value: Money;
+  threshold: Money;
+}
+
+export type TraceEvent =
+  RuleTrace | FeeWaivedEvent | { event: string; [k: string]: unknown };
 
 export interface PeriodSummary {
   period: string;
