@@ -1,0 +1,71 @@
+{
+  "id": "G18",
+  "title": "Hyundai ZERO Edition3(할인형): flat 0.8% with no 실적/한도, exclusions, Visa fees",
+  "description": "A card with no spend metrics, pools, tiers or counts: every eligible purchase gets 0.8% off (round-down), 전기요금 is excluded by category, and an overseas charge earns the same 0.8% while paying Visa 1.1% + 0.18% fees. 123,456 → 987; 200,000 → 1,600; fees 2,200 + 360.",
+  "card": "cards/hyundai-zero-edition3-discount.yaml",
+  "expected_program_status": "verified",
+  "cases": [
+    {
+      "id": "flat-discount-and-fees",
+      "environment": {
+        "analysis_period": { "from": "2025-03", "to": "2025-03" },
+        "fee_mode": "acquisition"
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t1",
+              "occurred_at": "2025-03-05T10:00:00+09:00",
+              "merchant": "grocery",
+              "geography": "domestic",
+              "billed_amount": { "KRW": 123456 }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t2",
+              "occurred_at": "2025-03-10T10:00:00+09:00",
+              "merchant": "kepco",
+              "category": "electricity",
+              "geography": "domestic",
+              "billed_amount": { "KRW": 50000 }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t3",
+              "occurred_at": "2025-03-15T10:00:00+09:00",
+              "merchant": "openai",
+              "geography": "overseas",
+              "billed_amount": { "KRW": 200000 },
+              "original_amount": { "USD": 148.15 }
+            }
+          }
+        ]
+      },
+      "expected": {
+        "gross_rewards": { "KRW": 2587 },
+        "discounts": { "KRW": 2587 },
+        "card_fees": { "KRW": 15000 },
+        "foreign_fees": { "KRW": 2560 },
+        "net_card_value": { "KRW": -14973 },
+        "rewards": [
+          { "transaction_id": "t1", "rule_id": "base-discount", "amount": { "KRW": 987 } },
+          { "transaction_id": "t3", "rule_id": "base-discount", "amount": { "KRW": 1600 } }
+        ],
+        "outcomes": [
+          { "transaction_id": "t2", "rule_id": "base-discount", "reason": "not_matched" }
+        ],
+        "transaction_fees": [
+          { "transaction_id": "t3", "fee_id": "foreign-brand-fee", "amount": { "KRW": 2200 } },
+          { "transaction_id": "t3", "fee_id": "issuer-foreign-service-fee", "amount": { "KRW": 360 } }
+        ]
+      }
+    }
+  ]
+}

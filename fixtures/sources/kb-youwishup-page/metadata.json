@@ -1,0 +1,12 @@
+{
+  "source_id": "kb-youwishup-page",
+  "url": "https://card.kbcard.com/CRD/DVIEW/HCAMCXPRICAC0076?mainCC=a&cooperationcode=09298",
+  "fetched_at": "2026-08-20T13:42:22Z",
+  "http_status": 200,
+  "content_type": "text/html; charset=UTF-8",
+  "content_hash": "sha256:1e17a583458e20c362106b4d926c08275f8050772fbb10e7d12a2a2a34d77589",
+  "bytes": 414726,
+  "snapshot_path": "fixtures/sources/kb-youwishup-page/snapshot.html",
+  "user_agent": "card-benefits-snapshot/0.1 (+https://github.com/moreal/card-benefits)",
+  "note": "Official product detail page for KB YOU Wish up (server-rendered; cooperationcode selects the product view)."
+}

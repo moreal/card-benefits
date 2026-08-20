@@ -1,0 +1,12 @@
+{
+  "source_id": "shinhan-soltravel-page",
+  "url": "https://www.shinhancard.com/pconts/html/card/apply/credit/1228373_2207.html",
+  "fetched_at": "2026-08-20T13:42:21Z",
+  "http_status": 200,
+  "content_type": "text/html",
+  "content_hash": "sha256:efc65ada985ca8f3f5ccc1d11e1c20b947aca814c89aae0b82a9e86a5dc51f22",
+  "bytes": 59586,
+  "snapshot_path": "fixtures/sources/shinhan-soltravel-page/snapshot.html",
+  "user_agent": "card-benefits-snapshot/0.1 (+https://github.com/moreal/card-benefits)",
+  "note": "Official product page (server-rendered benefit text)."
+}

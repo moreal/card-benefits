@@ -1,0 +1,188 @@
+{
+  "id": "G16",
+  "title": "KB YOU Wish up: KB Pay stacks with area discounts but not with 통신/구독",
+  "description": "A restaurant purchase paid with KB Pay earns both the KB Pay 10% and the dining 10% (stackable). A telecom autopay charged through KB Pay matches both rules, but exclusive_with makes the first-declared 통신 rule win and excludes KB Pay (already_rewarded_by_other_rule). 이동통신 and OTT share one 통신/구독 monthly pool (5,000): 2,500 + 2,500 exhausts it and the second OTT charge gets nothing. Health caps are tiered by 전월실적 (5,000 at 40만+, 10,000 at 80만+); below 40만 every pool has zero capacity.",
+  "card": "cards/kb-you-wish-up.yaml",
+  "expected_program_status": "verified",
+  "cases": [
+    {
+      "id": "partial-stacking-tier1",
+      "environment": {
+        "analysis_period": { "from": "2025-03", "to": "2025-03" },
+        "fee_mode": "acquisition",
+        "metric_overrides": {
+          "previous-month-spend": { "2025-02": { "KRW": 500000 } }
+        }
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t1",
+              "occurred_at": "2025-03-05T12:10:00+09:00",
+              "merchant": "kimbap-heaven",
+              "category": "restaurant",
+              "channel": "kb_pay",
+              "geography": "domestic",
+              "billed_amount": { "KRW": 24000 }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t2",
+              "occurred_at": "2025-03-10T09:00:00+09:00",
+              "merchant": "skt",
+              "category": "telecom",
+              "channel": "kb_pay",
+              "attributes": ["autopay"],
+              "geography": "domestic",
+              "billed_amount": { "KRW": 55000 }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t3",
+              "occurred_at": "2025-03-12T20:00:00+09:00",
+              "merchant": "netflix",
+              "channel": "direct_card",
+              "geography": "domestic",
+              "billed_amount": { "KRW": 17000 }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t4",
+              "occurred_at": "2025-03-15T14:00:00+09:00",
+              "merchant": "seoul-parking",
+              "category": "parking",
+              "geography": "domestic",
+              "billed_amount": { "KRW": 20000 }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t5",
+              "occurred_at": "2025-03-20T20:00:00+09:00",
+              "merchant": "netflix",
+              "channel": "direct_card",
+              "geography": "domestic",
+              "billed_amount": { "KRW": 17000 }
+            }
+          }
+        ]
+      },
+      "expected": {
+        "gross_rewards": { "KRW": 11800 },
+        "discounts": { "KRW": 11800 },
+        "card_fees": { "KRW": 50000 },
+        "foreign_fees": { "KRW": 0 },
+        "net_card_value": { "KRW": -38200 },
+        "rewards": [
+          { "transaction_id": "t1", "rule_id": "kb-pay", "amount": { "KRW": 2400 } },
+          { "transaction_id": "t1", "rule_id": "dining", "amount": { "KRW": 2400 } },
+          { "transaction_id": "t2", "rule_id": "telecom", "amount": { "KRW": 2500 }, "raw_reward": { "KRW": 5500 } },
+          { "transaction_id": "t3", "rule_id": "ott", "amount": { "KRW": 2500 }, "raw_reward": { "KRW": 5100 }, "pool_remaining_before": { "KRW": 2500 } },
+          { "transaction_id": "t4", "rule_id": "car", "amount": { "KRW": 2000 } }
+        ],
+        "outcomes": [
+          { "transaction_id": "t2", "rule_id": "kb-pay", "reason": "already_rewarded_by_other_rule" },
+          { "transaction_id": "t5", "rule_id": "ott", "reason": "pool_exhausted" }
+        ]
+      }
+    },
+    {
+      "id": "tier-2-health-cap",
+      "environment": {
+        "analysis_period": { "from": "2025-03", "to": "2025-03" },
+        "fee_mode": "acquisition",
+        "metric_overrides": {
+          "previous-month-spend": { "2025-02": { "KRW": 900000 } }
+        }
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t1",
+              "occurred_at": "2025-03-05T10:00:00+09:00",
+              "merchant": "general-hospital",
+              "category": "hospital",
+              "geography": "domestic",
+              "billed_amount": { "KRW": 300000 }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t2",
+              "occurred_at": "2025-03-06T10:00:00+09:00",
+              "merchant": "pharmacy-a",
+              "category": "pharmacy",
+              "geography": "domestic",
+              "billed_amount": { "KRW": 30000 }
+            }
+          }
+        ]
+      },
+      "expected": {
+        "gross_rewards": { "KRW": 10000 },
+        "card_fees": { "KRW": 50000 },
+        "net_card_value": { "KRW": -40000 },
+        "rewards": [
+          {
+            "transaction_id": "t1",
+            "rule_id": "health",
+            "amount": { "KRW": 10000 },
+            "raw_reward": { "KRW": 15000 },
+            "pool_remaining_before": { "KRW": 10000 }
+          }
+        ],
+        "outcomes": [
+          { "transaction_id": "t2", "rule_id": "health", "reason": "pool_exhausted" }
+        ]
+      }
+    },
+    {
+      "id": "below-threshold",
+      "environment": {
+        "analysis_period": { "from": "2025-03", "to": "2025-03" },
+        "fee_mode": "acquisition",
+        "metric_overrides": {
+          "previous-month-spend": { "2025-02": { "KRW": 300000 } }
+        }
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t1",
+              "occurred_at": "2025-03-05T12:00:00+09:00",
+              "merchant": "kimbap-heaven",
+              "category": "restaurant",
+              "geography": "domestic",
+              "billed_amount": { "KRW": 20000 }
+            }
+          }
+        ]
+      },
+      "expected": {
+        "gross_rewards": { "KRW": 0 },
+        "card_fees": { "KRW": 50000 },
+        "net_card_value": { "KRW": -50000 },
+        "outcomes": [
+          { "transaction_id": "t1", "rule_id": "dining", "reason": "pool_exhausted" }
+        ]
+      }
+    }
+  ]
+}

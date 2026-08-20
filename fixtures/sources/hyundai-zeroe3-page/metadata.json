@@ -1,0 +1,12 @@
+{
+  "source_id": "hyundai-zeroe3-page",
+  "url": "https://www.hyundaicard.com/cpc/cr/CPCCR0201_01.hc?cardWcd=ZROE3",
+  "fetched_at": "2026-08-20T13:42:21Z",
+  "http_status": 200,
+  "content_type": "text/html;charset=UTF-8",
+  "content_hash": "sha256:1c9a99844feb850701b8961a8e5ca385013686fc27771de4e7af4888ea868cea",
+  "bytes": 185110,
+  "snapshot_path": "fixtures/sources/hyundai-zeroe3-page/snapshot.html",
+  "user_agent": "card-benefits-snapshot/0.1 (+https://github.com/moreal/card-benefits)",
+  "note": "Official product/apply page for ZERO Edition3(할인형); server-rendered annual fee block."
+}

@@ -1,0 +1,12 @@
+{
+  "source_id": "hyundai-mzeroe3-detail",
+  "url": "https://www.hyundaicard.com/docfiles/resources/pc/html/carDtl/MZROE3_PC.html",
+  "fetched_at": "2026-08-20T13:42:21Z",
+  "http_status": 200,
+  "content_type": "text/html",
+  "content_hash": "sha256:23c37b00fa15d350350225d6aee7f203c8c2db0f4bd1d1af02a1c06f9e24c327",
+  "bytes": 119942,
+  "snapshot_path": "fixtures/sources/hyundai-mzeroe3-detail/snapshot.html",
+  "user_agent": "card-benefits-snapshot/0.1 (+https://github.com/moreal/card-benefits)",
+  "note": "Hyundai Card PC card-detail content fragment for ZERO Edition3(포인트형) (server-rendered benefit terms)."
+}

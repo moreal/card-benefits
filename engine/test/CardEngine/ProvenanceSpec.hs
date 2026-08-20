@@ -31,6 +31,10 @@ seedCards =
     , AssumptionBased
     )
   , ("cards/shinhan-air-one.yaml", [Assumption (SpecPath ["card", "points", "kal-miles", "value_per_point"]) (object ["KRW" .= (15 :: Int)]) Nothing], AssumptionBased)
+  , ("cards/kb-you-wish-up.yaml", [], Verified)
+  , ("cards/shinhan-sol-travel.yaml", [], Verified)
+  , ("cards/hyundai-zero-edition3-discount.yaml", [], Verified)
+  , ("cards/hyundai-zero-edition3-point.yaml", [Assumption (SpecPath ["card", "points", "mpoint", "value_per_point"]) (object ["KRW" .= (1 :: Int)]) Nothing], AssumptionBased)
   ]
 
 spec :: Spec

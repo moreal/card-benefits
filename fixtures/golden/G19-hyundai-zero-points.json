@@ -1,0 +1,74 @@
+{
+  "id": "G19",
+  "title": "Hyundai ZERO Edition3(포인트형): 1.2% M포인트 with round-half-up, unresolved point value",
+  "description": "The issuer's own example: 4,959 × 1.2% = 59.508 → 60 M포인트 (round-half-up per transaction). 100,000 → 1,200. The value of an M포인트 is not a card fact; the program compiles only with a caller assumption (1P = ₩1 here) and is therefore assumption-based.",
+  "card": "cards/hyundai-zero-edition3-point.yaml",
+  "expected_program_status": "assumption_based",
+  "assumptions": [
+    {
+      "path": "card.points.mpoint.value_per_point",
+      "value": { "KRW": 1 },
+      "note": "user valuation of one M포인트"
+    }
+  ],
+  "cases": [
+    {
+      "id": "issuer-example-rounding",
+      "environment": {
+        "analysis_period": { "from": "2025-03", "to": "2025-03" },
+        "fee_mode": "acquisition"
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t1",
+              "occurred_at": "2025-03-05T10:00:00+09:00",
+              "merchant": "grocery",
+              "geography": "domestic",
+              "billed_amount": { "KRW": 4959 }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t2",
+              "occurred_at": "2025-03-10T10:00:00+09:00",
+              "merchant": "department-store",
+              "geography": "domestic",
+              "billed_amount": { "KRW": 100000 }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t3",
+              "occurred_at": "2025-03-12T10:00:00+09:00",
+              "merchant": "kepco",
+              "category": "electricity",
+              "geography": "domestic",
+              "billed_amount": { "KRW": 50000 }
+            }
+          }
+        ]
+      },
+      "expected": {
+        "gross_rewards": { "KRW": 1260 },
+        "points_earned": { "mpoint": 1260 },
+        "points_value": { "KRW": 1260 },
+        "card_fees": { "KRW": 15000 },
+        "foreign_fees": { "KRW": 0 },
+        "net_card_value": { "KRW": -13740 },
+        "rewards": [
+          { "transaction_id": "t1", "rule_id": "base-points", "amount": { "POINTS:mpoint": 60 } },
+          { "transaction_id": "t2", "rule_id": "base-points", "amount": { "POINTS:mpoint": 1200 } }
+        ],
+        "outcomes": [
+          { "transaction_id": "t3", "rule_id": "base-points", "reason": "not_matched" }
+        ]
+      }
+    }
+  ]
+}

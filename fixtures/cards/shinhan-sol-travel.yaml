@@ -1,0 +1,407 @@
+# 신한카드 SOL트래블 (해외겸용 Mastercard 플래티늄, 연회비 30,000) —
+# hand-authored Surface DSL.
+#
+# STATUS: verified against source snapshots (fixtures/sources/*, content hashes
+# below) on 2026-08-20. Every material element carries a verbatim `excerpt`
+# that is checked against the snapshots by CardEngine.Provenance.Verify.
+# Interpretations beyond the literal text are recorded in docs/decisions/0020.
+#
+# Structural novelty: 국제브랜드/해외서비스 수수료는 전월 국내 이용금액 40만원
+# 이상이면 면제 → fee-level `waived_when` (docs/decisions/0019).
+dsl_version: 1
+
+card:
+  id: shinhan-sol-travel
+  display_name: 신한카드 SOL트래블
+  issuer: 신한카드
+  billing_currency: KRW
+  timezone: "+09:00"
+  # 전월 이용금액은 거래 시점 기준; 더하기 서비스는 이번달(1일~말일) 이용거래에
+  # 대해 매입 시점 확정 적립 → usage (occurred) date orders and buckets.
+  date_basis: occurred_date
+  # 기본 적립과 추가 적립이 같은 거래에 함께 적립된다 (0.5% + 1.5% = 최대 2%).
+  benefit_stacking: stackable
+  reversal_policy:
+    # "서비스가 적용된 거래 건이 해당 월에 취소된 경우 ... 포인트 적립 한도가
+    # 복원됩니다" → same-month reversals restore the period. Later-month
+    # cancellations deduct points on receipt (매출 취소 시 차감) but the exact
+    # period semantics are not stated for limits: left unspecified on purpose.
+    same_period: restore_original_period
+  points:
+    - id: mysh
+      display_name: 마이신한포인트
+      value_per_point: { KRW: 1 }
+      provenance:
+        - source_id: shinhan-mypoint-guide
+          locator: "포인트 안내 > 마이신한포인트 (value)"
+          excerpt: "1P=1원이며, 일부 사용처의 사정에 따라 별도 기준이 적용될 수 있습니다."
+          status: verified
+  provenance:
+    - source_id: shinhan-soltravel-page
+      locator: "유의사항 > 국내·해외 이용 더하기 서비스 유의사항 (accrual timing)"
+      excerpt: "이번달(1일~말일) 이용거래에 대하여 매입 시점 확정되어 마이신한포인트로 적립됩니다."
+      status: verified
+    - source_id: shinhan-soltravel-page
+      locator: "유의사항 > 국내·해외 이용 더하기 서비스 유의사항 (same-month cancellation restores the cap)"
+      excerpt: "서비스가 적용된 거래 건이 해당 월에 취소된 경우, 해당 취소 내역이 신한카드로 접수된 이후 포인트 적립 한도가 복원됩니다."
+      status: verified
+
+sources:
+  - id: shinhan-soltravel-page
+    url: https://www.shinhancard.com/pconts/html/card/apply/credit/1228373_2207.html
+    fetched_at: 2026-08-20T13:42:21Z
+    content_hash: sha256:efc65ada985ca8f3f5ccc1d11e1c20b947aca814c89aae0b82a9e86a5dc51f22
+    snapshot_path: fixtures/sources/shinhan-soltravel-page/snapshot.html
+    content_type: text/html
+    note: "Official product page (server-rendered benefit text; annual fee is loaded by JS from the product API)."
+  - id: shinhan-soltravel-product-api
+    url: https://shapi.shinhancard.com/card-apply/search/v1.0/getCardProductsInformation?entryId=202407100001
+    fetched_at: 2026-08-20T13:42:21Z
+    content_hash: sha256:26dec35887491c73e41454ececc77404c8e9a0587afa9d08791507571f016b58
+    snapshot_path: fixtures/sources/shinhan-soltravel-product-api/snapshot.json
+    content_type: application/json
+    note: "Product information JSON the page loads; afeInfoList[].allAmountOrigin is the annual fee per brand (cardBrandCode 1 = Mastercard 플래티늄)."
+  - id: shinhan-mypoint-guide
+    url: https://www.shinhancard.com/pconts/html/benefit/my/point/pointExplain/CONFM50047/CONFM50047R01.html
+    fetched_at: 2026-08-18T11:57:00Z
+    content_hash: sha256:a29973d7a3e0f9aaee3c10b9934d063e8f05dae34c159ecd027023a4a3b43f9f
+    snapshot_path: fixtures/sources/shinhan-mypoint-guide/snapshot.html
+    content_type: text/html
+    note: "마이신한포인트 guide: value of a point."
+  - id: shinhan-overseas-fees
+    url: https://www.shinhancard.com/cconts/html/benefit/CRP46000/2204036_101715.html
+    fetched_at: 2026-08-18T09:49:23Z
+    content_hash: sha256:1cd8e58d97d8744323185171858a0e29c37ba2008ecfbd7022280dcda6224d89
+    snapshot_path: fixtures/sources/shinhan-overseas-fees/snapshot.html
+    content_type: text/html
+    note: "Shinhan Card overseas usage guide (issuer-wide fee formula; Mastercard brand fee 1%, service fee 0.18%)."
+
+merchant_groups:
+  - id: soltravel-airlines
+    display_name: 항공 (대한항공, 아시아나항공, 제주항공, 진에어, 티웨이항공)
+    members: [korean-air, asiana, jeju-air, jin-air, tway]
+    provenance:
+      - source_id: shinhan-soltravel-page
+        locator: "혜택 안내 > 국내 이용 더하기 > 추가 적립 영역 > 여행 > 항공"
+        excerpt: "항공 : 대한항공, 아시아나항공, 제주항공, 진에어, 티웨이항공"
+        status: verified
+  - id: soltravel-hotels
+    display_name: 호텔 (호텔스닷컴, 트립닷컴, 아고다)
+    members: [hotels-com, trip-com, agoda]
+    provenance:
+      - source_id: shinhan-soltravel-page
+        locator: "혜택 안내 > 국내 이용 더하기 > 추가 적립 영역 > 여행 > 호텔"
+        excerpt: "호텔 : 호텔스닷컴, 트립닷컴, 아고다"
+        status: verified
+  - id: soltravel-taxi
+    display_name: 택시 (카카오T 앱 내 카드 결제)
+    members: [kakao-t]
+    provenance:
+      - source_id: shinhan-soltravel-page
+        locator: "혜택 안내 > 국내 이용 더하기 > 추가 적립 영역 > 교통 > 택시"
+        excerpt: "택시 : 카카오T"
+        status: verified
+  - id: soltravel-dutyfree
+    display_name: 면세점 (롯데, 신라, 신세계)
+    members: [lotte-dutyfree, shilla-dutyfree, shinsegae-dutyfree]
+    provenance:
+      - source_id: shinhan-soltravel-page
+        locator: "혜택 안내 > 국내 이용 더하기 > 추가 적립 영역 > 쇼핑 > 면세점"
+        excerpt: "면세점 : 롯데, 신라, 신세계(온/오프라인)"
+        status: verified
+  - id: soltravel-outlets
+    display_name: 프리미엄 아울렛 (롯데, 현대, 신세계사이먼)
+    members: [lotte-outlets, hyundai-outlets, shinsegae-simon]
+    provenance:
+      - source_id: shinhan-soltravel-page
+        locator: "혜택 안내 > 국내 이용 더하기 > 추가 적립 영역 > 쇼핑 > 프리미엄 아울렛"
+        excerpt: "프리미엄 아울렛 : 롯데, 현대, 신세계사이먼(오프라인)"
+        status: verified
+  - id: soltravel-delivery
+    display_name: 주중 배달앱 (배달의민족, 쿠팡이츠, 땡겨요)
+    members: [baemin, coupang-eats, ddangyo]
+    provenance:
+      - source_id: shinhan-soltravel-page
+        locator: "혜택 안내 > 국내 이용 더하기 > 추가 적립 영역 > 맛집 > 주중 배달앱"
+        excerpt: "주중(월~금) 배달앱 : 배달의민족, 쿠팡이츠, 땡겨요"
+        status: verified
+
+spend_metrics:
+  - id: previous-month-domestic-spend
+    display_name: 전월 국내 이용금액
+    window: previous_calendar_month
+    date_basis: occurred_date
+    include:
+      geography: domestic
+    exclude:
+      any_of:
+        - category: cash_advance
+        - category: card_loan
+        - category: annual_fee
+        - category: fees_and_interest
+        - category: gift_card
+        - category: prepaid_card
+        - category: taxes
+        - category: national_insurance
+        - category: school_fees
+        - category: apartment_fees
+        - category: city_gas
+        - category: electricity
+        - category: water_utility
+    provenance:
+      - source_id: shinhan-soltravel-page
+        locator: "유의사항 > 전월 이용금액 산정 기준 (domestic, occurred date)"
+        excerpt: "전월 이용금액은 ‘신한카드 SOL트래블’의 전월(1일~말일)의 거래 시점 국내 이용금액(일시불+할부)을 기준으로 반영됩니다."
+        status: verified
+      - source_id: shinhan-soltravel-page
+        locator: "유의사항 > 전월 이용금액 산정 기준 > 제외 대상"
+        excerpt: "단기카드대출(현금서비스), 장기카드대출(카드론) 연회비, 각종 수수료/이자(할부수수료, 연체이자 등) 기프트카드/선불카드 구매·충전금액 상품권/선불전자지급수단 구매·충전금액 지방세, 국세, 지방세외수입, 환경개선부담금 4대보험(국민연금/고용보험/건강보험/산재보험) 유치원/초중고 납입금(스쿨뱅킹), 대학(원)등록금 아파트관리비, 도시가스, 전기요금, TV수신료, 수도요금 거래 취소금액"
+        status: verified
+
+benefit_pools:
+  - id: overseas-points-cap
+    display_name: 해외 이용 더하기 월 적립 한도
+    period: calendar_month
+    capacity:
+      fixed: { "POINTS:mysh": 50000 }
+    allocation: by_transaction_chronology
+    provenance:
+      - source_id: shinhan-soltravel-page
+        locator: "혜택 안내 > 해외 이용 더하기 (monthly point cap)"
+        excerpt: "해외 이용 더하기 서비스는 월 5만 포인트 한도까지 적립됩니다."
+        status: verified
+  - id: domestic-points-cap
+    display_name: 국내 이용 더하기 월 적립 한도 (기본+추가 통합)
+    period: calendar_month
+    capacity:
+      fixed: { "POINTS:mysh": 50000 }
+    allocation: by_transaction_chronology
+    provenance:
+      - source_id: shinhan-soltravel-page
+        locator: "혜택 안내 > 국내 이용 더하기 (integrated monthly point cap)"
+        excerpt: "국내 이용 더하기 서비스는 기본 적립과 추가 적립을 통합하여 월 5만 포인트 한도까지 적립됩니다."
+        status: verified
+
+benefits:
+  - id: overseas-points
+    display_name: 해외 이용 0.5% 마이신한포인트
+    when:
+      all_of:
+        - geography: overseas
+        - not:
+            any_of:
+              - category: cash_advance
+              - attribute: installment_converted
+    reward:
+      points_rate: { points: mysh, rate: 0.005 }
+    consumes_pool: overseas-points-cap
+    provenance:
+      - source_id: shinhan-soltravel-page
+        locator: "혜택 안내 > 해외 이용 더하기 (rate)"
+        excerpt: "해외 일시불 이용금액 0.5% 마이신한포인트 적립"
+        status: verified
+      - source_id: shinhan-soltravel-page
+        locator: "혜택 안내 > 해외 이용 더하기 (no spend requirement)"
+        excerpt: "전월 이용금액 관계 없이 서비스가 제공됩니다."
+        status: verified
+      - source_id: shinhan-soltravel-page
+        locator: "혜택 안내 > 해외 이용 더하기 유의사항 (할부 전환 제외)"
+        excerpt: "해외 일시불 거래 후 할부로 전환하는 경우(분할 납부)에는 서비스 제공하지 않습니다."
+        status: verified
+
+  - id: domestic-base-points
+    display_name: 국내 이용 기본 0.5% 마이신한포인트
+    when:
+      all_of:
+        - geography: domestic
+        - not:
+            any_of:
+              - category: cash_advance
+              - category: card_loan
+              - category: annual_fee
+              - category: fees_and_interest
+              - category: gift_card
+              - category: prepaid_card
+              - category: taxes
+              - category: national_insurance
+              - category: school_fees
+              - category: apartment_fees
+              - category: city_gas
+              - category: electricity
+              - category: water_utility
+              - category: telecom
+              - attribute: installment_interest_free
+              - attribute: discount_service_applied
+    reward:
+      points_rate: { points: mysh, rate: 0.005 }
+    consumes_pool: domestic-points-cap
+    provenance:
+      - source_id: shinhan-soltravel-page
+        locator: "혜택 안내 > 국내 이용 더하기 (base rate)"
+        excerpt: "기본 적립: 국내 일시불·할부 이용금액 0.5% 마이신한포인트 적립"
+        status: verified
+      - source_id: shinhan-soltravel-page
+        locator: "혜택 안내 > 국내 이용 더하기 (base has no spend requirement)"
+        excerpt: "국내 이용 기본 적립은 전월 이용금액 관계없이 서비스가 제공됩니다."
+        status: verified
+      - source_id: shinhan-soltravel-page
+        locator: "유의사항 > 포인트 적립 제외 대상 (통신요금 등)"
+        excerpt: "SKT/KT/LG U+ 통신요금(이동통신(알뜰폰 포함)/TV/인터넷/유선전화/결합상품 등 자동납부 및 자동납부 외 요금)"
+        status: verified
+      - source_id: shinhan-soltravel-page
+        locator: "유의사항 > 포인트 적립 제외 대상 (무이자할부, 할인 적용 거래)"
+        excerpt: "무이자할부(슬림할부 등 부분 무이자 포함) 이용거래"
+        status: verified
+
+  - id: domestic-bonus-points
+    display_name: 국내 특정 영역 추가 1.5% 마이신한포인트
+    when:
+      all_of:
+        - geography: domestic
+        - any_of:
+            - all_of:
+                - merchant_group: soltravel-airlines
+                - channel: direct_card
+            - all_of:
+                - merchant_group: soltravel-hotels
+                - channel: direct_card
+            - category: rail
+            - all_of:
+                - merchant_group: soltravel-taxi
+                - channel: direct_card
+            - merchant_group: soltravel-dutyfree
+            - merchant_group: soltravel-outlets
+            - all_of:
+                - merchant_group: soltravel-delivery
+                - channel: direct_card
+                - day_of_week: [monday, tuesday, wednesday, thursday, friday]
+            - all_of:
+                - category: restaurant
+                - day_of_week: [saturday, sunday]
+            - category: sports_center
+            - category: golf
+    reward:
+      points_rate: { points: mysh, rate: 0.015 }
+    requires:
+      metric_at_least:
+        metric: previous-month-domestic-spend
+        amount: { KRW: 400000 }
+    consumes_pool: domestic-points-cap
+    provenance:
+      - source_id: shinhan-soltravel-page
+        locator: "혜택 안내 > 국내 이용 더하기 (bonus rate)"
+        excerpt: "추가 적립: 국내 특정 가맹점(업종) 일시불·할부 이용금액 1.5% 마이신한포인트 추가 적립"
+        status: verified
+      - source_id: shinhan-soltravel-page
+        locator: "혜택 안내 > 국내 이용 더하기 (bonus requires 전월 국내 40만+)"
+        excerpt: "국내 이용 추가 적립은 신한카드 SOL트래블의 전월(1일~말일) 국내 이용금액 40만원 이상인 경우 제공됩니다."
+        status: verified
+      - source_id: shinhan-soltravel-page
+        locator: "혜택 안내 > 추가 적립 영역 > 교통 > 철도"
+        excerpt: "철도 : KTX, SRT"
+        status: verified
+      - source_id: shinhan-soltravel-page
+        locator: "혜택 안내 > 추가 적립 영역 > 맛집 > 주말 음식점"
+        excerpt: "주말(토, 일) 음식점 업종 : 한식, 일식, 양식, 중식, 일반대중음식, 뷔페, 패스트푸드"
+        status: verified
+      - source_id: shinhan-soltravel-page
+        locator: "혜택 안내 > 추가 적립 영역 > 운동"
+        excerpt: "스포츠센터 업종"
+        status: verified
+      - source_id: shinhan-soltravel-page
+        locator: "혜택 안내 > 추가 적립 영역 > 운동 (골프장)"
+        excerpt: "실내/외 골프장 업종"
+        status: verified
+
+fees:
+  - id: annual-fee
+    display_name: 연회비 (해외겸용 Mastercard 플래티늄)
+    kind: annual_fee
+    amount: { KRW: 30000 }
+    provenance:
+      - source_id: shinhan-soltravel-product-api
+        locator: "payload.cardProduct.afeInfoList[cardBrandCode=1 (Mastercard 플래티늄)]"
+        excerpt: '"cardBrandCode": "1", "afeCode": "4", "afeName": "플래티늄", "basicAmount": "7,000", "aflAmount": "23,000", "allAmount": "30,000", "basicAmountOrigin": 7000, "aflAmountOrigin": 23000, "allAmountOrigin": 30000'
+        status: verified
+  - id: foreign-brand-fee
+    display_name: 국제브랜드수수료 (Mastercard 1%) — 전월 국내 40만원 이상 시 면제
+    kind: foreign_brand_fee
+    rate: 0.01
+    waived_when:
+      metric_at_least:
+        metric: previous-month-domestic-spend
+        amount: { KRW: 400000 }
+    provenance:
+      - source_id: shinhan-overseas-fees
+        locator: "해외이용안내 > 원화청구금액 산출 > 국제브랜드수수료율"
+        excerpt: "국제브랜드수수료율 (VISA/MASTER/URS 1%, AMEX/S& 1.4%, JCB/UPI 없음)"
+        status: verified
+      - source_id: shinhan-soltravel-page
+        locator: "혜택 안내 > 해외 이용 수수료 빼기 (면제 조건)"
+        excerpt: "국제브랜드 및 해외서비스 수수료 면제 서비스는 신한카드 SOL트래블의 전월(1일~말일) 국내 이용금액 40만원 이상인 경우 적용됩니다."
+        status: verified
+  - id: issuer-foreign-service-fee
+    display_name: 신한카드 해외서비스수수료 (0.18%) — 전월 국내 40만원 이상 시 면제
+    kind: issuer_foreign_service_fee
+    rate: 0.0018
+    waived_when:
+      metric_at_least:
+        metric: previous-month-domestic-spend
+        amount: { KRW: 400000 }
+    provenance:
+      - source_id: shinhan-overseas-fees
+        locator: "해외이용안내 > 원화청구금액 산출 > ② 해외서비스수수료"
+        excerpt: "② 해외서비스수수료=거래미화금액(국제브랜드수수료가 포함안된 달러금액)X신용0.18%/체크0.2%X전신환매도율"
+        status: verified
+      - source_id: shinhan-soltravel-page
+        locator: "혜택 안내 > 해외 이용 수수료 빼기 (rates as stated on the card page)"
+        excerpt: "국제브랜드 수수료(1%)·해외서비스 수수료(0.18%) 면제"
+        status: verified
+
+unmodeled_clauses:
+  - id: fx-preferential-rate
+    summary: "환율 100% 우대 (전월 국내 40만원 이상 시 전신환매도율 대신 매매기준율 적용) — FX spreads are supplied per-ledger as quotes, not modelled as a card benefit."
+    provenance:
+      - source_id: shinhan-soltravel-page
+        locator: "혜택 안내 > 환율 100% 우대"
+        excerpt: "해외 이용 거래를 청구할 때 매매기준율(환율 100% 우대)을 적용합니다."
+        status: verified
+  - id: overseas-atm-fees
+    summary: "해외 ATM 인출 수수료(건당 $3) 및 국제브랜드 수수료(1%) 면제 — cash withdrawals are out of scope (현금서비스/인출은 카드 보상 모델 밖)."
+    provenance:
+      - source_id: shinhan-soltravel-page
+        locator: "혜택 안내 > 해외 ATM 이용 수수료 면제"
+        excerpt: "해외 ATM 인출을 이용할 경우, 해외 ATM 인출 이용 수수료(건당 3$) 및 국제브랜드 수수료(1%) 면제 서비스가 제공됩니다."
+        status: verified
+  - id: airport-lounge
+    summary: "THE LOUNGE 공항 라운지 무료 입장 연 3회 (전월 국내 40만원 이상) — non-monetary brand/partner services are not modelled."
+    provenance:
+      - source_id: shinhan-soltravel-page
+        locator: "혜택 안내 > 전 세계 공항라운지 무료 이용"
+        excerpt: "THE LOUNGE 공항 라운지 무료 입장 서비스는 신한카드 SOL트래블의 전월(1일~말일) 국내 이용금액 40만원 이상인 경우 적용됩니다."
+        status: verified
+  - id: new-member-grace
+    summary: "최초 신규 발급 회원은 등록월+1개월까지 전월 이용금액 조건 없이 서비스 제공 — new-card grace periods are not modelled."
+    provenance:
+      - source_id: shinhan-soltravel-page
+        locator: "유의사항 > 전월 이용금액 산정 기준 (신규 회원 유예)"
+        excerpt: "최초 신규 발급 회원*은 카드 사용 등록한 월의 다음달(등록월 + 1개월)까지는 전월 이용금액 조건 없이 서비스가 제공됩니다."
+        status: verified
+  - id: transit-metric-lag
+    summary: "교통카드 이용금액은 전전월 이용금액이 전월 실적에 반영 (모바일 후불교통은 전월) — transit settlement lag is not modelled."
+    provenance:
+      - source_id: shinhan-soltravel-page
+        locator: "유의사항 > 전월 이용금액 산정 기준 (교통카드 반영 시점)"
+        excerpt: "교통카드 이용금액은 전전월 이용금액이 전월 이용금액에 반영됩니다.(단, 모바일 후불 교통카드 이용금액은 전월 이용금액이 반영됩니다.)"
+        status: verified
+  - id: local-only-variant
+    summary: "국내전용 variant: annual fee 27,000 (기본 7,000 + 서비스 20,000); 해외 서비스는 해외겸용(Mastercard) 발급 시에만 적용. Only the Mastercard variant is encoded."
+    provenance:
+      - source_id: shinhan-soltravel-product-api
+        locator: "payload.cardProduct.afeInfoList[cardBrandCode=0 (국내전용 기본)]"
+        excerpt: '"cardBrandCode": "0", "afeCode": "1", "afeName": "기본", "basicAmount": "7,000", "aflAmount": "20,000", "allAmount": "27,000", "basicAmountOrigin": 7000, "aflAmountOrigin": 20000, "allAmountOrigin": 27000'
+        status: verified
+      - source_id: shinhan-soltravel-page
+        locator: "혜택 안내 > 해외 이용 수수료 빼기 유의사항 (Mastercard 발급 시 적용)"
+        excerpt: "해외겸용(Mastercard) 카드 발급 후 이용 시, 서비스 제공합니다."
+        status: verified

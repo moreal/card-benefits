@@ -1,0 +1,12 @@
+{
+  "source_id": "hyundai-overseas-guide",
+  "url": "https://img.hyundaicard.com/cms_content/card_benefits/comm/520051_benefit_M.html",
+  "fetched_at": "2026-08-20T13:42:21Z",
+  "http_status": 200,
+  "content_type": "text/html",
+  "content_hash": "sha256:49b6e2b7c4c2ce79c2b969fffd5c1b428bdf6d648d9622dce6990807d8808045",
+  "bytes": 3440,
+  "snapshot_path": "fixtures/sources/hyundai-overseas-guide/snapshot.html",
+  "user_agent": "card-benefits-snapshot/0.1 (+https://github.com/moreal/card-benefits)",
+  "note": "Hyundai Card overseas payment guide (issuer-wide fee formula; VISA 1.1%, MasterCard 1.0%, overseas service fee 0.18%)."
+}

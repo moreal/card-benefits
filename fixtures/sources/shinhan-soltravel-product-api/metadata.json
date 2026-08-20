@@ -1,0 +1,12 @@
+{
+  "source_id": "shinhan-soltravel-product-api",
+  "url": "https://shapi.shinhancard.com/card-apply/search/v1.0/getCardProductsInformation?entryId=202407100001",
+  "fetched_at": "2026-08-20T13:42:21Z",
+  "http_status": 200,
+  "content_type": "application/json",
+  "content_hash": "sha256:26dec35887491c73e41454ececc77404c8e9a0587afa9d08791507571f016b58",
+  "bytes": 6067,
+  "snapshot_path": "fixtures/sources/shinhan-soltravel-product-api/snapshot.json",
+  "user_agent": "card-benefits-snapshot/0.1 (+https://github.com/moreal/card-benefits)",
+  "note": "Product information JSON the page loads (annual fee per brand)."
+}

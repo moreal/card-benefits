@@ -1,0 +1,161 @@
+{
+  "id": "G17",
+  "title": "SOL트래블: 해외 수수료 면제 (전월 국내 40만+), gated 1.5% bonus, split 5만P pools",
+  "description": "With 전월 국내 이용금액 500,000 the Mastercard 1% brand fee and 0.18% service fee on an overseas charge are waived (transaction_fee_waived trace); a KTX purchase earns 0.5% base + 1.5% bonus points. With 300,000 the same overseas charge pays 11,800 in fees and the bonus is gate-blocked. The domestic 기본+추가 points share one 50,000P monthly pool: a 4,000,000 duty-free purchase earns 20,000 base and the 60,000 raw bonus is capped to the remaining 30,000.",
+  "card": "cards/shinhan-sol-travel.yaml",
+  "expected_program_status": "verified",
+  "cases": [
+    {
+      "id": "gate-met-fees-waived",
+      "environment": {
+        "analysis_period": { "from": "2025-03", "to": "2025-03" },
+        "fee_mode": "acquisition",
+        "metric_overrides": {
+          "previous-month-domestic-spend": { "2025-02": { "KRW": 500000 } }
+        }
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t1",
+              "occurred_at": "2025-03-05T10:00:00+09:00",
+              "merchant": "openai",
+              "geography": "overseas",
+              "billed_amount": { "KRW": 1000000 },
+              "original_amount": { "USD": 740.74 }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t2",
+              "occurred_at": "2025-03-08T09:00:00+09:00",
+              "merchant": "ktx",
+              "category": "rail",
+              "geography": "domestic",
+              "billed_amount": { "KRW": 100000 }
+            }
+          }
+        ]
+      },
+      "expected": {
+        "gross_rewards": { "KRW": 7000 },
+        "points_earned": { "mysh": 7000 },
+        "points_value": { "KRW": 7000 },
+        "card_fees": { "KRW": 30000 },
+        "foreign_fees": { "KRW": 0 },
+        "net_card_value": { "KRW": -23000 },
+        "rewards": [
+          { "transaction_id": "t1", "rule_id": "overseas-points", "amount": { "POINTS:mysh": 5000 } },
+          { "transaction_id": "t2", "rule_id": "domestic-base-points", "amount": { "POINTS:mysh": 500 } },
+          { "transaction_id": "t2", "rule_id": "domestic-bonus-points", "amount": { "POINTS:mysh": 1500 } }
+        ],
+        "transaction_fees": [],
+        "transaction_fee_waivers": [
+          { "transaction_id": "t1", "fee_id": "foreign-brand-fee", "amount": { "KRW": 10000 } },
+          { "transaction_id": "t1", "fee_id": "issuer-foreign-service-fee", "amount": { "KRW": 1800 } }
+        ]
+      }
+    },
+    {
+      "id": "gate-not-met-fees-charged",
+      "environment": {
+        "analysis_period": { "from": "2025-03", "to": "2025-03" },
+        "fee_mode": "acquisition",
+        "metric_overrides": {
+          "previous-month-domestic-spend": { "2025-02": { "KRW": 300000 } }
+        }
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t1",
+              "occurred_at": "2025-03-05T10:00:00+09:00",
+              "merchant": "openai",
+              "geography": "overseas",
+              "billed_amount": { "KRW": 1000000 },
+              "original_amount": { "USD": 740.74 }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t2",
+              "occurred_at": "2025-03-08T09:00:00+09:00",
+              "merchant": "ktx",
+              "category": "rail",
+              "geography": "domestic",
+              "billed_amount": { "KRW": 100000 }
+            }
+          }
+        ]
+      },
+      "expected": {
+        "gross_rewards": { "KRW": 5500 },
+        "points_earned": { "mysh": 5500 },
+        "card_fees": { "KRW": 30000 },
+        "foreign_fees": { "KRW": 11800 },
+        "net_card_value": { "KRW": -36300 },
+        "rewards": [
+          { "transaction_id": "t1", "rule_id": "overseas-points", "amount": { "POINTS:mysh": 5000 } },
+          { "transaction_id": "t2", "rule_id": "domestic-base-points", "amount": { "POINTS:mysh": 500 } }
+        ],
+        "outcomes": [
+          { "transaction_id": "t2", "rule_id": "domestic-bonus-points", "reason": "spend_requirement_not_met" }
+        ],
+        "transaction_fees": [
+          { "transaction_id": "t1", "fee_id": "foreign-brand-fee", "amount": { "KRW": 10000 } },
+          { "transaction_id": "t1", "fee_id": "issuer-foreign-service-fee", "amount": { "KRW": 1800 } }
+        ],
+        "transaction_fee_waivers": []
+      }
+    },
+    {
+      "id": "shared-domestic-pool-cap",
+      "environment": {
+        "analysis_period": { "from": "2025-03", "to": "2025-03" },
+        "fee_mode": "acquisition",
+        "metric_overrides": {
+          "previous-month-domestic-spend": { "2025-02": { "KRW": 500000 } }
+        }
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t1",
+              "occurred_at": "2025-03-05T11:00:00+09:00",
+              "merchant": "shilla-dutyfree",
+              "geography": "domestic",
+              "billed_amount": { "KRW": 4000000 }
+            }
+          }
+        ]
+      },
+      "expected": {
+        "gross_rewards": { "KRW": 50000 },
+        "points_earned": { "mysh": 50000 },
+        "card_fees": { "KRW": 30000 },
+        "net_card_value": { "KRW": 20000 },
+        "rewards": [
+          { "transaction_id": "t1", "rule_id": "domestic-base-points", "amount": { "POINTS:mysh": 20000 } },
+          {
+            "transaction_id": "t1",
+            "rule_id": "domestic-bonus-points",
+            "amount": { "POINTS:mysh": 30000 },
+            "raw_reward": { "POINTS:mysh": 60000 },
+            "pool_remaining_before": { "POINTS:mysh": 30000 }
+          }
+        ]
+      }
+    }
+  ]
+}

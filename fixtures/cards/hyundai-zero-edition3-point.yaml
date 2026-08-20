@@ -1,0 +1,195 @@
+# 현대카드ZERO Edition3(포인트형) (국내외겸용 Visa Platinum, 연회비 15,000) —
+# hand-authored Surface DSL.
+#
+# STATUS: verified excerpts against source snapshots (2026-08-20). The value of
+# an M포인트 in won is NOT a card fact: 사용처에 따라 50~100% 사용 등 맥락에
+# 따라 달라, deliberately unresolved and supplied as an assumption (the card
+# then compiles as assumption_based). Interpretations: docs/decisions/0020.
+#
+# Structural role: a flat 1.2% M포인트 accrual with per-transaction
+# round-half-up, no 전월실적, no 한도 — the points twin of the 할인형.
+dsl_version: 1
+
+card:
+  id: hyundai-zero-edition3-point
+  display_name: 현대카드ZERO Edition3(포인트형)
+  issuer: 현대카드
+  billing_currency: KRW
+  timezone: "+09:00"
+  benefit_stacking: stackable
+  # Reversals are not addressed by the source: omitted on purpose.
+  points:
+    - id: mpoint
+      display_name: M포인트
+      value_per_point:
+        unresolved:
+          reason: "현대카드는 M포인트의 단일 원화 가치를 정하지 않습니다 (상품 구매 시 50~100% 사용, 해지 시 H-Coin 전환, 긴급적립 잔액은 1P=1원 환산 청구 등 맥락별 상이); supply your own valuation as an assumption."
+          candidates: ["{KRW: 1}"]
+      provenance:
+        - source_id: hyundai-mzeroe3-detail
+          locator: "M포인트 사용 (사용처별 사용 비율)"
+          excerpt: "상품 구매 시 50~100% M포인트 사용"
+          status: verified
+        - source_id: hyundai-mzeroe3-detail
+          locator: "우대 서비스 > M 긴급적립 (잔액 환산 기준)"
+          excerpt: "보유한 M포인트로 우선 상환 후 잔액은 1 M포인트 = 1원으로 환산하여 청구"
+          status: verified
+  provenance:
+    - source_id: hyundai-mzeroe3-detail
+      locator: "M포인트 적립 기준 > 적립 대상 (매출 건별 반올림)"
+      excerpt: "매출 건별로 소수점 이하 반올림 후 적립"
+      status: verified
+
+sources:
+  - id: hyundai-mzeroe3-detail
+    url: https://www.hyundaicard.com/docfiles/resources/pc/html/carDtl/MZROE3_PC.html
+    fetched_at: 2026-08-20T13:42:21Z
+    content_hash: sha256:23c37b00fa15d350350225d6aee7f203c8c2db0f4bd1d1af02a1c06f9e24c327
+    snapshot_path: fixtures/sources/hyundai-mzeroe3-detail/snapshot.html
+    content_type: text/html
+    note: "Server-rendered card-detail fragment the product page (CPCCR0201_01.hc?cardWcd=MZROE3) loads; carries the full benefit terms."
+  - id: hyundai-mzeroe3-page
+    url: https://www.hyundaicard.com/cpc/cr/CPCCR0201_01.hc?cardWcd=MZROE3
+    fetched_at: 2026-08-20T13:42:21Z
+    content_hash: sha256:a3774a3ef132c1b100ce46abba63a13b0e1d5553856f3a580549d0bf8e7ed71b
+    snapshot_path: fixtures/sources/hyundai-mzeroe3-page/snapshot.html
+    content_type: text/html
+    note: "Official product/apply page (server-rendered annual fee block)."
+  - id: hyundai-overseas-guide
+    url: https://img.hyundaicard.com/cms_content/card_benefits/comm/520051_benefit_M.html
+    fetched_at: 2026-08-20T13:42:21Z
+    content_hash: sha256:49b6e2b7c4c2ce79c2b969fffd5c1b428bdf6d648d9622dce6990807d8808045
+    snapshot_path: fixtures/sources/hyundai-overseas-guide/snapshot.html
+    content_type: text/html
+    note: "Hyundai Card overseas payment guide (issuer-wide fee formula: VISA 1.1%, MasterCard 1%, 해외서비스 수수료 0.18%)."
+
+benefits:
+  - id: base-points
+    display_name: 국내외 가맹점 1.2% M포인트 적립
+    when:
+      not:
+        any_of:
+          - category: card_loan
+          - category: cash_advance
+          - category: annual_fee
+          - category: fees_and_interest
+          - category: taxes
+          - category: water_utility
+          - category: electricity
+          - category: city_gas
+          - category: apartment_fees
+          - category: school_fees
+          - category: gift_card
+          - category: prepaid_card
+          - category: national_insurance
+          - category: highway_toll
+          - category: public_transport
+          - attribute: discount_service_applied
+          - attribute: installment_interest_free
+    reward:
+      points_rate: { points: mpoint, rate: 0.012 }
+      rounding: round_half_up
+    provenance:
+      - source_id: hyundai-mzeroe3-detail
+        locator: "기본 혜택 > 국내외 가맹점 (rate)"
+        excerpt: "이용 금액의 1.2% M포인트 적립"
+        status: verified
+      - source_id: hyundai-mzeroe3-detail
+        locator: "M포인트 적립 기준 > 적립 대상 (round-half-up example)"
+        excerpt: "예시) 국내외 가맹점에서 현대카드ZERO Edition3(포인트형)으로 4,959원 결제 시 60 M포인트 적립(4,959 x 1.2% = 59.50의 소수점 이하 반올림)"
+        status: verified
+      - source_id: hyundai-mzeroe3-detail
+        locator: "기본 혜택 > 국내외 가맹점 (해외 적용, 수수료 제외)"
+        excerpt: "해외 이용 금액 적립은 국내외겸용카드에 한해 적용 국제브랜드 수수료 및 해외서비스 수수료는 적립 제외"
+        status: verified
+      - source_id: hyundai-mzeroe3-detail
+        locator: "M포인트 적립 기준 > 적립 제외 기준 (대출/수수료)"
+        excerpt: "장기카드대출(카드론), 단기카드대출(현금서비스), 연회비, 제수수료, 이자"
+        status: verified
+      - source_id: hyundai-mzeroe3-detail
+        locator: "M포인트 적립 기준 > 적립 제외 기준 (공과금)"
+        excerpt: "공과금 납부액(국세, 관세, 지방세, 지방세외수입, 상하수도요금, 벌과금, 과태료, 인지세, 송달료, 민원 발급 수수료 등 국가 또는 공공단체가 부과하는 부담금)"
+        status: verified
+      - source_id: hyundai-mzeroe3-detail
+        locator: "M포인트 적립 기준 > 적립 제외 기준 (요금/관리비)"
+        excerpt: "전기 요금, 도시가스 요금, 아파트 관리비, 자동납부서비스 이용 수수료"
+        status: verified
+      - source_id: hyundai-mzeroe3-detail
+        locator: "M포인트 적립 기준 > 적립 제외 기준 (학교 납입금)"
+        excerpt: "초·중·고교 학교 납입금, 사립유치원 교육비, 대학·대학원 등록금 납부 결제건"
+        status: verified
+      - source_id: hyundai-mzeroe3-detail
+        locator: "M포인트 적립 기준 > 적립 제외 기준 (상품권/선불카드)"
+        excerpt: "상품권 등 현금성 유가증권 구매 및 선불 카드 구매·충전 금액"
+        status: verified
+      - source_id: hyundai-mzeroe3-detail
+        locator: "M포인트 적립 기준 > 적립 제외 기준 (4대보험)"
+        excerpt: "건강보험, 국민연금, 고용보험, 산재보험 및 장애인 고용 부담금"
+        status: verified
+      - source_id: hyundai-mzeroe3-detail
+        locator: "M포인트 적립 기준 > 적립 제외 기준 (통행료/고속버스)"
+        excerpt: "고속도로 통행 요금, 후불 하이패스 카드 이용 금액, 고속버스(차내 단말기 및 고속버스 앱 결제 포함)"
+        status: verified
+      - source_id: hyundai-mzeroe3-detail
+        locator: "M포인트 적립 기준 > 적립 제외 기준 (할인/무이자할부)"
+        excerpt: "현대카드의 모든 할인 서비스 및 무이자 할부 이용 금액"
+        status: verified
+
+fees:
+  - id: annual-fee
+    display_name: 연회비 (국내외겸용 Visa Platinum)
+    kind: annual_fee
+    amount: { KRW: 15000 }
+    provenance:
+      - source_id: hyundai-mzeroe3-page
+        locator: "연회비 (국내외겸용)"
+        excerpt: "국내외겸용(Visa Platinum/Amex Platinum) 15,000원 (기본연회비 10,000원 + 제휴연회비 5,000원)"
+        status: verified
+  - id: foreign-brand-fee
+    display_name: 국제브랜드 수수료 (VISA 1.1%)
+    kind: foreign_brand_fee
+    rate: 0.011
+    provenance:
+      - source_id: hyundai-overseas-guide
+        locator: "해외 결제 이용 안내 (국제브랜드 수수료율)"
+        excerpt: "국제브랜드사가 부과하는 국제브랜드 수수료(VISA 1.1%, MasterCard 1%)와 현대카드가 부과하는 해외서비스 수수료(0.18%)를 포함하여 원화로 청구됩니다."
+        status: verified
+  - id: issuer-foreign-service-fee
+    display_name: 현대카드 해외서비스 수수료 (0.18%)
+    kind: issuer_foreign_service_fee
+    rate: 0.0018
+    provenance:
+      - source_id: hyundai-overseas-guide
+        locator: "해외 결제 이용 안내 (해외서비스 수수료 산출)"
+        excerpt: "해외서비스 수수료=(거래미화금액ⅹ해외서비스 수수료율 0.18%)ⅹ전신환매도율"
+        status: verified
+
+unmodeled_clauses:
+  - id: emergency-points
+    summary: "M 긴급적립(선지급 포인트 서비스) — 최대 50만 M포인트를 먼저 받고 적립되는 M포인트로 최대 24개월 상환. Credit-like advances are not card rewards in this model."
+    provenance:
+      - source_id: hyundai-mzeroe3-detail
+        locator: "우대 서비스 > M 긴급적립(선지급 포인트 서비스)"
+        excerpt: "최대 50만 M포인트 먼저 받아 사용하고 카드 이용하며 적립되는 M포인트로 상환"
+        status: verified
+  - id: point-expiry
+    summary: "M포인트는 적립월로부터 60개월 유효, 이후 선입선출 소멸 — point expiry is not modelled (analysis horizons are shorter)."
+    provenance:
+      - source_id: hyundai-mzeroe3-detail
+        locator: "M포인트 적립 기준 > 유효 기간"
+        excerpt: "최초 M포인트 적립월로부터 60개월(5년)간 유효"
+        status: verified
+  - id: brand-platinum-services
+    summary: "Visa/Amex 플래티넘 기본서비스 — brand services are not card rewards in this model."
+    provenance:
+      - source_id: hyundai-mzeroe3-detail
+        locator: "Visa/Amex 플래티넘서비스"
+        excerpt: "Visa/Amex 브랜드 플래티넘 기본서비스 제공"
+        status: verified
+  - id: amex-variant
+    summary: "Amex Platinum variant: 연회비는 동일(15,000원)하나 hyundai-overseas-guide는 Amex 브랜드 수수료율을 명시하지 않음. Only the Visa variant (1.1%) is encoded."
+    provenance:
+      - source_id: hyundai-overseas-guide
+        locator: "해외 결제 이용 안내 (브랜드별 수수료율 범위)"
+        excerpt: "국제브랜드 수수료=(거래미화금액ⅹ국제브랜드 수수료율 1~1.1%) 전신환매도율"
+        status: verified
