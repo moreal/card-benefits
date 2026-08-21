@@ -94,6 +94,11 @@ validateSurface c =
                    _ -> []
                , not (Set.member m metricIds)
                ]
+            <> [ mkError (p /. "limits" /. "per_period_transaction_amount" /. "max" /. "tiered" /. "metric") (UnknownSpendMetric m)
+               | c <- maybe [] slPerPeriodTransactionAmount (sbLimits b)
+               , Resolved (SurfaceSpendMaxTiered m _) <- [sscMax c]
+               , not (Set.member m metricIds)
+               ]
             <> [ mkError (p /. "limits" /. "eligible_transactions" /. "max_count" /. "tiered" /. "metric") (UnknownSpendMetric m)
                | cl <- maybe [] slEligibleTransactions (sbLimits b)
                , Resolved (CountTiered m _) <- [sclMaxCount cl]
@@ -168,7 +173,13 @@ collectUnresolved c =
        in u (p /. "reward") (Just (sbReward b))
             <> u (p /. "limits" /. "per_transaction_reward") (slPerTransactionReward =<< lim)
             <> u (p /. "limits" /. "per_period_reward" /. "max") (spcMax <$> (slPerPeriodReward =<< lim))
-            <> u (p /. "limits" /. "per_period_transaction_amount" /. "max") (sscMax <$> (slPerPeriodTransactionAmount =<< lim))
+            <> concat
+              [ u (base /. "max") (Just (sscMax c))
+              | let caps = maybe [] slPerPeriodTransactionAmount lim
+              , c <- caps
+              , let base0 = p /. "limits" /. "per_period_transaction_amount"
+                    base = if length caps > 1 then base0 /. periodKey (sscPeriod c) else base0
+              ]
             <> concat
               [ u (base /. "max_count") (Just (sclMaxCount cl))
                   <> u (base /. "selection") (sclSelection cl)

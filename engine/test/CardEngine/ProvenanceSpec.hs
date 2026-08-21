@@ -50,6 +50,14 @@ seedCards =
     , AssumptionBased
     )
   ,
+    ( "cards/kb-goodday.yaml"
+    ,
+      [ Assumption (SpecPath ["spend_metrics", "collected-billing", "date_basis"]) (String "occurred_date") Nothing
+      , Assumption (SpecPath ["benefits", "fuel-per-liter", "reward"]) (object ["percentage_off" .= (0.035 :: Double)]) (Just "기준유가 1,700원 → 3.5% (페이지 예시)")
+      ]
+    , AssumptionBased
+    )
+  ,
     ( "cards/shinhan-hipoint.yaml"
     ,
       [ Assumption (SpecPath ["benefits", "fuel-soil", "reward"]) fuelRewardAssumption (Just "기준유가 리터당 1,700원 가정")

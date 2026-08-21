@@ -240,6 +240,38 @@ spec = describe "CardEngine.Compile" $ do
                     ]
               )
       kinds r `shouldBe` [InvalidTiers TiersGap]
+    it "rejects two spend caps over one period (decision 0026)" $ do
+      let r =
+            compileLines
+              []
+              ( header
+                  <> benefit
+                    [ "reward: {percentage_off: 0.05}"
+                    , "limits:"
+                    , "  per_period_transaction_amount:"
+                    , "    - {period: calendar_month, max: {KRW: 100000}}"
+                    , "    - {period: calendar_month, max: {KRW: 200000}}"
+                    ]
+              )
+      kinds r `shouldBe` [DuplicateSpendCapPeriod "CalendarMonth"]
+    it "rejects a tiered spend cap over an undeclared metric (decision 0026)" $ do
+      let r =
+            compileLines
+              []
+              ( header
+                  <> benefit
+                    [ "reward: {percentage_off: 0.05}"
+                    , "limits:"
+                    , "  per_period_transaction_amount:"
+                    , "    period: calendar_month"
+                    , "    max:"
+                    , "      tiered:"
+                    , "        metric: ghost"
+                    , "        tiers:"
+                    , "          - {min_inclusive: {KRW: 0}, value: {KRW: 100000}}"
+                    ]
+              )
+      kinds r `shouldBe` [UnknownSpendMetric (MetricId "ghost")]
     it "applies an assumption to an unresolved spend-cap max (decision 0024)" $ do
       let Just capV = decode "{\"KRW\": 100000}"
           a = Assumption (SpecPath ["benefits", "b", "limits", "per_period_transaction_amount", "max"]) capV Nothing
@@ -259,7 +291,7 @@ spec = describe "CardEngine.Compile" $ do
               )
       case r of
         Left errs -> expectationFailure (show errs)
-        Right p -> map brSpendCap (cpRules p) `shouldBe` [Just (PeriodCap CalendarMonth (krw 100000))]
+        Right p -> map brSpendCaps (cpRules p) `shouldBe` [[SpendCap CalendarMonth (FixedSpendMax (krw 100000))]]
     it "does not require a date basis for rules without ordering" $ do
       let noBasis = ["dsl_version: 1", "card: {id: t, display_name: T}"]
           Right p = compileLines [] (noBasis <> benefit ["reward: {percentage_off: 0.05}"])

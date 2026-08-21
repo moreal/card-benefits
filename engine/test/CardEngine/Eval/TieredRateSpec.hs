@@ -199,6 +199,75 @@ spec = describe "CardEngine.Eval decision 0024" $ do
       case outcomeFor "f3" "fuel" e of
         Just (ZeroReward SpendCapExhausted _) -> pure ()
         other -> expectationFailure ("expected spend-cap-exhausted outcome, got " <> show other)
+    it "follows a metric-tiered maximum, including zero below the first tier (decision 0026)" $ do
+      let card =
+            simpleCardHeader
+              <> [ "spend_metrics:"
+                 , "  - id: prev"
+                 , "    window: previous_calendar_month"
+                 , "    domestic_date_basis: occurred_date"
+                 , "    overseas_date_basis: occurred_date"
+                 , "benefits:"
+                 , "  - id: fuel"
+                 , "    when: {category: fuel}"
+                 , "    reward: {percentage_off: 0.035}"
+                 , "    limits:"
+                 , "      per_period_transaction_amount:"
+                 , "        period: calendar_month"
+                 , "        max:"
+                 , "          tiered:"
+                 , "            metric: prev"
+                 , "            tiers:"
+                 , "              - {min_inclusive: {KRW: 300000}, max_exclusive: {KRW: 600000}, value: {KRW: 200000}}"
+                 , "              - {min_inclusive: {KRW: 600000}, value: {KRW: 400000}}"
+                 ]
+          p = programFromYaml card
+          buy n ident = PurchasePosted (purchaseWith (setCategory "fuel") ident ("2025-03-0" <> show n <> "T10:00:00+09:00") "s-oil" 250000)
+          ledger = ledgerOf [buy (1 :: Int) "f1", buy 2 "f2"]
+      -- tier 1 (metric 400k): 200k eligible -> 7,000 then exhausted
+      rewardedAmounts (evalOkWith (prevOf [(2, 400000)]) p ledger)
+        `shouldBe` [(TransactionId "f1", RuleId "fuel", krw 7000)]
+      -- tier 2 (metric 700k): 400k eligible -> 8,750 + 5,250 (250k then 150k)
+      rewardedAmounts (evalOkWith (prevOf [(2, 700000)]) p ledger)
+        `shouldBe` [(TransactionId "f1", RuleId "fuel", krw 8750), (TransactionId "f2", RuleId "fuel", krw 5250)]
+      -- below the first tier: zero eligible amount from the start
+      let e = evalOkWith (prevOf [(2, 200000)]) p ledger
+      rewardedAmounts e `shouldBe` []
+      case outcomeFor "f1" "fuel" e of
+        Just (ZeroReward SpendCapExhausted _) -> pure ()
+        other -> expectationFailure ("expected spend-cap-exhausted outcome, got " <> show other)
+    it "clamps with the binding cap when monthly and daily caps combine (decision 0026)" $ do
+      let card =
+            simpleCardHeader
+              <> [ "benefits:"
+                 , "  - id: fuel"
+                 , "    when: {category: fuel}"
+                 , "    reward: {percentage_off: 0.10}"
+                 , "    limits:"
+                 , "      per_period_transaction_amount:"
+                 , "        - {period: calendar_day, max: {KRW: 100000}}"
+                 , "        - {period: calendar_month, max: {KRW: 150000}}"
+                 ]
+          p = programFromYaml card
+          e =
+            evalOkWith
+              (mkEnv (2025, 3) (2025, 3))
+              p
+              ( ledgerOf
+                  [ PurchasePosted (purchaseWith (setCategory "fuel") "d1" "2025-03-01T09:00:00+09:00" "s-oil" 120000)
+                  , PurchasePosted (purchaseWith (setCategory "fuel") "d2" "2025-03-01T18:00:00+09:00" "s-oil" 50000)
+                  , PurchasePosted (purchaseWith (setCategory "fuel") "d3" "2025-03-02T09:00:00+09:00" "s-oil" 80000)
+                  ]
+              )
+      -- d1: daily cap binds (100k of 120k -> 10,000); d2: same day, exhausted;
+      -- d3: next day the daily cap resets but only 50k remains of the month
+      rewardedAmounts e
+        `shouldBe` [ (TransactionId "d1", RuleId "fuel", krw 10000)
+                   , (TransactionId "d3", RuleId "fuel", krw 5000)
+                   ]
+      case outcomeFor "d2" "fuel" e of
+        Just (ZeroReward SpendCapExhausted _) -> pure ()
+        other -> expectationFailure ("expected spend-cap-exhausted outcome, got " <> show other)
     it "resets a calendar_day cap at the local day boundary" $ do
       let p = programFromYaml dailySpendCapCard
           e =

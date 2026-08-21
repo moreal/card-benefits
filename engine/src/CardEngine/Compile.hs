@@ -416,14 +416,28 @@ compileRule ctx card b =
               checks (capCurrencyErrors path [m] <> negativeErrors path [m]) (pure (Just (PeriodCap (spcPeriod c) m)))
 
     -- the cap is on transaction amounts, so it lives in the billing
-    -- currency regardless of what the rule pays in (decision 0024)
-    spendCap :: V (Maybe PeriodCap, Applied)
-    spendCap = case slPerPeriodTransactionAmount =<< lim of
-      Nothing -> pure (Nothing, [])
-      Just c ->
-        let path = p /. "limits" /. "per_period_transaction_amount" /. "max"
-         in resolve ctx path (sscMax c) `andThen` \m ->
-              checks (currencyErrors ctx path [m] <> negativeErrors path [m]) (pure (Just (PeriodCap (sscPeriod c) m)))
+    -- currency regardless of what the rule pays in (decision 0024); its
+    -- maximum may follow a spend metric's tiers (decision 0026)
+    spendCap :: V ([SpendCap], Applied)
+    spendCap =
+      let caps = maybe [] slPerPeriodTransactionAmount lim
+          base0 = p /. "limits" /. "per_period_transaction_amount"
+          baseFor c = if length caps > 1 then base0 /. periodKey (sscPeriod c) else base0
+          periods = map sscPeriod caps
+          dupErrs = [mkError base0 (DuplicateSpendCapPeriod (T.pack (show per))) | (i, per) <- zip [0 :: Int ..] periods, per `elem` take i periods]
+          one c =
+            let path = baseFor c /. "max"
+             in resolve ctx path (sscMax c) `andThen` \case
+                  SurfaceSpendMaxFixed m ->
+                    checks (currencyErrors ctx path [m] <> negativeErrors path [m]) (pure (SpendCap (sscPeriod c) (FixedSpendMax m)))
+                  SurfaceSpendMaxTiered mid tiers ->
+                    checks
+                      ( currencyErrors ctx path (concat [stMinInclusive t : maybe [] pure (stMaxExclusive t) | t <- tiers])
+                          <> currencyErrors ctx path (map stValue tiers)
+                          <> tierErrors path tiers
+                      )
+                      (pure (SpendCap (sscPeriod c) (TieredSpendMax mid [Tier (stMinInclusive t) (stMaxExclusive t) (stValue t) | t <- tiers])))
+       in checks dupErrs ((\xs -> (map fst xs, concatMap snd xs)) <$> traverse one caps)
 
     countLimits :: V ([CountLimit], Applied)
     countLimits =
@@ -486,7 +500,7 @@ compileRule ctx card b =
             <> [mkError path (HighestRewardWithPeriodTotalAccrual (brId rule)) | HighestReward `elem` ranked, periodTotalPpu]
             -- a spend cap makes the per-transaction reward depend on the
             -- settlement order, so highest_reward cannot rank it (0024)
-            <> [mkError path (HighestRewardWithSpendCap (brId rule)) | HighestReward `elem` ranked, isJust (brSpendCap rule)]
+            <> [mkError path (HighestRewardWithSpendCap (brId rule)) | HighestReward `elem` ranked, not (null (brSpendCaps rule))]
 
     -- symmetric closure: A excludes B whether A listed B or B listed A
     exclusiveWith =
@@ -507,7 +521,7 @@ compileRule ctx card b =
           , brRounding = maybe RoundDown id (sbRounding b)
           , brPerTransactionCap = perTx
           , brPeriodCap = pcap
-          , brSpendCap = scap
+          , brSpendCaps = scap
           , brCountLimits = cl
           , brGate = g
           , brPool = sbConsumesPool b

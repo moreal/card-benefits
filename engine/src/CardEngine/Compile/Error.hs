@@ -81,6 +81,7 @@ data CompileErrorKind
   | InvalidTiers TierProblem
   | MissingSelectionPolicy
   | DuplicateCountLimitPeriod Text
+  | DuplicateSpendCapPeriod Text
   | MissingDateBasisForChronologicalRule
   | ConflictingSelectionPolicies RuleId
   | HighestRewardWithPeriodTotalAccrual RuleId
@@ -119,6 +120,7 @@ errorCode = \case
   InvalidTiers{} -> "invalid_tiers"
   MissingSelectionPolicy -> "missing_selection_policy"
   DuplicateCountLimitPeriod{} -> "duplicate_count_limit_period"
+  DuplicateSpendCapPeriod{} -> "duplicate_spend_cap_period"
   MissingDateBasisForChronologicalRule -> "missing_date_basis_for_chronological_rule"
   ConflictingSelectionPolicies{} -> "conflicting_selection_policies"
   HighestRewardWithPeriodTotalAccrual{} -> "highest_reward_with_period_total_accrual"
@@ -154,6 +156,7 @@ errorMessage = \case
   InvalidTiers p -> "invalid tiers: " <> tshow p
   MissingSelectionPolicy -> "a transaction-count limit requires an explicit selection policy"
   DuplicateCountLimitPeriod per -> "several count limits use the same period " <> per
+  DuplicateSpendCapPeriod per -> "several per_period_transaction_amount caps use the same period " <> per
   MissingDateBasisForChronologicalRule -> "count-limit selection requires the card's date_basis to be known (ordering and daily buckets are date-based)"
   ConflictingSelectionPolicies r -> "benefit " <> unRuleId r <> " names two different ranked selection policies across its count limits; no joint ranking is defined (decision 0021)"
   HighestRewardWithPeriodTotalAccrual r -> "benefit " <> unRuleId r <> " combines highest_reward selection with period_total accrual, whose per-transaction reward depends on the settlement order (decision 0021)"

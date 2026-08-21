@@ -445,12 +445,16 @@ attemptReward p t txDay ps rule =
           rc = rewardCurrency cur (brReward rule)
           kind = rewardKind (brReward rule)
           baseBefore = Map.findWithDefault 0 (brId rule) (psRuleBase ps)
-          -- spend cap (decision 0024): the rule only rewards the remaining
-          -- eligible transaction amount of its period
-          spendUsed sc = case pcPeriod sc of
+          -- spend caps (decisions 0024/0026): the rule only rewards the
+          -- remaining eligible transaction amount; with several caps the
+          -- binding (smallest-remaining) one clamps
+          spendUsed sc = case scPeriod sc of
             CalendarMonth -> baseBefore
             CalendarDay -> Map.findWithDefault 0 (brId rule, txDay) (psRuleDayBase ps)
-          spendRemaining = fmap (\sc -> max 0 (moneyMinorUnits (pcMax sc) - spendUsed sc)) (brSpendCap rule)
+          capRemaining sc = max 0 (spendMaxFor (Map.map mtValue (psMetrics ps)) (scMax sc) - spendUsed sc)
+          spendRemaining = case brSpendCaps rule of
+            [] -> Nothing
+            caps -> Just (minimum (map capRemaining caps))
           spendExhausted = maybe False (<= 0) spendRemaining
           effBase = maybe base (min base) spendRemaining
           raw0 = rawRewardOf (Map.map mtValue (psMetrics ps)) rule baseBefore t effBase

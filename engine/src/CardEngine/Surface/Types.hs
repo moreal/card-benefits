@@ -24,6 +24,7 @@ module CardEngine.Surface.Types
   , SurfacePoints (..)
   , SurfaceLimits (..)
   , SurfaceSpendCap (..)
+  , SurfaceSpendCapMax (..)
   , SurfacePeriodCap (..)
   , SurfaceCountLimit (..)
   , SurfaceCountSpec (..)
@@ -611,16 +612,35 @@ instance ToJSON SurfacePeriodCap where
 
 -- | Cap on the eligible transaction amount a rule rewards per period
 -- (결제금액 기준 월 10만원 한도, decision 0024). The crossing transaction is
--- rewarded on the remaining eligible amount.
+-- rewarded on the remaining eligible amount. The maximum is a fixed amount
+-- or metric tiers (전월 실적 구간별 월 할인제공 이용금액, decision 0026).
 data SurfaceSpendCap = SurfaceSpendCap
   { sscPeriod :: Period
-  , sscMax :: Resolved Money
+  , sscMax :: Resolved SurfaceSpendCapMax
   }
+  deriving stock (Eq, Show)
+
+data SurfaceSpendCapMax
+  = SurfaceSpendMaxFixed Money
+  | SurfaceSpendMaxTiered MetricId [SurfaceTier]
   deriving stock (Eq, Show)
 
 instance FromJSON SurfaceSpendCap where
   parseJSON = strictObject "per_period_transaction_amount" ["period", "max"] $ \o ->
     SurfaceSpendCap <$> field o "period" <*> resolvedField o "max"
+
+instance FromJSON SurfaceSpendCapMax where
+  parseJSON v@(Object o)
+    | KM.member "tiered" o = flip (strictObject "max" ["tiered"]) v $ \mo -> do
+        t <- field mo "tiered"
+        flip (strictObject "tiered" ["metric", "tiers"]) t $ \to ->
+          SurfaceSpendMaxTiered <$> field to "metric" <*> field to "tiers"
+  parseJSON v = SurfaceSpendMaxFixed <$> parseJSON v
+
+instance ToJSON SurfaceSpendCapMax where
+  toJSON = \case
+    SurfaceSpendMaxFixed m -> toJSON m
+    SurfaceSpendMaxTiered metric tiers -> object ["tiered" .= object ["metric" .= metric, "tiers" .= tiers]]
 
 instance ToJSON SurfaceSpendCap where
   toJSON c = object ["period" .= sscPeriod c, "max" .= sscMax c]
@@ -628,7 +648,8 @@ instance ToJSON SurfaceSpendCap where
 data SurfaceLimits = SurfaceLimits
   { slPerTransactionReward :: Maybe (Resolved Money)
   , slPerPeriodReward :: Maybe SurfacePeriodCap
-  , slPerPeriodTransactionAmount :: Maybe SurfaceSpendCap
+  , slPerPeriodTransactionAmount :: [SurfaceSpendCap]
+  -- ^ One or several spend caps over different periods (월 20만 + 일 10만).
   , slEligibleTransactions :: [SurfaceCountLimit]
   -- ^ One or several count limits (e.g. "일 1회, 월 5회"): a single object or a list.
   }
@@ -642,10 +663,15 @@ instance FromJSON SurfaceLimits where
       Just v@(Object _) -> (: []) <$> parseJSON v
       Just v@(Array _) -> parseJSON v
       Just v -> typeMismatch "eligible_transactions (object or list)" v
+    spendCaps <- case KM.lookup "per_period_transaction_amount" o of
+      Nothing -> pure []
+      Just v@(Object _) -> (: []) <$> parseJSON v
+      Just v@(Array _) -> parseJSON v
+      Just v -> typeMismatch "per_period_transaction_amount (object or list)" v
     SurfaceLimits
       <$> optResolvedField o "per_transaction_reward"
       <*> optField o "per_period_reward"
-      <*> optField o "per_period_transaction_amount"
+      <*> pure spendCaps
       <*> pure limits
 
 instance ToJSON SurfaceLimits where
@@ -658,7 +684,10 @@ instance ToJSON SurfaceLimits where
           many -> toJSON many
       ]
         -- only when present, so pre-0024 specs keep their canonical hash
-        <> maybe [] (\c -> ["per_period_transaction_amount" .= c]) (slPerPeriodTransactionAmount l)
+        <> case slPerPeriodTransactionAmount l of
+          [] -> []
+          [single] -> ["per_period_transaction_amount" .= single]
+          many -> ["per_period_transaction_amount" .= many]
 
 -- | Gate on a spend metric (e.g. previous-month spend >= 300,000).
 data SurfaceRequirement = RequireMetricAtLeast MetricId (Resolved Money)

@@ -1,0 +1,12 @@
+{
+  "source_id": "kb-goodday-page",
+  "url": "https://card.kbcard.com/CRD/DVIEW/HCAMCXPRICAC0076?mainCC=a&cooperationcode=09061",
+  "fetched_at": "2026-08-21T14:42:39Z",
+  "http_status": 200,
+  "content_type": "text/html; charset=UTF-8",
+  "content_hash": "sha256:4a83ad8a0101ee89dd3b1f9f42106a371959f3647d19221706f7f72bccdc8fe7",
+  "bytes": 408065,
+  "snapshot_path": "fixtures/sources/kb-goodday-page/snapshot.html",
+  "user_agent": "card-benefits-snapshot/0.1 (+https://github.com/moreal/card-benefits)",
+  "note": "KB DVIEW product page for KB국민 굿데이카드 (server-rendered): 주유 리터당 60원, 통신·교통 10%, 외식/커피·학원 추가 10%, 전월 결제회수실적 구간별 월 할인제공 이용금액, 연회비."
+}

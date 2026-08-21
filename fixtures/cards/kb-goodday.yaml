@@ -1,0 +1,314 @@
+# KB국민 굿데이카드 (교통형, 플라스틱 국내외겸용, 연회비 10,000)
+# — hand-authored Surface DSL.
+#
+# STATUS: assumption_based. The card's whole shape is "전월 결제회수실적
+# 구간에 따른 월 할인제공 이용금액" — a per-service cap on the eligible
+# TRANSACTION AMOUNT whose maximum follows the metric's tiers (the clause
+# that motivated tiered spend caps, decision 0026). Deliberately UNRESOLVED:
+#   - the 주유 rate (리터당 60원 ÷ 기준유가; the page's own example fixes
+#     1,700원 → 3.5%), and
+#   - the 결제회수실적 metric's date basis: "결제회수" (collected billing)
+#     is never defined on the page; the closest observable is usage-date
+#     spend. Interpretations are in docs/decisions/0026.
+#
+# 교통 서비스는 교통형/비교통형 택1 — this fixture encodes the 교통형
+# (버스·지하철·택시); the 비교통형 (택시만) is an unmodeled clause.
+dsl_version: 1
+
+card:
+  id: kb-goodday
+  display_name: KB국민 굿데이카드 (교통형)
+  issuer: KB국민카드
+  billing_currency: KRW
+  timezone: "+09:00"
+  # 교통 할인은 명세서 기재 이용일 기준; the 전표매입-순서 allocation quirk
+  # is documented below (chronological approximation).
+  date_basis: occurred_date
+  benefit_stacking: stackable
+  reversal_policy:
+    same_period: restore_original_period
+  provenance:
+    - source_id: kb-goodday-page
+      locator: "서비스요약 표 (구간·이용금액 구조)"
+      excerpt: "굿데이카드 서비스 요약 서비스 구분 할인율 KB국민 굿데이카드 전월 결제회수실적 구간에 따른 월 할인 제공 이용금액 주1) 1구간 (30만원 이상) 2구간 (60만원 이상) 3구간 (120만원 이상) 기본 주유 리터당 60원 20만원 40만원 통신 10% 3만원 교통 10% 5만원 추가 음식/커피/편의점/약국 10% 5만원 학원/피트니스센터 10% 30만원"
+      status: verified
+    - source_id: kb-goodday-page
+      locator: "서비스요약 주1 (이용금액 × 할인율 = 할인금액)"
+      excerpt: "주1) 월 할인제공 이용금액 × 할인율 = 월 할인금액"
+      status: verified
+    - source_id: kb-goodday-page
+      locator: "확인사항 (취소 시 한도 복원)"
+      excerpt: "할인/적립이 적용된 매출 취소 시, 취소전표가 실시간 매입되지 않아 할인/적립 한도의 복원과 이에 따른 할인/적립이 즉시 적용되지 않을 수 있습니다."
+      status: verified
+
+sources:
+  - id: kb-goodday-page
+    url: https://card.kbcard.com/CRD/DVIEW/HCAMCXPRICAC0076?mainCC=a&cooperationcode=09061
+    fetched_at: 2026-08-21T14:47:22Z
+    content_hash: sha256:4a83ad8a0101ee89dd3b1f9f42106a371959f3647d19221706f7f72bccdc8fe7
+    snapshot_path: fixtures/sources/kb-goodday-page/snapshot.html
+    content_type: text/html
+    note: "Official product detail page (server-rendered benefit tables, 연회비, 확인사항). No 해외 수수료율 is stated on this page, so no foreign fees are modeled."
+
+spend_metrics:
+  - id: collected-billing
+    display_name: 전월 결제회수실적
+    window: previous_calendar_month
+    date_basis:
+      unresolved:
+        reason: "'결제회수실적'(회수된 결제금액)의 산정 기준을 페이지가 정의하지 않는다. 관측 가능한 근사치는 이용(승인)일 기준 전월 사용액."
+        candidates: [occurred_date]
+    provenance:
+      - source_id: kb-goodday-page
+        locator: "상세혜택 표 (전월 결제회수실적 구간)"
+        excerpt: "전월 결제회수실적 구간에 따른 월 할인 제공 이용금액 1구간 (30만원 이상) 2구간 (60만원 이상) 3구간 (120만원 이상)"
+        status: verified
+
+benefits:
+  - id: fuel-per-liter
+    display_name: 주유 리터당 60원 청구할인
+    when:
+      all_of:
+        - category: fuel
+        - not:
+            any_of:
+              - attribute: installment_interest_free
+              - category: gift_card
+              - category: prepaid_card
+    reward:
+      unresolved:
+        reason: "할인율 = 리터당 60원 ÷ 기준유가(GS칼텍스 본사 고시 휘발유가)로 시장 유가에 따라 변한다. 페이지의 예시는 기준유가 1,700원 → 3.5%."
+        candidates: ["percentage_off 0.035 (기준유가 1,700원 가정)"]
+    limits:
+      per_period_transaction_amount:
+        - { period: calendar_day, max: { KRW: 100000 } }
+        - period: calendar_month
+          max:
+            tiered:
+              metric: collected-billing
+              tiers:
+                - { min_inclusive: { KRW: 300000 }, max_exclusive: { KRW: 600000 }, value: { KRW: 200000 } }
+                - { min_inclusive: { KRW: 600000 }, value: { KRW: 400000 } }
+    provenance:
+      - source_id: kb-goodday-page
+        locator: "상세혜택 > 주유 (rate, 대상 업종)"
+        excerpt: "주유소, 충전소 업종 리터당 60원 청구할인"
+        status: verified
+      - source_id: kb-goodday-page
+        locator: "상세혜택 > 주유 (일 할인제공 이용금액 한도)"
+        excerpt: "주유 : 주유소, 충전소 업종 일 할인제공 이용금액 한도 : 10만원"
+        status: verified
+      - source_id: kb-goodday-page
+        locator: "상세혜택 > 주유 표 (구간별 월 이용금액 20만/40만)"
+        excerpt: "기본 주유 리터당 60원 20만원 40만원"
+        status: verified
+      - source_id: kb-goodday-page
+        locator: "상세혜택 > 주유 (할인율 산정식과 예시)"
+        excerpt: "주유 할인율 산정 : 휘발유가 리터당 금액 ÷ 기준유가 × 100 (소수점 둘째 자리 반올림) [예] 리터당 60원 ÷ 기준유가 1,700원 × 100 = 주유 할인율 3.5%"
+        status: verified
+      - source_id: kb-goodday-page
+        locator: "상세혜택 > 주유 (기준유가)"
+        excerpt: "기준유가 : GS칼텍스 본사 고시 휘발유가 (경유, 등유 LPG는 휘발유가에 비례하여 할인율 적용)"
+        status: verified
+
+  - id: telecom-10
+    display_name: 통신 10% 청구할인
+    when:
+      all_of:
+        - any_of:
+            - category: telecom
+            - category: internet
+            - category: cable_tv
+        - not:
+            any_of:
+              - attribute: installment_interest_free
+              - category: gift_card
+              - category: prepaid_card
+    reward:
+      percentage_off: 0.10
+    limits:
+      per_period_transaction_amount:
+        period: calendar_month
+        max:
+          tiered:
+            metric: collected-billing
+            tiers:
+              - { min_inclusive: { KRW: 300000 }, value: { KRW: 30000 } }
+    provenance:
+      - source_id: kb-goodday-page
+        locator: "상세혜택 > 통신 (rate, 대상)"
+        excerpt: "전화요금, 인터넷이용료, 케이블TV 업종 10% 청구할인"
+        status: verified
+      - source_id: kb-goodday-page
+        locator: "상세혜택 > 통신 (대상 세부)"
+        excerpt: "통신 : 전화요금, 인터넷이용료, 케이블TV 업종 (휴대폰, 유선전화, 국제전화, 인터넷전화, IPTV)"
+        status: verified
+      - source_id: kb-goodday-page
+        locator: "상세혜택 > 통신 표 (월 이용금액 3만원)"
+        excerpt: "기본 통신 10% 3만원/(3천원)"
+        status: verified
+      - source_id: kb-goodday-page
+        locator: "상세혜택 > 통신 (자동납부 불요)"
+        excerpt: "통신기기 사용자 및 통신요금 결제 횟수와 관계없이 KB국민 굿데이카드로 결제 시 청구할인 적용"
+        status: verified
+
+  - id: transit-10
+    display_name: 교통 10% 청구할인 (교통형)
+    when:
+      all_of:
+        - any_of:
+            - category: public_transport
+            - category: rail
+            - category: taxi
+        - not:
+            any_of:
+              - category: express_bus
+              - attribute: installment_interest_free
+    reward:
+      percentage_off: 0.10
+    limits:
+      per_period_transaction_amount:
+        period: calendar_month
+        max:
+          tiered:
+            metric: collected-billing
+            tiers:
+              - { min_inclusive: { KRW: 300000 }, value: { KRW: 50000 } }
+    provenance:
+      - source_id: kb-goodday-page
+        locator: "상세혜택 > 교통 (교통형 rate, 대상)"
+        excerpt: "기본할인(교통을 선택했을 경우) 버스, 지하철, 택시 업종 10% 청구할인 교통 : RF교통기관(버스, 지하철), 택시 업종"
+        status: verified
+      - source_id: kb-goodday-page
+        locator: "상세혜택 > 교통 표 (월 이용금액 5만원)"
+        excerpt: "기본 교통 10% 5만원/(5천원)"
+        status: verified
+      - source_id: kb-goodday-page
+        locator: "상세혜택 > 교통 (제외 업종, 이용일 기준)"
+        excerpt: "시외버스, 고속버스 업종 제외 이용대금 명세서상 기재된 이용일 기준 제공"
+        status: verified
+
+  - id: dining-extra-10
+    display_name: 음식/커피/편의점/약국 10% 추가 청구할인
+    when:
+      all_of:
+        - any_of:
+            - category: restaurant
+            - category: coffee_shop
+            - category: convenience_store
+            - category: pharmacy
+        - not:
+            any_of:
+              - category: fast_food
+              - attribute: installment_interest_free
+              - category: gift_card
+              - category: prepaid_card
+    reward:
+      percentage_off: 0.10
+    limits:
+      per_period_transaction_amount:
+        period: calendar_month
+        max:
+          tiered:
+            metric: collected-billing
+            tiers:
+              - { min_inclusive: { KRW: 300000 }, value: { KRW: 50000 } }
+    provenance:
+      - source_id: kb-goodday-page
+        locator: "상세혜택 > 외식/커피 (rate, 대상)"
+        excerpt: "음식점, 커피전문점, 편의점, 약국 업종 10% 추가 청구할인"
+        status: verified
+      - source_id: kb-goodday-page
+        locator: "상세혜택 > 외식/커피 표 (월 이용금액 5만원)"
+        excerpt: "추가 음식/커피/편의점/약국 10% 5만원/(5천원)"
+        status: verified
+      - source_id: kb-goodday-page
+        locator: "상세혜택 > 외식/커피 (음식점 제외 대상)"
+        excerpt: "음식점 할인 제외대상 : 제과, 아이스크림, 패스트푸드점, 유흥주점 업종 제외"
+        status: verified
+
+  - id: academy-extra-10
+    display_name: 학원/휘트니스센터 10% 추가 청구할인
+    when:
+      all_of:
+        - any_of:
+            - category: academy
+            - category: sports_center
+        - not:
+            any_of:
+              - attribute: installment_interest_free
+              - category: gift_card
+              - category: prepaid_card
+    reward:
+      percentage_off: 0.10
+    limits:
+      per_period_transaction_amount:
+        period: calendar_month
+        max:
+          tiered:
+            metric: collected-billing
+            tiers:
+              - { min_inclusive: { KRW: 300000 }, value: { KRW: 300000 } }
+    provenance:
+      - source_id: kb-goodday-page
+        locator: "상세혜택 > 교육/스포츠 (rate, 대상)"
+        excerpt: "학원, 휘트니스센터 업종 10% 추가 청구할인 학원/휘트니스센터 : 학원, 종합스포츠센터 업종"
+        status: verified
+      - source_id: kb-goodday-page
+        locator: "상세혜택 > 교육/스포츠 표 (월 이용금액 30만원)"
+        excerpt: "추가 학원/휘트니스센터 10% 30만원/(3만원)"
+        status: verified
+      - source_id: kb-goodday-page
+        locator: "상세혜택 > 교육/스포츠 (제외 업종)"
+        excerpt: "학원 : PG(결제대행) 이용금액, 유아교육기관, 학습자재 업종 제외 휘트니스센터 : 수영장, 골프연습장, 테니스장, 요가, 스포츠용품점 업종 제외"
+        status: verified
+
+fees:
+  - id: annual-fee
+    display_name: 연회비 (플라스틱 국내외겸용)
+    kind: annual_fee
+    amount: { KRW: 10000 }
+    provenance:
+      - source_id: kb-goodday-page
+        locator: "연회비 표 (플라스틱 국내외겸용)"
+        excerpt: "플라스틱 국내전용 5천원 - 5천원 국내외겸용 (VISA, Master, JCB, AMEX, UPI) 1만원 - 1만원"
+        status: verified
+
+unmodeled_clauses:
+  - id: transit-pack-selection
+    summary: "교통 기본할인은 교통형(버스·지하철·택시)/비교통형(택시만) 택1 — this fixture encodes the 교통형; the 비교통형 variant is not encoded."
+    provenance:
+      - source_id: kb-goodday-page
+        locator: "상세혜택 > 교통 (비교통형)"
+        excerpt: "기본할인(비교통을 선택했을 경우) 택시 업종 10% 청구할인 대중교통 : 택시 업종"
+        status: verified
+  - id: new-card-grace
+    summary: "최초 발급 후 사용등록일로부터 90일간은 결제회수금액 미달에도 1구간 서비스 제공 — grace periods are not modeled."
+    provenance:
+      - source_id: kb-goodday-page
+        locator: "상세혜택 (신규 90일 유예)"
+        excerpt: "최초 카드 발급 후 사용등록일로부터 90일 동안은 KB국민 굿데이카드의 결제회수금액 조건 미달시에도 1구간에 해당하는 서비스 제공 (단, 해지 후 재발급, 가족카드 단독발급 제외)"
+        status: verified
+  - id: second-year-fee-waiver
+    summary: "연간 100만원 이상 이용 시 2차년도 기본연회비 면제 — annual-window fee waivers are not representable (metric windows are monthly)."
+    provenance:
+      - source_id: kb-goodday-page
+        locator: "연회비 (2차년도 면제 조건)"
+        excerpt: "굿데이카드로 연간 100만원(단기카드대출 포함)이상 이용 시 2차년도 기본연회비를 면제해 드립니다."
+        status: verified
+  - id: slip-acquisition-order
+    summary: "할인 대상 건은 이용 순서가 아닌 전표매입 순서대로 한도 내 할인 — the evaluator allocates chronologically by usage date (documented approximation, same as Z family Edition2)."
+    provenance:
+      - source_id: kb-goodday-page
+        locator: "확인사항 (전표매입 순서)"
+        excerpt: "할인(적립) 대상 이용(승인) 건은 이용 순서가 아닌 전표매입 순서대로 할인(적립)한도 내에서 할인(적립)됩니다."
+        status: verified
+  - id: discount-excluded-sales
+    summary: "무이자할부·현금서비스·카드론·지방세·정부지원금·등록금·수수료/이자·연체료·연회비·상품권/선불·취소금액은 할인 제외 — the ledger-observable ones (무이자할부, 상품권/선불) are excluded in each rule's predicate; the rest are non-purchase events the scenario never generates."
+    provenance:
+      - source_id: kb-goodday-page
+        locator: "확인사항 > 할인(적립)서비스 제외매출"
+        excerpt: "무이자할부 이용금액, 단기카드대출(현금서비스), 장기카드대출(카드론), 지방세, 정부지원금, 대학(대학원)등록금, 각종 수수료 및 이자, 연체료, 연회비, 상품권 및 선불카드(선불전자지급수단 포함) 구입/충전금액, 취소금액"
+        status: verified
+
+notes: "KB 사이트 인기 신용카드 1위 (MCAA0004 API 기준, 2026-08). 구간별 '월 할인제공 이용금액'이 decision 0026(tiered spend caps)의 motivating clause. 주유 할인율은 기준유가 가정(1,700원 → 3.5%) 하에서만 평가 가능. 해외 수수료율은 상품 페이지에 없어 미수록."

@@ -1,0 +1,121 @@
+{
+  "id": "G29",
+  "title": "KB국민 굿데이카드: 구간별 월 할인제공 이용금액과 주유 일 한도",
+  "description": "The decision-0026 flagship. Every service caps the eligible TRANSACTION AMOUNT per month, tiered by the 전월 결제회수실적 구간 (30만/60만/120만). Case 1 (1구간): 주유 fills clamp against BOTH the 일 10만원 cap and the 월 20만원 tier-1 cap — the crossing fill is partially rewarded and the fourth gets nothing. Case 2 (2구간): the same basket fits the 40만원 tier-2 cap, so only the daily cap bites. Case 3: 통신 6만원 rewards only its first 3만원, 학원 40만원 only 30만원 (crossing-transaction partial fills). Case 4: below 30만원 실적 every tiered cap is zero. The 주유 rate is the page's own example assumption (60원/1,700원 = 3.5%); the 결제회수실적 basis is assumed usage-date.",
+  "card": "cards/kb-goodday.yaml",
+  "expected_program_status": "assumption_based",
+  "assumptions": [
+    {
+      "path": "spend_metrics.collected-billing.date_basis",
+      "value": "occurred_date",
+      "note": "assumed: 결제회수실적을 이용일 기준 전월 사용액으로 근사"
+    },
+    {
+      "path": "benefits.fuel-per-liter.reward",
+      "value": { "percentage_off": 0.035 },
+      "note": "assumed: 기준유가 1,700원 → 60/1700 = 3.5% (페이지 예시)"
+    }
+  ],
+  "cases": [
+    {
+      "id": "tier1-daily-and-monthly",
+      "environment": {
+        "analysis_period": { "from": "2025-03", "to": "2025-03" },
+        "fee_mode": "existing_portfolio",
+        "metric_overrides": { "collected-billing": { "2025-02": { "KRW": 400000 } } }
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          { "type": "purchase", "transaction": { "id": "f1", "occurred_at": "2025-03-02T09:00:00+09:00", "merchant": "gs-caltex", "category": "fuel", "billed_amount": { "KRW": 150000 } } },
+          { "type": "purchase", "transaction": { "id": "f2", "occurred_at": "2025-03-05T09:00:00+09:00", "merchant": "gs-caltex", "category": "fuel", "billed_amount": { "KRW": 80000 } } },
+          { "type": "purchase", "transaction": { "id": "f3", "occurred_at": "2025-03-10T09:00:00+09:00", "merchant": "gs-caltex", "category": "fuel", "billed_amount": { "KRW": 50000 } } },
+          { "type": "purchase", "transaction": { "id": "f4", "occurred_at": "2025-03-15T09:00:00+09:00", "merchant": "gs-caltex", "category": "fuel", "billed_amount": { "KRW": 40000 } } }
+        ]
+      },
+      "expected": {
+        "gross_rewards": { "KRW": 7000 },
+        "discounts": { "KRW": 7000 },
+        "card_fees": { "KRW": 0 },
+        "net_card_value": { "KRW": 7000 },
+        "rewards": [
+          { "transaction_id": "f1", "rule_id": "fuel-per-liter", "amount": { "KRW": 3500 } },
+          { "transaction_id": "f2", "rule_id": "fuel-per-liter", "amount": { "KRW": 2800 } },
+          { "transaction_id": "f3", "rule_id": "fuel-per-liter", "amount": { "KRW": 700 } }
+        ],
+        "outcomes": [
+          { "transaction_id": "f4", "rule_id": "fuel-per-liter", "reason": "spend_cap_exhausted" }
+        ]
+      }
+    },
+    {
+      "id": "tier2-only-daily-bites",
+      "environment": {
+        "analysis_period": { "from": "2025-03", "to": "2025-03" },
+        "fee_mode": "existing_portfolio",
+        "metric_overrides": { "collected-billing": { "2025-02": { "KRW": 700000 } } }
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          { "type": "purchase", "transaction": { "id": "f1", "occurred_at": "2025-03-02T09:00:00+09:00", "merchant": "gs-caltex", "category": "fuel", "billed_amount": { "KRW": 150000 } } },
+          { "type": "purchase", "transaction": { "id": "f2", "occurred_at": "2025-03-05T09:00:00+09:00", "merchant": "gs-caltex", "category": "fuel", "billed_amount": { "KRW": 80000 } } },
+          { "type": "purchase", "transaction": { "id": "f3", "occurred_at": "2025-03-10T09:00:00+09:00", "merchant": "gs-caltex", "category": "fuel", "billed_amount": { "KRW": 50000 } } },
+          { "type": "purchase", "transaction": { "id": "f4", "occurred_at": "2025-03-15T09:00:00+09:00", "merchant": "gs-caltex", "category": "fuel", "billed_amount": { "KRW": 40000 } } }
+        ]
+      },
+      "expected": {
+        "gross_rewards": { "KRW": 9450 },
+        "rewards": [
+          { "transaction_id": "f1", "rule_id": "fuel-per-liter", "amount": { "KRW": 3500 } },
+          { "transaction_id": "f2", "rule_id": "fuel-per-liter", "amount": { "KRW": 2800 } },
+          { "transaction_id": "f3", "rule_id": "fuel-per-liter", "amount": { "KRW": 1750 } },
+          { "transaction_id": "f4", "rule_id": "fuel-per-liter", "amount": { "KRW": 1400 } }
+        ]
+      }
+    },
+    {
+      "id": "crossing-partials",
+      "environment": {
+        "analysis_period": { "from": "2025-03", "to": "2025-03" },
+        "fee_mode": "existing_portfolio",
+        "metric_overrides": { "collected-billing": { "2025-02": { "KRW": 400000 } } }
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          { "type": "purchase", "transaction": { "id": "t1", "occurred_at": "2025-03-05T09:00:00+09:00", "merchant": "kt", "category": "telecom", "billed_amount": { "KRW": 60000 } } },
+          { "type": "purchase", "transaction": { "id": "t2", "occurred_at": "2025-03-08T08:10:00+09:00", "merchant": "seoul-bus", "category": "public_transport", "billed_amount": { "KRW": 30000 } } },
+          { "type": "purchase", "transaction": { "id": "t3", "occurred_at": "2025-03-12T16:00:00+09:00", "merchant": "math-academy", "category": "academy", "billed_amount": { "KRW": 400000 } } }
+        ]
+      },
+      "expected": {
+        "gross_rewards": { "KRW": 36000 },
+        "rewards": [
+          { "transaction_id": "t1", "rule_id": "telecom-10", "amount": { "KRW": 3000 } },
+          { "transaction_id": "t2", "rule_id": "transit-10", "amount": { "KRW": 3000 } },
+          { "transaction_id": "t3", "rule_id": "academy-extra-10", "amount": { "KRW": 30000 } }
+        ]
+      }
+    },
+    {
+      "id": "below-first-tier",
+      "environment": {
+        "analysis_period": { "from": "2025-03", "to": "2025-03" },
+        "fee_mode": "existing_portfolio",
+        "metric_overrides": { "collected-billing": { "2025-02": { "KRW": 200000 } } }
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          { "type": "purchase", "transaction": { "id": "z1", "occurred_at": "2025-03-05T09:00:00+09:00", "merchant": "kt", "category": "telecom", "billed_amount": { "KRW": 50000 } } }
+        ]
+      },
+      "expected": {
+        "gross_rewards": { "KRW": 0 },
+        "rewards": [],
+        "outcomes": [ { "transaction_id": "z1", "rule_id": "telecom-10", "reason": "spend_cap_exhausted" } ]
+      }
+    }
+  ]
+}

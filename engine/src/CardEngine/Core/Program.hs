@@ -25,6 +25,9 @@ module CardEngine.Core.Program
   , CountTier (..)
   , countForMetrics
   , PeriodCap (..)
+  , SpendCap (..)
+  , SpendCapMax (..)
+  , spendMaxFor
   , Gate (..)
   , BenefitRule (..)
   , CostKind (..)
@@ -352,6 +355,46 @@ data PeriodCap = PeriodCap
 instance ToJSON PeriodCap where
   toJSON c = object ["period" .= pcPeriod c, "max" .= pcMax c]
 
+-- | Per-period cap on the eligible transaction amount a rule rewards
+-- (decision 0024); the maximum may follow a spend metric's tiers, like
+-- pool capacity (decision 0026: 전월 실적 구간에 따른 월 할인제공 이용금액).
+data SpendCap = SpendCap
+  { scPeriod :: Period
+  , scMax :: SpendCapMax
+  }
+  deriving stock (Eq, Show)
+
+data SpendCapMax
+  = FixedSpendMax Money
+  | -- | Tiers validated ascending, contiguous, open-ended; a metric value
+    -- below the first tier caps the eligible amount at zero.
+    TieredSpendMax MetricId [Tier]
+  deriving stock (Eq, Show)
+
+instance ToJSON SpendCap where
+  toJSON c = object ["period" .= scPeriod c, "max" .= scMax c]
+
+instance ToJSON SpendCapMax where
+  toJSON = \case
+    FixedSpendMax m -> toJSON m
+    TieredSpendMax metric tiers -> object ["tiered" .= object ["metric" .= metric, "tiers" .= tiers]]
+
+-- | The cap amount in force for the period's metric values (minor units).
+spendMaxFor :: Map MetricId Money -> SpendCapMax -> Integer
+spendMaxFor metrics = \case
+  FixedSpendMax m -> moneyMinorUnits m
+  TieredSpendMax mid tiers ->
+    case Map.lookup mid metrics of
+      Nothing -> 0
+      Just v ->
+        case [tierValue t | t <- tiers, inTier v t] of
+          (m : _) -> moneyMinorUnits m
+          [] -> 0
+  where
+    inTier v t =
+      moneyMinorUnits v >= moneyMinorUnits (tierMinInclusive t)
+        && maybe True ((moneyMinorUnits v <) . moneyMinorUnits) (tierMaxExclusive t)
+
 data Gate = MetricAtLeast MetricId Money
   deriving stock (Eq, Show)
 
@@ -366,10 +409,12 @@ data BenefitRule = BenefitRule
   , brRounding :: Rounding
   , brPerTransactionCap :: Maybe Money
   , brPeriodCap :: Maybe PeriodCap
-  , brSpendCap :: Maybe PeriodCap
-  -- ^ Cap on the eligible *transaction amount* the rule rewards per period
-  -- (결제금액 기준 월 10만원 한도, decision 0024). The crossing transaction
-  -- is rewarded on the remaining eligible amount (partial fill).
+  , brSpendCaps :: [SpendCap]
+  -- ^ Caps on the eligible *transaction amount* the rule rewards per period
+  -- (결제금액 기준 월 10만원 한도, decision 0024; metric-tiered and daily
+  -- variants, decision 0026). The crossing transaction is rewarded on the
+  -- remaining eligible amount (partial fill); with several caps the binding
+  -- one clamps.
   , brCountLimits :: [CountLimit]
   -- ^ Zero or more count limits over different periods (e.g. daily and
   -- monthly). Every limit must have room for a transaction to be rewarded.
@@ -385,7 +430,7 @@ data BenefitRule = BenefitRule
 instance ToJSON BenefitRule where
   toJSON r =
     object $
-      maybe [] (\c -> ["spend_cap" .= c]) (brSpendCap r)
+      (case brSpendCaps r of [] -> []; caps -> ["spend_caps" .= caps])
         <> [ "id" .= brId r
            , "display_name" .= brDisplayName r
            , "when" .= brPredicate r

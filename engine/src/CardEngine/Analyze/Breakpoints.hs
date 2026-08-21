@@ -37,6 +37,14 @@ programBreakpoints p =
             , t <- tiers
             ]
               <> [(m, amt) | r <- cpRules p, Just (MetricAtLeast m amt) <- [brGate r]]
+              -- tiered spend caps change the eligible amount at their bounds (0026)
+              <> [ (m, bound)
+                 | r <- cpRules p
+                 , sc <- brSpendCaps r
+                 , TieredSpendMax m tiers <- [scMax sc]
+                 , t <- tiers
+                 , bound <- tierMinInclusive t : maybe [] pure (tierMaxExclusive t)
+                 ]
               -- by-metric reward tiers change the rate at their bounds (0024)
               <> [ (m, bound)
                  | r <- cpRules p
@@ -72,8 +80,15 @@ programBreakpoints p =
         -- a period cap on a by-metric rule binds at cap/rate for whichever
         -- tier rate is in force; sweep every candidate boundary (0024)
         <> [ceilDiv (pcMax pc) (rtRate t) | (_, ts) <- metricTiersOf (brReward r), t <- ts, Just pc <- [brPeriodCap r], unRate (rtRate t) > 0]
-        -- a spend cap is itself a monthly eligible-amount threshold
-        <> [pcMax sc | Just sc <- [brSpendCap r], pcPeriod sc == CalendarMonth]
+        -- a spend cap is itself a monthly eligible-amount threshold; a
+        -- tiered maximum contributes each tier's amount (decision 0026)
+        <> concat
+          [ case scMax sc of
+              FixedSpendMax m -> [m]
+              TieredSpendMax _ tiers -> map tierValue tiers
+          | sc <- brSpendCaps r
+          , scPeriod sc == CalendarMonth
+          ]
     rateOf = \case
       PercentageOff rate -> Just rate
       PointsRate _ rate -> Just rate

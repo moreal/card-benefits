@@ -303,7 +303,7 @@ export const TEMPLATES: ItemTemplate[] = [
     kind: "telecom",
     group: "구독·고정비",
     label: "통신요금",
-    hint: "Mr.Life 월납요금 10% · KB 이동통신 10% (Wish up·My WE:SH) · 처음 통신 10% (자동납부 월 1회) · Hi-Point 1~5% (자동이체, 결제금액 월 10만원까지·초과분 0.2~2%) · K-패스 5% (자동납부 건당 1만원↑) · Z family 10% — SOL트래블 적립 제외",
+    hint: "Mr.Life 월납요금 10% · KB 이동통신 10% (Wish up·My WE:SH) · 처음 통신 10% (자동납부 월 1회) · Hi-Point 1~5% (자동이체, 결제금액 월 10만원까지·초과분 0.2~2%) · K-패스 5% (자동납부 건당 1만원↑) · Z family 10% · 굿데이 10% (월 이용금액 3만) — SOL트래블 적립 제외",
     merchant: "skt",
     category: "telecom",
     currency: "KRW",
@@ -394,7 +394,7 @@ export const TEMPLATES: ItemTemplate[] = [
     kind: "academy",
     group: "건강·교육",
     label: "학원·교육",
-    hint: "국민행복 교육 10% (월 2회, 건당 최대 5천원) · Z family 학원 10% (전월 50만↑, 1일 1회) · Point Plan 실적 제외",
+    hint: "국민행복 교육 10% (월 2회, 건당 최대 5천원) · Z family 학원 10% (전월 50만↑, 1일 1회) · 굿데이 10% (월 이용금액 30만!) · Point Plan 실적 제외",
     merchant: "academy",
     category: "academy",
     currency: "KRW",
@@ -409,7 +409,7 @@ export const TEMPLATES: ItemTemplate[] = [
     kind: "sports",
     group: "건강·교육",
     label: "헬스장·스포츠센터",
-    hint: "KB 건강 5% (병원·약국과 통합한도) · SOL트래블 운동 +1.5%P (전월 국내 40만↑)",
+    hint: "KB 건강 5% (병원·약국과 통합한도) · 굿데이 휘트니스 10% (학원과 통합 월 30만 이용금액) · SOL트래블 운동 +1.5%P (전월 국내 40만↑)",
     merchant: "fitness-center",
     category: "sports_center",
     currency: "KRW",
@@ -425,7 +425,7 @@ export const TEMPLATES: ItemTemplate[] = [
     kind: "transit",
     group: "교통",
     label: "대중교통 (버스·지하철)",
-    hint: "K-패스 10% (전월 30만↑, 월 5천 — 정부 K-패스 환급 20~53%는 별도) · Z work 출퇴근 10% (전월 50만↑, 월 6천/1만) — My WE:SH·K-패스 전월 실적에서는 교통요금 제외",
+    hint: "K-패스 10% (전월 30만↑, 월 5천 — 정부 K-패스 환급 20~53%는 별도) · 굿데이 교통 10% (월 이용금액 5만) · Z work 출퇴근 10% (전월 50만↑) — My WE:SH·K-패스 전월 실적에서는 교통요금 제외",
     merchant: "seoul-metro",
     category: "public_transport",
     currency: "KRW",
@@ -441,7 +441,7 @@ export const TEMPLATES: ItemTemplate[] = [
     kind: "fuel",
     group: "교통",
     label: "주유소 (S-OIL 기준)",
-    hint: "Hi-Point 60P/ℓ (기준유가 가정, 주유사별 월 2회·20만원까지, 초과분 0.2~2%) · Z family 주유 10% (전월 50만↑, 1일 1회) — 굿데이카드류 리터당 할인 카드는 미수록",
+    hint: "굿데이 60원/ℓ 할인 (일 10만·월 20만/40만 이용금액, 기준유가 가정) · Hi-Point 60P/ℓ (주유사별 월 2회·20만원까지) · Z family 10% (전월 50만↑, 1일 1회)",
     merchant: "s-oil",
     category: "fuel",
     currency: "KRW",
@@ -701,7 +701,7 @@ export const PRESETS: Preset[] = [
     id: "family-living",
     name: "가족 소비 (병원·학원·주유·관리비)",
     description:
-      "병원·약국, 학원, 주유 2회, 아파트 관리비 자동납부, 온라인 장보기. Z family의 영역별 한도(전월 50만↑ 6천, 100만↑ 1만)와 Hi-Point의 구간별 적립이 겨룹니다 — 관리비는 대부분 카드의 실적에서 빠지는 함정도 함께 봅니다.",
+      "병원·약국, 학원, 주유 2회, 아파트 관리비 자동납부, 온라인 장보기. Z family의 영역별 한도, 굿데이의 구간별 이용금액 한도(학원 월 30만!), Hi-Point의 구간별 적립이 겨룹니다 — 관리비는 대부분 카드의 실적에서 빠지는 함정도 함께 봅니다.",
     items: [
       { kind: "living", amount: 400000, count: 8 },
       { kind: "online-shopping", amount: 200000, count: 5 },
@@ -902,6 +902,26 @@ export const CARD_META: Record<string, CardMeta> = {
         }),
       ),
     note: "영역별 1일 1회 할인은 '전표 접수 순서' 기준이라 이용 순서로 가정",
+  },
+  "kb-goodday": {
+    short: "굿데이",
+    color: "#9f1239",
+    assumptions: (s) => [
+      {
+        path: "spend_metrics.collected-billing.date_basis",
+        value: "occurred_date",
+        note: "가정: '전월 결제회수실적'을 이용일 기준 전월 사용액으로 근사 (약관이 산정 기준을 정의하지 않음)",
+      },
+      {
+        path: "benefits.fuel-per-liter.reward",
+        value: {
+          percentage_off:
+            Math.round((60 / Math.max(1, s.fuelPrice)) * 1000) / 1000,
+        },
+        note: "사용자 가정: 주유 할인율 = 60원 ÷ 기준유가 (아래 '조건'에서 조절)",
+      },
+    ],
+    note: "모든 한도가 '월 할인제공 이용금액'(결제금액 기준) — 구간별(30만·60만·120만)로 커집니다 · 교통형 선택 기준",
   },
   "kb-kpass": {
     short: "K-패스",

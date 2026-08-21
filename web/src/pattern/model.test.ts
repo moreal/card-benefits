@@ -85,6 +85,7 @@ describe("pattern → scenario", () => {
       "kb-my-wesh",
       "shinhan-hipoint",
       "hyundai-zfamily-edition2",
+      "kb-goodday",
       "kb-kpass",
     ]);
   });
