@@ -15,6 +15,7 @@ export const card = (
   color: "#123456",
   status,
   assumptionNote: status === "verified" ? undefined : "가정 있음",
+  discontinued: false,
   net,
   monthly: net / 12,
   gross: net + 18000,

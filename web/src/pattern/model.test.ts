@@ -44,6 +44,9 @@ describe("pattern → scenario", () => {
       "shinhan-cheoeum",
       "hyundai-zwork-edition2",
       "kb-my-wesh",
+      "shinhan-hipoint",
+      "hyundai-zfamily-edition2",
+      "kb-kpass",
     ]);
   });
 

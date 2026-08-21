@@ -55,6 +55,8 @@ export interface SurfaceBenefit {
   limits: {
     per_transaction_reward: Money | null;
     per_period_reward: { period: string; max: Money } | null;
+    /** 결제금액 기준 한도 (decision 0024) — omitted for pre-0024 specs. */
+    per_period_transaction_amount?: { period: string; max: Money } | null;
     /** One limit or several (e.g. 일 1회 + 월 5회); counts may be tiered objects. */
     eligible_transactions: EligibleTransactions | EligibleTransactions[] | null;
   } | null;

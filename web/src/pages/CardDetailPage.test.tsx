@@ -40,6 +40,54 @@ describe("card detail summaries", () => {
     );
   });
 
+  it("describes metric-tiered rates and spend caps (decision 0024)", () => {
+    expect(
+      benefitSummary(
+        benefit({
+          reward: {
+            points_rate_by_metric: {
+              points: "mysh",
+              metric: "previous-month-spend",
+              tiers: [
+                { min_inclusive: { KRW: 0 }, rate: 0.01 },
+                { min_inclusive: { KRW: 500000 }, rate: 0.05 },
+              ],
+            },
+          },
+          limits: {
+            per_transaction_reward: null,
+            per_period_reward: null,
+            per_period_transaction_amount: {
+              period: "calendar_month",
+              max: { KRW: 100000 },
+            },
+            eligible_transactions: null,
+          },
+        }),
+      ),
+    ).toBe("전월 실적 구간별 1~5% 적립 (mysh) · 월 결제금액 ₩100,000까지");
+  });
+
+  it("describes metric-tiered discounts and unresolved rewards", () => {
+    expect(
+      benefitSummary(
+        benefit({
+          reward: {
+            percentage_off_by_metric: {
+              metric: "prev",
+              tiers: [{ min_inclusive: { KRW: 300000 }, rate: 0.1 }],
+            },
+          },
+        }),
+      ),
+    ).toBe("전월 실적 구간별 10~10% 할인");
+    expect(
+      benefitSummary(
+        benefit({ reward: { unresolved: { reason: "기준유가 필요" } } }),
+      ),
+    ).toBe("약관만으로 확정 불가 (가정 필요 — 기준유가 필요)");
+  });
+
   it("describes point rewards and several count limits", () => {
     expect(
       benefitSummary(

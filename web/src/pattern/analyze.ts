@@ -82,6 +82,8 @@ export interface CardResult {
   color: string;
   status: string;
   assumptionNote: string | undefined;
+  /** 신규발급 중단 — comparable for holders, not appliable. */
+  discontinued: boolean;
   net: number;
   monthly: number;
   gross: number;
@@ -214,6 +216,7 @@ function summarizeCard(
     color: cardColor(c.card_id),
     status: c.verification_status,
     assumptionNote: meta?.note,
+    discontinued: meta?.discontinued ?? false,
     net,
     monthly: moneyAmount(c.monthly_equivalent),
     gross,

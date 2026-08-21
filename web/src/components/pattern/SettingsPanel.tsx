@@ -1,6 +1,6 @@
-import { For } from "solid-js";
+import { For, Show } from "solid-js";
 
-import { cardColor, cardShort } from "~/pattern/catalog";
+import { CARD_META, cardColor, cardShort } from "~/pattern/catalog";
 import { usePattern } from "~/state/pattern";
 import type { CardSummary } from "~/types";
 
@@ -27,7 +27,8 @@ export function SettingsPanel(props: { cards: CardSummary[] }) {
           카드 {s().cards.length}장 · {s().months}개월 · 연회비{" "}
           {s().feeMode === "acquisition" ? "신규 발급 기준" : "보유 중(매몰)"} ·
           $1={s().fxRate.toLocaleString("ko-KR")}원 · 1마일={s().mileValue}원 ·
-          1M포인트={s().mpointValue}원
+          1M포인트={s().mpointValue}원 · 기준유가 ℓ당{" "}
+          {s().fuelPrice.toLocaleString("ko-KR")}원
         </span>
       </summary>
       <div class="settings-grid">
@@ -118,6 +119,22 @@ export function SettingsPanel(props: { cards: CardSummary[] }) {
           </span>
         </label>
         <label>
+          주유 기준유가 (ℓ당)
+          <span>
+            <input
+              type="number"
+              min="1"
+              step="50"
+              data-set="fuel"
+              value={s().fuelPrice}
+              onChange={(e) =>
+                ps.updateSettings({ fuelPrice: Math.max(1, number(e) || 1700) })
+              }
+            />{" "}
+            원 <span class="muted">(Hi-Point 60P/ℓ 가정)</span>
+          </span>
+        </label>
+        <label>
           M포인트 1점 가치
           <span>
             <input
@@ -156,6 +173,14 @@ export function SettingsPanel(props: { cards: CardSummary[] }) {
               >
                 {c.verification_status === "verified" ? "검증됨" : "가정 포함"}
               </span>
+              <Show when={CARD_META[c.card_id]?.discontinued}>
+                <span
+                  class="badge discontinued"
+                  title="신규발급 중단 — 보유자 비교용"
+                >
+                  발급 중단
+                </span>
+              </Show>
             </label>
           )}
         </For>

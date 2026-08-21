@@ -62,7 +62,7 @@ spend_metrics:
     display_name: 전월 이용실적
     window: previous_calendar_month
     domestic_date_basis: occurred_date
-    overseas_date_basis: settled_date
+    overseas_date_basis: posted_date # 매입일자 — modeled as the posting lag (repo convention, 0022)
     refund_policy: remove_from_original_period
     exclude:
       any_of:

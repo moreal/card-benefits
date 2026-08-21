@@ -222,6 +222,14 @@ export function Ranking(props: {
                 >
                   <span class="badge verified">검증</span>
                 </Show>
+                <Show when={c().discontinued}>
+                  <span
+                    class="badge discontinued"
+                    title="신규발급이 중단된 카드입니다 — 이미 보유 중이라면 비교 의미가 있습니다"
+                  >
+                    발급 중단
+                  </span>
+                </Show>
               </div>
               <div class="rank-bar" aria-hidden="true">
                 <Show when={negMax() > 0}>

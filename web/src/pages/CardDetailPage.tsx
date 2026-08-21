@@ -57,6 +57,28 @@ export function benefitSummary(b: SurfaceBenefit): string {
     };
     const rates = pa.tiers.map((t) => t.rate * 100);
     reward = `건당 금액별 ${Math.min(...rates)}~${Math.max(...rates)}% 적립 (${pa.points})`;
+  } else if ("percentage_off_by_amount" in r) {
+    const pa = r.percentage_off_by_amount as { rate: number }[];
+    const rates = pa.map((t) => t.rate * 100);
+    reward = `건당 금액별 ${Math.min(...rates)}~${Math.max(...rates)}% 할인`;
+  } else if ("points_rate_by_metric" in r) {
+    const pm = r.points_rate_by_metric as {
+      points: string;
+      metric: string;
+      tiers: { rate: number }[];
+    };
+    const rates = pm.tiers.map((t) => t.rate * 100);
+    reward = `전월 실적 구간별 ${Math.min(...rates)}~${Math.max(...rates)}% 적립 (${pm.points})`;
+  } else if ("percentage_off_by_metric" in r) {
+    const pm = r.percentage_off_by_metric as {
+      metric: string;
+      tiers: { rate: number }[];
+    };
+    const rates = pm.tiers.map((t) => t.rate * 100);
+    reward = `전월 실적 구간별 ${Math.min(...rates)}~${Math.max(...rates)}% 할인`;
+  } else if ("unresolved" in r) {
+    const u = r.unresolved as { reason?: string };
+    reward = `약관만으로 확정 불가 (가정 필요${u.reason ? ` — ${u.reason}` : ""})`;
   }
   const parts = [reward];
   if (b.limits?.per_transaction_reward)
@@ -64,6 +86,10 @@ export function benefitSummary(b: SurfaceBenefit): string {
   if (b.limits?.per_period_reward)
     parts.push(
       `${PERIOD_KO[b.limits.per_period_reward.period] ?? b.limits.per_period_reward.period} 최대 ${formatMoney(b.limits.per_period_reward.max)}`,
+    );
+  if (b.limits?.per_period_transaction_amount)
+    parts.push(
+      `${PERIOD_KO[b.limits.per_period_transaction_amount.period] ?? b.limits.per_period_transaction_amount.period} 결제금액 ${formatMoney(b.limits.per_period_transaction_amount.max)}까지`,
     );
   const et = b.limits?.eligible_transactions;
   const counts = (Array.isArray(et) ? et : et ? [et] : []).map((e) => {

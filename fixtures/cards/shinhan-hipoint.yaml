@@ -119,7 +119,7 @@ spend_metrics:
     window: previous_calendar_month
     # 전월 1일~말일 거래시점 기준; 해외는 매입일자 기준 (both stated).
     domestic_date_basis: occurred_date
-    overseas_date_basis: settled_date
+    overseas_date_basis: posted_date # 매입일자 — modeled as the posting lag (repo convention, 0022)
     exclude:
       any_of:
         - category: cash_advance

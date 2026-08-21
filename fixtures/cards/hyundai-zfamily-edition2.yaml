@@ -91,7 +91,7 @@ spend_metrics:
     # 할부/리볼빙 최초 승인일 기준 → domestic approval date; 해외 이용
     # 금액은 매출일자 기준 → overseas settled date (both stated).
     domestic_date_basis: occurred_date
-    overseas_date_basis: settled_date
+    overseas_date_basis: posted_date # 매입일자 — modeled as the posting lag (repo convention, 0022)
     refund_policy: remove_from_original_period
     exclude:
       any_of:

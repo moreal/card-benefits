@@ -38,6 +38,8 @@ export interface PatternSettings {
   mileValue: number;
   /** KRW per Hyundai M포인트 (ZERO Edition3 포인트형 valuation assumption). */
   mpointValue: number;
+  /** 기준유가 (KRW per liter) assumed for Hi-Point's 주유 60P/ℓ accrual. */
+  fuelPrice: number;
   cards: string[];
 }
 
@@ -69,6 +71,7 @@ export function defaultSettings(now: Date = new Date()): PatternSettings {
     fxRate: 1350,
     mileValue: 15,
     mpointValue: 1,
+    fuelPrice: 1700,
     cards: [...DEFAULT_CARDS],
   };
 }
@@ -397,6 +400,10 @@ export function normalizePattern(
         s.mpointValue !== undefined && Number(s.mpointValue) >= 0
           ? Number(s.mpointValue)
           : fallback.settings.mpointValue,
+      fuelPrice:
+        s.fuelPrice !== undefined && Number(s.fuelPrice) > 0
+          ? Number(s.fuelPrice)
+          : fallback.settings.fuelPrice,
       cards: cards.length ? cards : fallback.settings.cards,
     },
   };

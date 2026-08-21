@@ -534,6 +534,10 @@ tbody tr:last-child td {
   color: var(--warn);
   background: var(--warn-soft);
 }
+.badge.discontinued {
+  color: var(--negative, #b91c1c);
+  background: var(--negative-soft, #fee2e2);
+}
 .chip {
   height: 32px;
   padding: 0 0.85rem;
