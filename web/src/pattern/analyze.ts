@@ -276,6 +276,7 @@ export const REASON_LABELS: Record<string, string> = {
   /** UI refinement of pool_exhausted: the pool had zero capacity that month. */
   pool_capacity_zero: "전월 실적 미달 (한도 0)",
   period_cap_exhausted: "월 한도",
+  spend_cap_exhausted: "결제금액 한도 소진",
   spend_requirement_not_met: "전월 실적 미달",
 };
 
