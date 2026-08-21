@@ -3,8 +3,10 @@ import { describe, expect, it } from "vitest";
 import { PRESETS, TEMPLATES } from "./catalog";
 import {
   addItem,
+  decodePatternParam,
   defaultPattern,
   defaultSettings,
+  encodePatternParam,
   itemLabel,
   itemToDemand,
   monthlyTotalKrw,
@@ -23,6 +25,43 @@ import {
 const NOW = new Date(2026, 7, 18); // 2026-08-18
 
 const money = (m: unknown) => Object.entries(m as Record<string, number>)[0]!;
+
+describe("share links", () => {
+  it("round-trips a pattern through the URL parameter", () => {
+    const p = defaultPattern(NOW);
+    const encoded = encodePatternParam(p);
+    expect(encoded).toMatch(/^[A-Za-z0-9_-]+$/); // URL-safe, no padding
+    expect(decodePatternParam(encoded)).toEqual(p);
+  });
+  it("rejects malformed parameters instead of throwing", () => {
+    expect(decodePatternParam("not-base64!!!")).toBeNull();
+    expect(decodePatternParam(btoa("[1,2,3"))).toBeNull();
+    expect(decodePatternParam("")).toBeNull();
+  });
+  it("normalizes decoded patterns (unknown kinds dropped, settings clamped)", () => {
+    const p = defaultPattern(NOW);
+    const tampered = {
+      ...p,
+      items: [
+        ...p.items,
+        {
+          id: "x",
+          kind: "no-such-kind",
+          amount: 1,
+          count: 1,
+          toggles: {},
+          enabled: true,
+        },
+      ],
+      settings: { ...p.settings, months: 999 },
+    };
+    const decoded = decodePatternParam(encodePatternParam(tampered));
+    expect(decoded?.items.map((i) => i.kind)).toEqual(
+      p.items.map((i) => i.kind),
+    );
+    expect(decoded?.settings.months).toBe(36);
+  });
+});
 
 describe("pattern → scenario", () => {
   const p = defaultPattern(NOW);

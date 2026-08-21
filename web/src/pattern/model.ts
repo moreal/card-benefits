@@ -282,6 +282,30 @@ export function patternCardRefs(p: Pattern): CardRef[] {
   });
 }
 
+// ── share links ────────────────────────────────────────────────────────
+
+/** URL-safe base64 of the pattern JSON, for share links (#/pattern?p=…). */
+export function encodePatternParam(p: Pattern): string {
+  const bytes = new TextEncoder().encode(JSON.stringify(p));
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+/** Decodes a share-link parameter; null on any malformed input. */
+export function decodePatternParam(s: string): Pattern | null {
+  try {
+    const b64 = s.replace(/-/g, "+").replace(/_/g, "/");
+    const bin = atob(b64);
+    const bytes = Uint8Array.from(bin, (c) => c.charCodeAt(0));
+    const parsed: unknown = JSON.parse(new TextDecoder().decode(bytes));
+    if (!parsed || typeof parsed !== "object") return null;
+    return normalizePattern(parsed);
+  } catch {
+    return null;
+  }
+}
+
 // ── pure state transitions (used by the controller) ────────────────────
 
 export function updateItem(

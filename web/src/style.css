@@ -1235,7 +1235,29 @@ svg text {
   display: flex;
   justify-content: space-between;
   align-items: baseline;
+  gap: 0.6rem;
   margin-top: 1.25rem;
+}
+.pitems-head .total {
+  margin-left: auto;
+}
+.share-btn {
+  height: 26px;
+  padding: 0 0.7rem;
+  border-radius: var(--r-pill);
+  font-size: 0.78rem;
+  font-weight: var(--w-medium);
+  color: var(--fg-2);
+  background: var(--surface);
+  box-shadow: 0 0 0 var(--hairline) var(--border-strong);
+  cursor: pointer;
+  transition:
+    background 120ms ease,
+    color 120ms ease;
+}
+.share-btn:hover {
+  color: var(--fg);
+  background: var(--surface-3);
 }
 .pitems-head h3 {
   margin: 0;

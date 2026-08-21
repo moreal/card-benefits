@@ -17,6 +17,8 @@ import {
 
 import { PRESETS, type Toggle } from "~/pattern/catalog";
 import {
+  decodePatternParam,
+  encodePatternParam,
   newItem,
   normalizePattern,
   type Pattern,
@@ -29,7 +31,31 @@ import type { CardRef, Scenario } from "~/types";
 
 const KEY = "card-benefits.pattern.v1";
 
+/** Pattern carried in a share link (#/pattern?p=…), if the URL has one. */
+function patternFromUrl(): Pattern | null {
+  try {
+    const hash = window.location.hash;
+    const q = hash.indexOf("?");
+    if (q === -1) return null;
+    const params = new URLSearchParams(hash.slice(q + 1));
+    const raw = params.get("p");
+    if (!raw) return null;
+    const p = decodePatternParam(raw);
+    if (!p) return null;
+    // consume the link: subsequent edits are this device's own state again
+    params.delete("p");
+    const rest = params.toString();
+    const cleaned = hash.slice(0, q) + (rest ? `?${rest}` : "");
+    window.history.replaceState(null, "", cleaned || "#/pattern");
+    return p;
+  } catch {
+    return null;
+  }
+}
+
 export function loadPattern(): Pattern {
+  const shared = patternFromUrl();
+  if (shared) return shared;
   try {
     const raw = localStorage.getItem(KEY);
     if (raw) return normalizePattern(JSON.parse(raw));
@@ -37,6 +63,12 @@ export function loadPattern(): Pattern {
     /* ignore */
   }
   return normalizePattern(null);
+}
+
+/** The share URL for the current pattern. */
+export function shareUrl(p: Pattern): string {
+  const base = window.location.href.split("#")[0];
+  return `${base}#/pattern?p=${encodePatternParam(p)}`;
 }
 
 export function savePattern(p: Pattern): void {

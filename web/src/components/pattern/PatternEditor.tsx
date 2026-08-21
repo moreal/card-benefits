@@ -1,11 +1,11 @@
-import { createSignal, For, Show } from "solid-js";
+import { createSignal, For, Show, snapshot } from "solid-js";
 
 import { PatternItemRow } from "~/components/pattern/PatternItemRow";
 import { SettingsPanel } from "~/components/pattern/SettingsPanel";
 import { GROUPS, PRESETS, TEMPLATES } from "~/pattern/catalog";
 import { won } from "~/pattern/format";
 import { monthlyTotalKrw, templateOf } from "~/pattern/model";
-import { usePattern } from "~/state/pattern";
+import { shareUrl, usePattern } from "~/state/pattern";
 import type { CardSummary } from "~/types";
 
 /** Settings plus the grouped list of spend items and the "add item" control. */
@@ -14,6 +14,20 @@ export function PatternEditor(props: { cards: CardSummary[] }) {
   const [kindToAdd, setKindToAdd] = createSignal(
     TEMPLATES[0]?.kind ?? "living",
   );
+  const [copied, setCopied] = createSignal(false);
+  let copiedTimer: ReturnType<typeof setTimeout> | undefined;
+  const copyShare = async () => {
+    const url = shareUrl(snapshot(ps.pattern));
+    try {
+      await navigator.clipboard.writeText(url);
+    } catch {
+      // clipboard may be unavailable (permissions, http): fall back to prompt
+      window.prompt("이 링크를 복사하세요", url);
+    }
+    setCopied(true);
+    clearTimeout(copiedTimer);
+    copiedTimer = setTimeout(() => setCopied(false), 2000);
+  };
   const itemsIn = (group: string) =>
     ps.pattern.items.filter((i) => templateOf(i).group === group);
   const firstPreset = PRESETS[0];
@@ -25,6 +39,14 @@ export function PatternEditor(props: { cards: CardSummary[] }) {
           <span class="total num">
             월 합계 ≈ <b>{won(monthlyTotalKrw(ps.pattern))}</b>
           </span>
+          <button
+            type="button"
+            class="share-btn"
+            title="지금 패턴(항목·금액·조건)을 URL로 복사합니다 — 링크를 연 사람은 같은 계산을 그대로 봅니다"
+            onClick={() => void copyShare()}
+          >
+            {copied() ? "복사됨 ✓" : "패턴 공유"}
+          </button>
         </div>
         <Show
           when={ps.pattern.items.length > 0}
