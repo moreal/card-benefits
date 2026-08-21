@@ -87,10 +87,20 @@ export function benefitSummary(b: SurfaceBenefit): string {
     parts.push(
       `${PERIOD_KO[b.limits.per_period_reward.period] ?? b.limits.per_period_reward.period} 최대 ${formatMoney(b.limits.per_period_reward.max)}`,
     );
-  if (b.limits?.per_period_transaction_amount)
-    parts.push(
-      `${PERIOD_KO[b.limits.per_period_transaction_amount.period] ?? b.limits.per_period_transaction_amount.period} 결제금액 ${formatMoney(b.limits.per_period_transaction_amount.max)}까지`,
-    );
+  const sc = b.limits?.per_period_transaction_amount;
+  for (const cap of Array.isArray(sc) ? sc : sc ? [sc] : []) {
+    const m = cap.max;
+    let capStr: string;
+    if (m && typeof m === "object" && "tiered" in m) {
+      const t = m as { tiered: { tiers: { value: unknown }[] } };
+      capStr = `실적 구간별 ${t.tiered.tiers.map((x) => moneyLike(x.value)).join(" → ")}`;
+    } else if (m && typeof m === "object" && "unresolved" in m) {
+      capStr = "미확정 (가정 필요)";
+    } else {
+      capStr = moneyLike(m);
+    }
+    parts.push(`${PERIOD_KO[cap.period] ?? cap.period} 결제금액 ${capStr}까지`);
+  }
   const et = b.limits?.eligible_transactions;
   const counts = (Array.isArray(et) ? et : et ? [et] : []).map((e) => {
     const n =

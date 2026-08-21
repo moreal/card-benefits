@@ -47,6 +47,11 @@ export interface EligibleTransactions {
   selection: string | { unresolved: unknown };
 }
 
+export interface SpendCapLimit {
+  period: string;
+  max: unknown;
+}
+
 export interface SurfaceBenefit {
   id: string;
   display_name: string | null;
@@ -55,8 +60,9 @@ export interface SurfaceBenefit {
   limits: {
     per_transaction_reward: Money | null;
     per_period_reward: { period: string; max: Money } | null;
-    /** 결제금액 기준 한도 (decision 0024) — omitted for pre-0024 specs. */
-    per_period_transaction_amount?: { period: string; max: Money } | null;
+    /** 결제금액 기준 한도 (decisions 0024/0026): one cap or a list, and the
+     * max is a fixed Money or {tiered: {metric, tiers}}. Omitted pre-0024. */
+    per_period_transaction_amount?: SpendCapLimit | SpendCapLimit[] | null;
     /** One limit or several (e.g. 일 1회 + 월 5회); counts may be tiered objects. */
     eligible_transactions: EligibleTransactions | EligibleTransactions[] | null;
   } | null;
