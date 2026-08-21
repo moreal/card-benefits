@@ -5,6 +5,7 @@ import type {
   CardVersionSummary,
   ComparisonResult,
   OptimizationResult,
+  PortfolioResult,
   Range2DResult,
   RangeResult,
   Scenario,
@@ -68,6 +69,12 @@ export const api = {
       plan_overrides: planOverrides,
       mode: "exploratory",
     }).then((r) => r.comparison),
+  portfolio: (cards: CardRef[], scenario: Scenario) =>
+    post<{ portfolio: PortfolioResult }>("/portfolio", {
+      cards,
+      scenario,
+      mode: "exploratory",
+    }).then((r) => r.portfolio),
   optimize: (cards: CardRef[], scenario: Scenario) =>
     post<{ optimization: OptimizationResult }>("/optimize", {
       cards,

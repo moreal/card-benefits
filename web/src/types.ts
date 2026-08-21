@@ -329,3 +329,21 @@ export interface CardVersionSummary {
   effective_until: string | null;
   source_snapshot_ids: string[];
 }
+
+// ── /portfolio ─────────────────────────────────────────────────────────
+
+export interface PortfolioOptionResult {
+  cards: { card_id: string; net_value: Money }[];
+  assignment: { demand: string; card_id: string }[];
+  net_value: Money;
+  exhaustive: boolean;
+}
+
+export interface PortfolioResult {
+  best: PortfolioOptionResult;
+  runners_up: PortfolioOptionResult[];
+  single_best: PortfolioOptionResult;
+  improvement: Money;
+  pairs_evaluated: number;
+  evaluations: number;
+}

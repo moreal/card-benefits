@@ -131,6 +131,22 @@ spec = do
         case KM.lookup "optimization" o of
           Just (Object opt) -> KM.lookup "improvement" opt `shouldBe` Just (Object (KM.fromList [("KRW", Number 36000)]))
           other -> expectationFailure (show other)
+    it "finds a two-card portfolio with a per-demand routing" $ do
+      r <- postJson "/portfolio" "{\"cards\":[\"shinhan-happy\",\"shinhan-simple-plan\"],\"scenario_id\":\"motivating-ai-household\",\"exhaustive_limit\":12}"
+      liftIO $ do
+        let Just (Object o) = decode (simpleBody r)
+        KM.lookup "status" o `shouldBe` Just (String "portfolio")
+        case KM.lookup "portfolio" o of
+          Just (Object p) -> do
+            case KM.lookup "best" p of
+              Just (Object b) -> do
+                KM.lookup "exhaustive" b `shouldBe` Just (Bool True)
+                case KM.lookup "assignment" b of
+                  Just (Array _) -> pure ()
+                  other -> expectationFailure (show other)
+              other -> expectationFailure (show other)
+            KM.lookup "pairs_evaluated" p `shouldBe` Just (Number 1)
+          other -> expectationFailure (show other)
     it "analyzes a 1D break-even range on a catalog scenario" $ do
       r <- postJson "/analyze/range" "{\"cards\":[\"shinhan-happy\",\"shinhan-simple-plan\"],\"scenario_id\":\"motivating-ai-household\",\"x\":{\"demand\":\"living\",\"from\":{\"KRW\":0},\"to\":{\"KRW\":400000}},\"options\":{\"resolution\":{\"KRW\":10000}}}"
       liftIO $ do

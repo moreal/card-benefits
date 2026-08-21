@@ -1908,3 +1908,70 @@ svg text {
     }
   }
 }
+
+/* Two-card portfolio */
+.portfolio {
+  margin-top: 1.4rem;
+  padding-top: 1rem;
+  border-top: var(--hairline) solid var(--border);
+}
+.portfolio-lede {
+  margin: 0.2rem 0 0.6rem;
+}
+.portfolio-run {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  flex-wrap: wrap;
+}
+.portfolio-run .stale-note {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+.portfolio-result {
+  margin-top: 0.8rem;
+  transition: opacity var(--dur-fast) ease;
+}
+.portfolio-result.stale {
+  opacity: 0.55;
+}
+.portfolio-verdict {
+  margin: 0 0 0.6rem;
+}
+.portfolio-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  white-space: nowrap;
+}
+.portfolio-split {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.6rem;
+}
+.portfolio-card {
+  border: var(--hairline) solid var(--border);
+  border-radius: 8px;
+  padding: 0.6rem 0.75rem;
+}
+.portfolio-card-head {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin-bottom: 0.35rem;
+}
+.portfolio-card-head .num {
+  margin-left: auto;
+  color: var(--fg-2);
+}
+.portfolio-items {
+  margin: 0;
+  padding-left: 1.1rem;
+}
+.portfolio-items li {
+  margin: 0.12rem 0;
+}
+.portfolio-note {
+  margin-top: 0.6rem;
+  font-size: 0.85rem;
+}

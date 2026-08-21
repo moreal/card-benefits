@@ -26,6 +26,7 @@ import CardEngine.Eval.Environment (EvalEnvironment, defaultEnvironment)
 import CardEngine.Eval.Evaluate (evaluate, evaluateVerified)
 import CardEngine.Eval.Result (EvalMeta (..), Evaluation (..))
 import CardEngine.Optimize (OptimizationEnvironment (..), OptimizationResult (..), defaultOptimizationEnvironment, optimize)
+import CardEngine.Portfolio (PortfolioEnvironment (..), PortfolioResult (..), defaultPortfolioEnvironment, portfolio)
 import CardEngine.Provenance.Verify (ProvenanceIssue (..))
 import CardEngine.Scenario.Generate (DemandChoice (..), Plan (..), baselinePlan, generateLedger, scenarioEnvironment, validateScenario)
 import CardEngine.Scenario.Types (Scenario (..))
@@ -177,6 +178,28 @@ instance FromJSON OptimizeRequest where
       <*> o .:? "verified_only" .!= True
       <*> o .:? "max_plans"
 
+-- | @POST /portfolio@ body: candidate cards (ids or inline specs), a
+-- scenario (inline or by id), and search bounds. Finds the best two-card
+-- pair with a per-demand routing (decision 0023).
+data PortfolioRequest = PortfolioRequest
+  { pqCards :: [CardRef]
+  , pqScenario :: Maybe Scenario
+  , pqScenarioId :: Maybe Text
+  , pqMode :: ComparisonMode
+  , pqTopSingles :: Maybe Int
+  , pqExhaustiveLimit :: Maybe Int
+  }
+
+instance FromJSON PortfolioRequest where
+  parseJSON = withObject "PortfolioRequest" $ \o ->
+    PortfolioRequest
+      <$> o .: "cards"
+      <*> o .:? "scenario"
+      <*> o .:? "scenario_id"
+      <*> o .:? "mode" .!= CompareExploratory
+      <*> o .:? "top_singles"
+      <*> o .:? "exhaustive_limit"
+
 -- | @POST /analyze/range@ body: cards, a scenario (inline or by id), the
 -- x parameter, an optional y parameter (2D), and options.
 data RangeRequest = RangeRequest
@@ -232,6 +255,7 @@ route catalog scenarios store method path body
   | path == ["evaluate"] = onlyPost evaluateHandler
   | path == ["compare"] = onlyPost compareHandler
   | path == ["optimize"] = onlyPost optimizeHandler
+  | path == ["portfolio"] = onlyPost portfolioHandler
   | path == ["analyze", "range"] = onlyPost rangeHandler
   | path == ["scenarios"] = onlyGet (pure (json status200 (object ["scenarios" .= [scenarioSummary sid p s | (sid, (p, s)) <- Map.toList (scenarioEntries scenarios)], "engine" .= versionInfo])))
   | ["scenarios", sid] <- path =
@@ -435,6 +459,36 @@ route catalog scenarios store method path body
                       ( object
                           [ "status" .= ("optimized" :: Text)
                           , "optimization" .= result
+                          , "card_program_versions" .= [object ["card_id" .= cpCardId p, "version" .= cpVersion p] | p <- programs]
+                          , "engine" .= versionInfo
+                          ]
+                      )
+
+    portfolioHandler = case eitherDecode' body of
+      Left err -> pure (badRequest err)
+      Right pq -> case traverse resolveRef (pqCards pq) of
+        Left errs -> pure (compileFailure errs)
+        Right programs -> case scenarioFor (pqScenario pq) (pqScenarioId pq) of
+          Left msg -> pure (json status422 (object ["status" .= ("failed" :: Text), "error" .= object ["code" .= ("invalid_scenario" :: Text), "message" .= msg], "engine" .= versionInfo]))
+          Right s ->
+            let penv =
+                  defaultPortfolioEnvironment
+                    { pfMode = pqMode pq
+                    , pfTopSingles = maybe (pfTopSingles defaultPortfolioEnvironment) id (pqTopSingles pq)
+                    , pfExhaustiveLimit = maybe (pfExhaustiveLimit defaultPortfolioEnvironment) id (pqExhaustiveLimit pq)
+                    }
+             in case portfolio penv programs s of
+                  Left pErr -> pure (json status422 (object ["status" .= ("failed" :: Text), "error" .= pErr, "engine" .= versionInfo]))
+                  Right result ->
+                    recorded
+                      store
+                      "portfolio"
+                      programs
+                      (object ["scenario_id" .= pqScenarioId pq, "mode" .= pqMode pq, "top_singles" .= pqTopSingles pq])
+                      (object ["improvement" .= prImprovement result, "pairs_evaluated" .= prPairsEvaluated result, "evaluations" .= prEvaluations result])
+                      ( object
+                          [ "status" .= ("portfolio" :: Text)
+                          , "portfolio" .= result
                           , "card_program_versions" .= [object ["card_id" .= cpCardId p, "version" .= cpVersion p] | p <- programs]
                           , "engine" .= versionInfo
                           ]

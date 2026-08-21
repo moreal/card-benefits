@@ -18,6 +18,11 @@ import {
 import { api } from "~/api";
 import { ErrorPanel } from "~/components/common/ErrorPanel";
 import { PatternEditor } from "~/components/pattern/PatternEditor";
+import {
+  Portfolio,
+  type PortfolioSnapshot,
+  type PortfolioState,
+} from "~/components/pattern/Portfolio";
 import { PresetChips } from "~/components/pattern/PresetChips";
 import {
   type PatternResults,
@@ -220,6 +225,76 @@ export function PatternPage() {
     }
   };
 
+  // The two-card portfolio search is an explicit action (it evaluates many
+  // partial patterns server-side). Results carry the pattern signature they
+  // were computed from; later edits mark them stale, a whole-pattern
+  // replacement clears them.
+  const [portfolioState, setPortfolioState] = createSignal<PortfolioState>({
+    status: "idle",
+  });
+  const portfolioSignature = (p: Pattern) =>
+    JSON.stringify({ items: p.items, settings: p.settings });
+  createEffect(
+    () => ({ gen: ps.generation(), pattern: deep(ps.pattern) }),
+    (v, prev) => {
+      if (!prev) return;
+      setPortfolioState((s) => {
+        if (s.status === "idle" || s.status === "busy" || s.status === "error")
+          return v.gen !== prev.gen && s.status !== "busy"
+            ? { status: "idle" }
+            : s;
+        if (v.gen !== prev.gen) return { status: "idle" };
+        const fresh = portfolioSignature(v.pattern) === s.snapshot.signature;
+        if (fresh)
+          return s.status === "done"
+            ? s
+            : { status: "done", snapshot: s.snapshot };
+        return s.status === "stale"
+          ? s
+          : { status: "stale", snapshot: s.snapshot };
+      });
+    },
+    { defer: true },
+  );
+  const runPortfolio = async () => {
+    const current = ((): PortfolioSnapshot | null => {
+      const s = portfolioState();
+      if (s.status === "done" || s.status === "stale") return s.snapshot;
+      if (s.status === "busy" || s.status === "error") return s.previous;
+      return null;
+    })();
+    const gen0 = ps.generation();
+    const sig0 = portfolioSignature(snapshot(ps.pattern));
+    setPortfolioState({ status: "busy", previous: current });
+    try {
+      const result = await api.portfolio(ps.cardRefs(), ps.scenario());
+      if (ps.generation() !== gen0) {
+        setPortfolioState({ status: "idle" });
+        return;
+      }
+      const snap: PortfolioSnapshot = {
+        result,
+        months: ps.pattern.settings.months,
+        signature: sig0,
+      };
+      setPortfolioState(
+        portfolioSignature(snapshot(ps.pattern)) === sig0
+          ? { status: "done", snapshot: snap }
+          : { status: "stale", snapshot: snap },
+      );
+    } catch {
+      if (ps.generation() !== gen0) {
+        setPortfolioState({ status: "idle" });
+        return;
+      }
+      setPortfolioState({
+        status: "error",
+        message: "조합 탐색을 실행하지 못했습니다. 잠시 후 다시 시도해 주세요.",
+        previous: current,
+      });
+    }
+  };
+
   const sendToScenarioEditor = () => {
     const s = ps.scenario();
     const refs = ps.cardRefs();
@@ -274,6 +349,10 @@ export function PatternPage() {
                   sensitivity={sensitivity()}
                   onRunSensitivity={(id) => void runSensitivity(id)}
                   onSendToScenario={sendToScenarioEditor}
+                />
+                <Portfolio
+                  state={portfolioState()}
+                  onRun={() => void runPortfolio()}
                 />
               </Loading>
             </Errored>
