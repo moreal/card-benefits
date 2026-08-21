@@ -23,6 +23,7 @@ module CardEngine.Surface.Types
   , Accrual (..)
   , SurfacePoints (..)
   , SurfaceLimits (..)
+  , SurfaceSpendCap (..)
   , SurfacePeriodCap (..)
   , SurfaceCountLimit (..)
   , SurfaceCountSpec (..)
@@ -464,18 +465,24 @@ data SurfaceReward
   = RewardPercentageOff Rate
   | -- | Percentage that depends on the transaction amount bracket.
     RewardPercentageOffByAmount [SurfaceRateTier]
+  | -- | Percentage that depends on a spend metric bracket (전월실적 구간별
+    -- 할인율, decision 0024). Tier bounds are metric-space amounts.
+    RewardPercentageOffByMetric MetricId [SurfaceRateTier]
   | RewardFixedDiscount Money
   | RewardFixedCashback Money
   | -- | Points at a rate of the billed amount (0.5% 마이신한포인트).
     RewardPointsRate PointsId Rate
   | RewardPointsRateByAmount PointsId [SurfaceRateTier]
+  | -- | Points rate that depends on a spend metric bracket (전월실적 구간별
+    -- 적립률, decision 0024).
+    RewardPointsRateByMetric PointsId MetricId [SurfaceRateTier]
   | -- | A fixed number of points per rewarded transaction.
     RewardFixedPoints PointsId Integer
   | RewardPointsPerUnit SurfacePointsPerUnit
   deriving stock (Eq, Show)
 
 rewardKeys :: [KM.Key]
-rewardKeys = ["percentage_off", "percentage_off_by_amount", "fixed_discount", "fixed_cashback", "points_rate", "points_rate_by_amount", "fixed_points", "points_per_unit"]
+rewardKeys = ["percentage_off", "percentage_off_by_amount", "percentage_off_by_metric", "fixed_discount", "fixed_cashback", "points_rate", "points_rate_by_amount", "points_rate_by_metric", "fixed_points", "points_per_unit"]
 
 -- | Exactly one reward kind. (Rounding is a sibling key handled by the
 -- benefit parser, so an assumption value can be just the reward.)
@@ -485,6 +492,9 @@ instance FromJSON SurfaceReward where
     case kinds of
       ["percentage_off"] -> RewardPercentageOff <$> field ro "percentage_off"
       ["percentage_off_by_amount"] -> RewardPercentageOffByAmount <$> field ro "percentage_off_by_amount"
+      ["percentage_off_by_metric"] -> do
+        v <- field ro "percentage_off_by_metric"
+        flip (strictObject "percentage_off_by_metric" ["metric", "tiers"]) v $ \po -> RewardPercentageOffByMetric <$> field po "metric" <*> field po "tiers"
       ["fixed_discount"] -> RewardFixedDiscount <$> field ro "fixed_discount"
       ["fixed_cashback"] -> RewardFixedCashback <$> field ro "fixed_cashback"
       ["points_rate"] -> do
@@ -493,6 +503,9 @@ instance FromJSON SurfaceReward where
       ["points_rate_by_amount"] -> do
         v <- field ro "points_rate_by_amount"
         flip (strictObject "points_rate_by_amount" ["points", "tiers"]) v $ \po -> RewardPointsRateByAmount <$> field po "points" <*> field po "tiers"
+      ["points_rate_by_metric"] -> do
+        v <- field ro "points_rate_by_metric"
+        flip (strictObject "points_rate_by_metric" ["points", "metric", "tiers"]) v $ \po -> RewardPointsRateByMetric <$> field po "points" <*> field po "metric" <*> field po "tiers"
       ["fixed_points"] -> do
         v <- field ro "fixed_points"
         flip (strictObject "fixed_points" ["points", "amount"]) v $ \po -> RewardFixedPoints <$> field po "points" <*> field po "amount"
@@ -504,10 +517,12 @@ instance ToJSON SurfaceReward where
   toJSON = \case
     RewardPercentageOff rate -> object ["percentage_off" .= rate]
     RewardPercentageOffByAmount tiers -> object ["percentage_off_by_amount" .= tiers]
+    RewardPercentageOffByMetric mid tiers -> object ["percentage_off_by_metric" .= object ["metric" .= mid, "tiers" .= tiers]]
     RewardFixedDiscount m -> object ["fixed_discount" .= m]
     RewardFixedCashback m -> object ["fixed_cashback" .= m]
     RewardPointsRate pid rate -> object ["points_rate" .= object ["points" .= pid, "rate" .= rate]]
     RewardPointsRateByAmount pid tiers -> object ["points_rate_by_amount" .= object ["points" .= pid, "tiers" .= tiers]]
+    RewardPointsRateByMetric pid mid tiers -> object ["points_rate_by_metric" .= object ["points" .= pid, "metric" .= mid, "tiers" .= tiers]]
     RewardFixedPoints pid n -> object ["fixed_points" .= object ["points" .= pid, "amount" .= n]]
     RewardPointsPerUnit ppu -> object ["points_per_unit" .= ppu]
 
@@ -594,16 +609,33 @@ instance FromJSON SurfacePeriodCap where
 instance ToJSON SurfacePeriodCap where
   toJSON c = object ["period" .= spcPeriod c, "max" .= spcMax c]
 
+-- | Cap on the eligible transaction amount a rule rewards per period
+-- (결제금액 기준 월 10만원 한도, decision 0024). The crossing transaction is
+-- rewarded on the remaining eligible amount.
+data SurfaceSpendCap = SurfaceSpendCap
+  { sscPeriod :: Period
+  , sscMax :: Resolved Money
+  }
+  deriving stock (Eq, Show)
+
+instance FromJSON SurfaceSpendCap where
+  parseJSON = strictObject "per_period_transaction_amount" ["period", "max"] $ \o ->
+    SurfaceSpendCap <$> field o "period" <*> resolvedField o "max"
+
+instance ToJSON SurfaceSpendCap where
+  toJSON c = object ["period" .= sscPeriod c, "max" .= sscMax c]
+
 data SurfaceLimits = SurfaceLimits
   { slPerTransactionReward :: Maybe (Resolved Money)
   , slPerPeriodReward :: Maybe SurfacePeriodCap
+  , slPerPeriodTransactionAmount :: Maybe SurfaceSpendCap
   , slEligibleTransactions :: [SurfaceCountLimit]
   -- ^ One or several count limits (e.g. "일 1회, 월 5회"): a single object or a list.
   }
   deriving stock (Eq, Show)
 
 instance FromJSON SurfaceLimits where
-  parseJSON = strictObject "limits" ["per_transaction_reward", "per_period_reward", "eligible_transactions"] $ \o -> do
+  parseJSON = strictObject "limits" ["per_transaction_reward", "per_period_reward", "per_period_transaction_amount", "eligible_transactions"] $ \o -> do
     et <- optField o "eligible_transactions"
     limits <- case et of
       Nothing -> pure []
@@ -613,17 +645,20 @@ instance FromJSON SurfaceLimits where
     SurfaceLimits
       <$> optResolvedField o "per_transaction_reward"
       <*> optField o "per_period_reward"
+      <*> optField o "per_period_transaction_amount"
       <*> pure limits
 
 instance ToJSON SurfaceLimits where
   toJSON l =
-    object
+    object $
       [ "per_transaction_reward" .= slPerTransactionReward l
       , "per_period_reward" .= slPerPeriodReward l
       , "eligible_transactions" .= case slEligibleTransactions l of
           [single] -> toJSON single
           many -> toJSON many
       ]
+        -- only when present, so pre-0024 specs keep their canonical hash
+        <> maybe [] (\c -> ["per_period_transaction_amount" .= c]) (slPerPeriodTransactionAmount l)
 
 -- | Gate on a spend metric (e.g. previous-month spend >= 300,000).
 data SurfaceRequirement = RequireMetricAtLeast MetricId (Resolved Money)

@@ -167,7 +167,11 @@ data PeriodState = PeriodState
   -- ^ Granted reward per rule and local day, for calendar_day period caps
   -- (decision 0022).
   , psRuleBase :: Map RuleId Integer
-  -- ^ Running eligible base amount per rule (for period-total point accrual).
+  -- ^ Running eligible base amount per rule (period-total point accrual and
+  -- calendar_month spend caps, decision 0024). Under a spend cap the
+  -- crossing transaction adds only its eligible (clamped) part.
+  , psRuleDayBase :: Map (RuleId, Day) Integer
+  -- ^ Running eligible base per rule and local day (calendar_day spend caps).
   , psCandidates :: Map RuleId [(Transaction, Day)]
   -- ^ Matched, gate-passing transactions of deferred rules, in chronological
   -- order, awaiting month-end settlement (decision 0021).
@@ -222,6 +226,7 @@ openPeriod ctx month = do
       , psRuleTotal = Map.empty
       , psRuleDayTotal = Map.empty
       , psRuleBase = Map.empty
+      , psRuleDayBase = Map.empty
       , psCandidates = Map.empty
       , psPointsEarned = Map.empty
       , psGross = 0
@@ -380,31 +385,40 @@ transactionDay :: CoreProgram -> Transaction -> Day
 transactionDay p t = maybe (localDayOf (cpTimezone p) (txOccurredAt t)) (localDayOf (cpTimezone p)) (dateFor (cpDateBasis p) t)
 
 -- | Raw reward of one transaction before any cap. @baseBefore@ is the
--- rule's running eligible base (only period_total accrual reads it).
-rawRewardOf :: BenefitRule -> Integer -> Transaction -> Integer
-rawRewardOf rule baseBefore t = case brReward rule of
-  PercentageOff r -> moneyMinorUnits (applyRate (brRounding rule) r (txBilledAmount t))
-  PercentageOffByAmount tiers -> moneyMinorUnits (applyRate (brRounding rule) (rateForAmount tiers (txBilledAmount t)) (txBilledAmount t))
+-- rule's running eligible base (period_total accrual reads it). @effBase@
+-- is the amount actually rewarded: the billed amount, clamped to a spend
+-- cap's remaining eligible amount (decision 0024). Rate tiers keyed on the
+-- transaction amount still select by the FULL billed amount; by-metric
+-- tiers select by the period's metric value.
+rawRewardOf :: Map MetricId Money -> BenefitRule -> Integer -> Transaction -> Integer -> Integer
+rawRewardOf metrics rule baseBefore t effBase = case brReward rule of
+  PercentageOff r -> onEff r
+  PercentageOffByAmount tiers -> onEff (rateForAmount tiers (txBilledAmount t))
+  PercentageOffByMetric mid tiers -> onEff (metricRate mid tiers)
   FixedDiscount m -> moneyMinorUnits m
   FixedCashback m -> moneyMinorUnits m
-  PointsRate _ r -> moneyMinorUnits (applyRate (brRounding rule) r (txBilledAmount t))
-  PointsRateByAmount _ tiers -> moneyMinorUnits (applyRate (brRounding rule) (rateForAmount tiers (txBilledAmount t)) (txBilledAmount t))
+  PointsRate _ r -> onEff r
+  PointsRateByAmount _ tiers -> onEff (rateForAmount tiers (txBilledAmount t))
+  PointsRateByMetric _ mid tiers -> onEff (metricRate mid tiers)
   FixedPoints _ n -> n
   PointsPerUnitReward ppu -> case ppuAccrual ppu of
-    PerTransaction -> unitPoints ppu base
+    PerTransaction -> unitPoints ppu effBase
     -- accrue on the period's running total: what the total earns now minus what it earned before
-    PeriodTotal -> unitPoints ppu (baseBefore + base) - unitPoints ppu baseBefore
+    PeriodTotal -> unitPoints ppu (baseBefore + effBase) - unitPoints ppu baseBefore
   where
-    base = moneyMinorUnits (txBilledAmount t)
+    effMoney = Money (moneyCurrency (txBilledAmount t)) effBase
+    onEff r = moneyMinorUnits (applyRate (brRounding rule) r effMoney)
+    metricRate mid tiers = maybe (Rate 0) (rateForAmount tiers) (Map.lookup mid metrics)
     unitPoints ppu amount = roundRational (ppuRounding ppu) (fromInteger amount / fromInteger (moneyMinorUnits (ppuUnit ppu))) * ppuPointsPerUnit ppu
 
 -- | Reward after the per-transaction cap, used to rank candidates under
--- highest_reward. period_total accrual is refused at compile time for that
--- policy, so ranking with a zero running base is exact.
-rankingReward :: BenefitRule -> Transaction -> Integer
-rankingReward rule t =
+-- highest_reward. period_total accrual and spend caps are refused at
+-- compile time for that policy, so ranking with a zero running base and
+-- the full billed amount is exact.
+rankingReward :: Map MetricId Money -> BenefitRule -> Transaction -> Integer
+rankingReward metrics rule t =
   let base = moneyMinorUnits (txBilledAmount t)
-      raw0 = rawRewardOf rule 0 t
+      raw0 = rawRewardOf metrics rule 0 t base
       raw = case rewardKind (brReward rule) of
         PointsKind _ -> max 0 raw0
         _ -> max 0 (min raw0 base)
@@ -431,7 +445,15 @@ attemptReward p t txDay ps rule =
           rc = rewardCurrency cur (brReward rule)
           kind = rewardKind (brReward rule)
           baseBefore = Map.findWithDefault 0 (brId rule) (psRuleBase ps)
-          raw0 = rawRewardOf rule baseBefore t
+          -- spend cap (decision 0024): the rule only rewards the remaining
+          -- eligible transaction amount of its period
+          spendUsed sc = case pcPeriod sc of
+            CalendarMonth -> baseBefore
+            CalendarDay -> Map.findWithDefault 0 (brId rule, txDay) (psRuleDayBase ps)
+          spendRemaining = fmap (\sc -> max 0 (moneyMinorUnits (pcMax sc) - spendUsed sc)) (brSpendCap rule)
+          spendExhausted = maybe False (<= 0) spendRemaining
+          effBase = maybe base (min base) spendRemaining
+          raw0 = rawRewardOf (Map.map mtValue (psMetrics ps)) rule baseBefore t effBase
           -- a money reward never exceeds the billed amount (documented engine rule); points may
           raw = case kind of
             PointsKind _ -> max 0 raw0
@@ -465,6 +487,8 @@ attemptReward p t txDay ps rule =
               , rdPool = brPool rule
               , rdPoolRemainingBefore = Money rc <$> poolRemaining
               , rdPoolConsumed = fmap (const (Money rc final)) (brPool rule)
+              , rdSpendCapRemainingBefore = Money cur <$> spendRemaining
+              , rdEligibleBase = fmap (const (Money cur effBase)) spendRemaining
               , rdFinalReward = Money rc final
               , rdSelection = selection
               , rdSelections = selections
@@ -472,7 +496,7 @@ attemptReward p t txDay ps rule =
           valuedFinal = case kind of
             PointsKind pid -> final * pointValue p pid
             _ -> final
-          psWithBase = ps{psRuleBase = Map.insertWith (+) (brId rule) base (psRuleBase ps)}
+          psWithBase = ps{psRuleBase = Map.insertWith (+) (brId rule) effBase (psRuleBase ps), psRuleDayBase = Map.insertWith (+) (brId rule, txDay) effBase (psRuleDayBase ps)}
        in if final > 0
             then
               ( Rewarded detail
@@ -492,6 +516,7 @@ attemptReward p t txDay ps rule =
               )
             else
               let reason
+                    | spendExhausted = SpendCapExhausted
                     | raw == 0 = RawRewardZero
                     | afterPeriod == 0 && afterTx > 0 = PeriodCapExhausted
                     | otherwise = PoolExhausted
@@ -510,7 +535,7 @@ settleDeferred ctx ps0 st0 = foldl settleRule (ps0, st0) (settlementOrder p)
       let cands = Map.findWithDefault [] (brId rule) (psCandidates ps)
        in case [clSelection cl | cl <- brCountLimits rule, clSelection cl /= Chronological] of
             (HighestTransactionAmount : _) -> sortOn (negate . moneyMinorUnits . txBilledAmount . fst) cands
-            (HighestReward : _) -> sortOn (negate . rankingReward rule . fst) cands
+            (HighestReward : _) -> sortOn (negate . rankingReward (Map.map mtValue (psMetrics ps)) rule . fst) cands
             _ -> cands
     settleCandidate rule (ps, st) (t, day) =
       let txGrants = [rid | (rid, _, _) <- Map.findWithDefault [] (txId t) (esGrants st)]

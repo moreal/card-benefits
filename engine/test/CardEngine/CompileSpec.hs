@@ -191,6 +191,75 @@ spec = describe "CardEngine.Compile" $ do
                     ]
               )
       kinds r `shouldBe` [HighestRewardWithPeriodTotalAccrual (RuleId "b")]
+    it "rejects highest_reward with a spend cap (decision 0024)" $ do
+      let r =
+            compileLines
+              []
+              ( header
+                  <> benefit
+                    [ "reward: {percentage_off: 0.05}"
+                    , "limits:"
+                    , "  per_period_transaction_amount: {period: calendar_month, max: {KRW: 100000}}"
+                    , "  eligible_transactions: {period: calendar_month, max_count: 2, selection: highest_reward}"
+                    ]
+              )
+      kinds r `shouldBe` [HighestRewardWithSpendCap (RuleId "b")]
+    it "rejects a by-metric rate over an undeclared metric (decision 0024)" $ do
+      let r =
+            compileLines
+              []
+              ( header
+                  <> benefit
+                    [ "reward:"
+                    , "  percentage_off_by_metric:"
+                    , "    metric: ghost"
+                    , "    tiers:"
+                    , "      - {min_inclusive: {KRW: 0}, rate: 0.01}"
+                    ]
+              )
+      kinds r `shouldBe` [UnknownSpendMetric (MetricId "ghost")]
+      paths r `shouldBe` [SpecPath ["benefits", "b", "reward", "percentage_off_by_metric", "metric"]]
+    it "validates by-metric rate tiers like capacity tiers (decision 0024)" $ do
+      let r =
+            compileLines
+              []
+              ( header
+                  <> [ "spend_metrics:"
+                     , "  - id: prev"
+                     , "    window: previous_calendar_month"
+                     , "    domestic_date_basis: occurred_date"
+                     , "    overseas_date_basis: occurred_date"
+                     ]
+                  <> benefit
+                    [ "reward:"
+                    , "  percentage_off_by_metric:"
+                    , "    metric: prev"
+                    , "    tiers:"
+                    , "      - {min_inclusive: {KRW: 0}, max_exclusive: {KRW: 300000}, rate: 0.01}"
+                    , "      - {min_inclusive: {KRW: 500000}, rate: 0.02}"
+                    ]
+              )
+      kinds r `shouldBe` [InvalidTiers TiersGap]
+    it "applies an assumption to an unresolved spend-cap max (decision 0024)" $ do
+      let Just capV = decode "{\"KRW\": 100000}"
+          a = Assumption (SpecPath ["benefits", "b", "limits", "per_period_transaction_amount", "max"]) capV Nothing
+          r =
+            compileLines
+              [a]
+              ( header
+                  <> benefit
+                    [ "reward: {percentage_off: 0.05}"
+                    , "limits:"
+                    , "  per_period_transaction_amount:"
+                    , "    period: calendar_month"
+                    , "    max:"
+                    , "      unresolved:"
+                    , "        reason: \"the page does not state the cap\""
+                    ]
+              )
+      case r of
+        Left errs -> expectationFailure (show errs)
+        Right p -> map brSpendCap (cpRules p) `shouldBe` [Just (PeriodCap CalendarMonth (krw 100000))]
     it "does not require a date basis for rules without ordering" $ do
       let noBasis = ["dsl_version: 1", "card: {id: t, display_name: T}"]
           Right p = compileLines [] (noBasis <> benefit ["reward: {percentage_off: 0.05}"])

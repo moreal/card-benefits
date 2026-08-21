@@ -87,6 +87,7 @@ test-suite spec
     CardEngine.Eval.PointsSpec
     CardEngine.Eval.PropertiesSpec
     CardEngine.Eval.StatefulSpec
+    CardEngine.Eval.TieredRateSpec
     CardEngine.GoldenSpec
     CardEngine.OptimizeSpec
     CardEngine.PortfolioSpec

@@ -86,6 +86,14 @@ validateSurface c =
             <> [mkError (p /. "exclusive_with") (UnknownRuleReference r) | r <- sbExclusiveWith b, not (Set.member r ruleIds)]
             <> [mkError (p /. "exclusive_with") (ExclusiveWithSelf (sbId b)) | sbId b `elem` sbExclusiveWith b]
             <> [mkError (p /. "requires" /. "metric_at_least" /. "metric") (UnknownSpendMetric m) | Just (RequireMetricAtLeast m _) <- [sbRequires b], not (Set.member m metricIds)]
+            <> [ mkError (p /. "reward" /. key /. "metric") (UnknownSpendMetric m)
+               | Resolved r <- [sbReward b]
+               , (key, m) <- case r of
+                   RewardPercentageOffByMetric mid _ -> [("percentage_off_by_metric", mid)]
+                   RewardPointsRateByMetric _ mid _ -> [("points_rate_by_metric", mid)]
+                   _ -> []
+               , not (Set.member m metricIds)
+               ]
             <> [ mkError (p /. "limits" /. "eligible_transactions" /. "max_count" /. "tiered" /. "metric") (UnknownSpendMetric m)
                | cl <- maybe [] slEligibleTransactions (sbLimits b)
                , Resolved (CountTiered m _) <- [sclMaxCount cl]
@@ -160,6 +168,7 @@ collectUnresolved c =
        in u (p /. "reward") (Just (sbReward b))
             <> u (p /. "limits" /. "per_transaction_reward") (slPerTransactionReward =<< lim)
             <> u (p /. "limits" /. "per_period_reward" /. "max") (spcMax <$> (slPerPeriodReward =<< lim))
+            <> u (p /. "limits" /. "per_period_transaction_amount" /. "max") (sscMax <$> (slPerPeriodTransactionAmount =<< lim))
             <> concat
               [ u (base /. "max_count") (Just (sclMaxCount cl))
                   <> u (base /. "selection") (sclSelection cl)

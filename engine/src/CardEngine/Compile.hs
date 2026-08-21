@@ -387,6 +387,7 @@ compileRule ctx card b =
         <$> (resolve ctx (p /. "reward") (sbReward b) `andThen` compileReward ctx (p /. "reward"))
         <*> (resolveMaybe ctx lp1 (slPerTransactionReward =<< lim) `andThen` checkCap lp1)
         <*> periodCap
+        <*> spendCap
         <*> countLimits
         <*> gate
     )
@@ -413,6 +414,16 @@ compileRule ctx card b =
         let path = p /. "limits" /. "per_period_reward" /. "max"
          in resolve ctx path (spcMax c) `andThen` \m ->
               checks (capCurrencyErrors path [m] <> negativeErrors path [m]) (pure (Just (PeriodCap (spcPeriod c) m)))
+
+    -- the cap is on transaction amounts, so it lives in the billing
+    -- currency regardless of what the rule pays in (decision 0024)
+    spendCap :: V (Maybe PeriodCap, Applied)
+    spendCap = case slPerPeriodTransactionAmount =<< lim of
+      Nothing -> pure (Nothing, [])
+      Just c ->
+        let path = p /. "limits" /. "per_period_transaction_amount" /. "max"
+         in resolve ctx path (sscMax c) `andThen` \m ->
+              checks (currencyErrors ctx path [m] <> negativeErrors path [m]) (pure (Just (PeriodCap (sscPeriod c) m)))
 
     countLimits :: V ([CountLimit], Applied)
     countLimits =
@@ -473,6 +484,9 @@ compileRule ctx card b =
             _ -> False
        in [mkError path (ConflictingSelectionPolicies (brId rule)) | conflicting]
             <> [mkError path (HighestRewardWithPeriodTotalAccrual (brId rule)) | HighestReward `elem` ranked, periodTotalPpu]
+            -- a spend cap makes the per-transaction reward depend on the
+            -- settlement order, so highest_reward cannot rank it (0024)
+            <> [mkError path (HighestRewardWithSpendCap (brId rule)) | HighestReward `elem` ranked, isJust (brSpendCap rule)]
 
     -- symmetric closure: A excludes B whether A listed B or B listed A
     exclusiveWith =
@@ -484,7 +498,7 @@ compileRule ctx card b =
             (x : xs) -> x : dedupe (x : seen) xs
        in dedupe [sbId b] (listed <> listedBy)
 
-    build (reward, a1) (perTx, a2) (pcap, a3) (cl, a4) (g, a5) =
+    build (reward, a1) (perTx, a2) (pcap, a3) (scap, a3b) (cl, a4) (g, a5) =
       ( BenefitRule
           { brId = sbId b
           , brDisplayName = sbDisplayName b
@@ -493,13 +507,14 @@ compileRule ctx card b =
           , brRounding = maybe RoundDown id (sbRounding b)
           , brPerTransactionCap = perTx
           , brPeriodCap = pcap
+          , brSpendCap = scap
           , brCountLimits = cl
           , brGate = g
           , brPool = sbConsumesPool b
           , brExclusiveWith = exclusiveWith
           , brProvenance = sbProvenance b
           }
-      , a1 <> a2 <> a3 <> a4 <> a5
+      , a1 <> a2 <> a3 <> a3b <> a4 <> a5
       )
 
 compileReward :: Ctx -> SpecPath -> SurfaceReward -> V Reward
@@ -511,10 +526,14 @@ compileReward ctx p = \case
   RewardFixedCashback m -> checks (currencyErrors ctx (p /. "fixed_cashback") [m] <> negativeErrors (p /. "fixed_cashback") [m]) (pure (FixedCashback m))
   RewardPercentageOffByAmount tiers ->
     checks (rateTierErrors (p /. "percentage_off_by_amount") tiers) (pure (PercentageOffByAmount (map toTier tiers)))
+  RewardPercentageOffByMetric mid tiers ->
+    checks (rateTierErrors (p /. "percentage_off_by_metric" /. "tiers") tiers) (pure (PercentageOffByMetric mid (map toTier tiers)))
   RewardPointsRate pid r ->
     checks (pointsErrors (p /. "points_rate") pid <> [mkError (p /. "points_rate") (InvalidPercentage r) | unRate r < 0 || unRate r > 1]) (pure (PointsRate pid r))
   RewardPointsRateByAmount pid tiers ->
     checks (pointsErrors (p /. "points_rate_by_amount") pid <> rateTierErrors (p /. "points_rate_by_amount" /. "tiers") tiers) (pure (PointsRateByAmount pid (map toTier tiers)))
+  RewardPointsRateByMetric pid mid tiers ->
+    checks (pointsErrors (p /. "points_rate_by_metric") pid <> rateTierErrors (p /. "points_rate_by_metric" /. "tiers") tiers) (pure (PointsRateByMetric pid mid (map toTier tiers)))
   RewardFixedPoints pid n ->
     checks (pointsErrors (p /. "fixed_points") pid <> [mkError (p /. "fixed_points") (NegativeLimit (Money (Points pid) n)) | n < 0]) (pure (FixedPoints pid n))
   RewardPointsPerUnit ppu ->
@@ -545,6 +564,7 @@ surfaceRewardCurrency :: Currency -> SurfaceReward -> Currency
 surfaceRewardCurrency billing = \case
   RewardPointsRate pid _ -> Points pid
   RewardPointsRateByAmount pid _ -> Points pid
+  RewardPointsRateByMetric pid _ _ -> Points pid
   RewardFixedPoints pid _ -> Points pid
   RewardPointsPerUnit ppu -> Points (sppPoints ppu)
   _ -> billing

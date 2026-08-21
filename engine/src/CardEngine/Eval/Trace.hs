@@ -81,6 +81,9 @@ data ZeroReason
     RawRewardZero
   | PeriodCapExhausted
   | PoolExhausted
+  | -- | The rule's per-period eligible transaction amount is used up
+    -- (결제금액 기준 한도, decision 0024).
+    SpendCapExhausted
   deriving stock (Eq, Show)
 
 instance ToJSON ZeroReason where
@@ -88,6 +91,7 @@ instance ToJSON ZeroReason where
     RawRewardZero -> "raw_reward_zero"
     PeriodCapExhausted -> "period_cap_exhausted"
     PoolExhausted -> "pool_exhausted"
+    SpendCapExhausted -> "spend_cap_exhausted"
 
 data RewardDetail = RewardDetail
   { rdKind :: RewardKind
@@ -101,6 +105,11 @@ data RewardDetail = RewardDetail
   , rdPool :: Maybe PoolId
   , rdPoolRemainingBefore :: Maybe Money
   , rdPoolConsumed :: Maybe Money
+  , rdSpendCapRemainingBefore :: Maybe Money
+  -- ^ Remaining eligible transaction amount before this transaction, when
+  -- the rule has a spend cap (decision 0024).
+  , rdEligibleBase :: Maybe Money
+  -- ^ The clamped amount actually rewarded, when the rule has a spend cap.
   , rdFinalReward :: Money
   , rdSelection :: Maybe SelectionTrace
   -- ^ The monthly count limit's position (kept for readers of the
@@ -111,7 +120,7 @@ data RewardDetail = RewardDetail
 
 instance ToJSON RewardDetail where
   toJSON d =
-    object
+    object $
       [ "kind" .= rdKind d
       , "reward" .= rdReward d
       , "base_amount" .= rdBaseAmount d
@@ -127,6 +136,10 @@ instance ToJSON RewardDetail where
       , "selection" .= rdSelection d
       , "selections" .= rdSelections d
       ]
+        -- spend-cap fields only when the rule has one, so pre-0024 traces
+        -- keep their documented shape byte for byte
+        <> maybe [] (\m -> ["spend_cap_remaining_before" .= m]) (rdSpendCapRemainingBefore d)
+        <> maybe [] (\m -> ["eligible_base" .= m]) (rdEligibleBase d)
 
 data RuleOutcome
   = NotMatched
@@ -156,6 +169,7 @@ outcomeReason = \case
     RawRewardZero -> "raw_reward_zero"
     PeriodCapExhausted -> "period_cap_exhausted"
     PoolExhausted -> "pool_exhausted"
+    SpendCapExhausted -> "spend_cap_exhausted"
   Rewarded _ -> Nothing
 
 instance ToJSON RuleTrace where

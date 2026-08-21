@@ -224,7 +224,9 @@ data RateTier = RateTier
 instance ToJSON RateTier where
   toJSON t = object ["min_inclusive" .= rtMinInclusive t, "max_exclusive" .= rtMaxExclusive t, "rate" .= rtRate t]
 
--- | The rate that applies to a billed amount, or zero below the first tier.
+-- | The rate that applies to a billed amount (or, for by-metric rewards, to
+-- a metric value — both are moneys in tier space), or zero below the first
+-- tier.
 rateForAmount :: [RateTier] -> Money -> Rate
 rateForAmount tiers m = case [rtRate t | t <- tiers, moneyMinorUnits m >= moneyMinorUnits (rtMinInclusive t), maybe True ((moneyMinorUnits m <) . moneyMinorUnits) (rtMaxExclusive t)] of
   (r : _) -> r
@@ -233,10 +235,15 @@ rateForAmount tiers m = case [rtRate t | t <- tiers, moneyMinorUnits m >= moneyM
 data Reward
   = PercentageOff Rate
   | PercentageOffByAmount [RateTier]
+  | -- | Rate picked by the current value of a spend metric (전월실적 구간별
+    -- 적립률, decision 0024). Tiers live in metric space; a metric value
+    -- below the first tier earns 0.
+    PercentageOffByMetric MetricId [RateTier]
   | FixedDiscount Money
   | FixedCashback Money
   | PointsRate PointsId Rate
   | PointsRateByAmount PointsId [RateTier]
+  | PointsRateByMetric PointsId MetricId [RateTier]
   | FixedPoints PointsId Integer
   | PointsPerUnitReward PointsPerUnit
   deriving stock (Eq, Show)
@@ -245,10 +252,12 @@ instance ToJSON Reward where
   toJSON = \case
     PercentageOff r -> object ["percentage_off" .= r]
     PercentageOffByAmount ts -> object ["percentage_off_by_amount" .= ts]
+    PercentageOffByMetric mid ts -> object ["percentage_off_by_metric" .= object ["metric" .= mid, "tiers" .= ts]]
     FixedDiscount m -> object ["fixed_discount" .= m]
     FixedCashback m -> object ["fixed_cashback" .= m]
     PointsRate pid r -> object ["points_rate" .= object ["points" .= pid, "rate" .= r]]
     PointsRateByAmount pid ts -> object ["points_rate_by_amount" .= object ["points" .= pid, "tiers" .= ts]]
+    PointsRateByMetric pid mid ts -> object ["points_rate_by_metric" .= object ["points" .= pid, "metric" .= mid, "tiers" .= ts]]
     FixedPoints pid n -> object ["fixed_points" .= object ["points" .= pid, "amount" .= n]]
     PointsPerUnitReward p -> object ["points_per_unit" .= p]
 
@@ -265,10 +274,12 @@ rewardKind :: Reward -> RewardKind
 rewardKind = \case
   PercentageOff _ -> Discount
   PercentageOffByAmount _ -> Discount
+  PercentageOffByMetric _ _ -> Discount
   FixedDiscount _ -> Discount
   FixedCashback _ -> Cashback
   PointsRate pid _ -> PointsKind pid
   PointsRateByAmount pid _ -> PointsKind pid
+  PointsRateByMetric pid _ _ -> PointsKind pid
   FixedPoints pid _ -> PointsKind pid
   PointsPerUnitReward p -> PointsKind (ppuPoints p)
 
@@ -355,6 +366,10 @@ data BenefitRule = BenefitRule
   , brRounding :: Rounding
   , brPerTransactionCap :: Maybe Money
   , brPeriodCap :: Maybe PeriodCap
+  , brSpendCap :: Maybe PeriodCap
+  -- ^ Cap on the eligible *transaction amount* the rule rewards per period
+  -- (결제금액 기준 월 10만원 한도, decision 0024). The crossing transaction
+  -- is rewarded on the remaining eligible amount (partial fill).
   , brCountLimits :: [CountLimit]
   -- ^ Zero or more count limits over different periods (e.g. daily and
   -- monthly). Every limit must have room for a transaction to be rewarded.
@@ -369,20 +384,21 @@ data BenefitRule = BenefitRule
 
 instance ToJSON BenefitRule where
   toJSON r =
-    object
-      [ "id" .= brId r
-      , "display_name" .= brDisplayName r
-      , "when" .= brPredicate r
-      , "reward" .= brReward r
-      , "rounding" .= brRounding r
-      , "per_transaction_cap" .= brPerTransactionCap r
-      , "period_cap" .= brPeriodCap r
-      , "count_limits" .= brCountLimits r
-      , "gate" .= brGate r
-      , "pool" .= brPool r
-      , "exclusive_with" .= brExclusiveWith r
-      , "provenance" .= brProvenance r
-      ]
+    object $
+      maybe [] (\c -> ["spend_cap" .= c]) (brSpendCap r)
+        <> [ "id" .= brId r
+           , "display_name" .= brDisplayName r
+           , "when" .= brPredicate r
+           , "reward" .= brReward r
+           , "rounding" .= brRounding r
+           , "per_transaction_cap" .= brPerTransactionCap r
+           , "period_cap" .= brPeriodCap r
+           , "count_limits" .= brCountLimits r
+           , "gate" .= brGate r
+           , "pool" .= brPool r
+           , "exclusive_with" .= brExclusiveWith r
+           , "provenance" .= brProvenance r
+           ]
 
 data CostKind
   = AnnualFee Money

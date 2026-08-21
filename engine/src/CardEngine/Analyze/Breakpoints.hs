@@ -9,6 +9,7 @@ import CardEngine.Core.Program
 import CardEngine.Types.Ids (MetricId)
 import CardEngine.Types.Money
 import CardEngine.Types.Predicate (predicateMoney)
+import CardEngine.Types.Time (Period (..))
 import Data.List (nub, sortOn)
 import Data.Map.Strict qualified as Map
 import Data.Ratio (denominator, numerator)
@@ -36,6 +37,13 @@ programBreakpoints p =
             , t <- tiers
             ]
               <> [(m, amt) | r <- cpRules p, Just (MetricAtLeast m amt) <- [brGate r]]
+              -- by-metric reward tiers change the rate at their bounds (0024)
+              <> [ (m, bound)
+                 | r <- cpRules p
+                 , (m, ts) <- metricTiersOf (brReward r)
+                 , t <- ts
+                 , bound <- rtMinInclusive t : maybe [] pure (rtMaxExclusive t)
+                 ]
           )
     , bkTransaction = sortMoney (nub (concatMap txPoints (cpRules p)))
     , bkPeriod = sortMoney (nub (concatMap periodPoints (cpRules p)))
@@ -46,6 +54,7 @@ programBreakpoints p =
     txPoints r =
       [ceilDiv cap rate | Just rate <- [rateOf (brReward r)], Just cap <- [brPerTransactionCap r], unRate rate > 0]
         <> [ceilDiv cap (rtRate t) | ts <- tiersOf (brReward r), t <- ts, Just cap <- [brPerTransactionCap r], unRate (rtRate t) > 0]
+        <> [ceilDiv cap (rtRate t) | (_, ts) <- metricTiersOf (brReward r), t <- ts, Just cap <- [brPerTransactionCap r], unRate (rtRate t) > 0]
         <> concat [rtMinInclusive t : maybe [] pure (rtMaxExclusive t) | ts <- tiersOf (brReward r), t <- ts]
         <> [m | FixedDiscount m <- [brReward r]]
         <> [m | FixedCashback m <- [brReward r]]
@@ -54,8 +63,17 @@ programBreakpoints p =
       PercentageOffByAmount ts -> [ts]
       PointsRateByAmount _ ts -> [ts]
       _ -> []
+    metricTiersOf = \case
+      PercentageOffByMetric m ts -> [(m, ts)]
+      PointsRateByMetric _ m ts -> [(m, ts)]
+      _ -> []
     periodPoints r =
       [ceilDiv (pcMax pc) rate | Just rate <- [rateOf (brReward r)], Just pc <- [brPeriodCap r], unRate rate > 0]
+        -- a period cap on a by-metric rule binds at cap/rate for whichever
+        -- tier rate is in force; sweep every candidate boundary (0024)
+        <> [ceilDiv (pcMax pc) (rtRate t) | (_, ts) <- metricTiersOf (brReward r), t <- ts, Just pc <- [brPeriodCap r], unRate (rtRate t) > 0]
+        -- a spend cap is itself a monthly eligible-amount threshold
+        <> [pcMax sc | Just sc <- [brSpendCap r], pcPeriod sc == CalendarMonth]
     rateOf = \case
       PercentageOff rate -> Just rate
       PointsRate _ rate -> Just rate
