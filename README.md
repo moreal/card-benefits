@@ -82,6 +82,20 @@ tests). Highlights:
   Edition3 할인형/포인트형, KB YOU Wish up) that drove benefit-level partial
   stacking (`exclusive_with`) and metric-gated fee waivers (`waived_when`),
   goldens G16–G19 — decisions 0018–0020
+- month-end settlement (ranked `selection` policies and priority pools),
+  honored daily reward-cap periods, and three more cards (처음, Z work
+  Edition2, My WE:SH), goldens G20–G25 — decisions 0021–0022
+- a two-card portfolio search (`POST /portfolio`) with per-(card, demand
+  subset) 실적 ledgers — decision 0023
+- metric-tiered reward rates (전월실적 구간별 적립률) and per-period
+  transaction-amount caps with partial crossing fills — later generalised
+  to daily+monthly cap lists with metric-tiered maxima — driven by 신한
+  Hi-Point (발급 중단, still comparable) and KB 굿데이카드, plus 현대 Z
+  family Edition2 and KB K-패스 (16 cards, goldens G26–G29) — decisions
+  0024–0026
+- shareable pattern links (`#/pattern?p=…` carries items, amounts and every
+  assumption), a 주유 기준유가 setting feeding the fuel-rate assumptions,
+  and 발급 중단 badges in the ranking
 - experiment log in docs/experiments/
 
 Run it: `cabal run card-api` (port 8080; set `CARD_DB_PATH=card-benefits.sqlite`
