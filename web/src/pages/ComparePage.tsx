@@ -1,6 +1,7 @@
 import { createMemo, createSignal, deep, For, Show } from "solid-js";
 
 import { api } from "~/api";
+import { Link } from "~/components/common/Link";
 import { formatMoney } from "~/format";
 import { cardRefs, useAppState, useScenario } from "~/state/app";
 import type { CardComparison, RuleTrace } from "~/types";
@@ -11,8 +12,19 @@ export function ComparePage() {
   const comparison = createMemo(() =>
     api.compare(cardRefs(deep(app.state), app.state.cards), deep(scenario())),
   );
+  // fresh state: nothing selected yet — guide instead of surfacing no_cards
+  const emptyState = (
+    <div class="empty-state enter">
+      <h2>비교할 카드가 없습니다</h2>
+      <p>
+        <Link href="/cards">카드</Link> 페이지에서 비교함에 담거나,{" "}
+        <Link href="/pattern">소비 패턴</Link> 페이지에서 시작하면 선택한
+        카드·가정이 이 도구로 넘어옵니다.
+      </p>
+    </div>
+  );
   return (
-    <>
+    <Show when={app.state.cards.length > 0} fallback={emptyState}>
       <h2>
         Comparison{" "}
         <span class="muted">
@@ -69,7 +81,7 @@ export function ComparePage() {
         </For>
       </div>
       <For each={comparison().cards}>{(c) => <TraceInspector card={c} />}</For>
-    </>
+    </Show>
   );
 }
 
