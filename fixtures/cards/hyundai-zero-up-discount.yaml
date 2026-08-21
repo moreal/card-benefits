@@ -1,0 +1,238 @@
+# 현대카드 ZERO Up(할인형) (국내외겸용 Visa/Amex Platinum, 연회비 30,000)
+# — hand-authored Surface DSL.
+#
+# STATUS: verified. The ZERO Edition3 successor (출시 2025-04-10): a flat
+# 국내외 0.8% 청구 할인 with NO metric and NO cap, plus a 1.6% 추가 혜택 at
+# five 대상 영역 that applies only to a SINGLE payment of 100,000원 or more
+# (결제 금액 합산 불가) — the 추가 rule wins and never stacks with the 기본
+# rule (추가 혜택 우선 적용·중복 불가 → exclusive_first_rewarded with the
+# 추가 rule declared first, and its amount_at_least gate makes smaller
+# payments fall through to 0.8%).
+dsl_version: 1
+
+card:
+  id: hyundai-zero-up-discount
+  display_name: 현대카드 ZERO Up(할인형)
+  issuer: 현대카드
+  billing_currency: KRW
+  timezone: "+09:00"
+  benefit_stacking: exclusive_first_rewarded
+  reversal_policy:
+    same_period: restore_original_period
+  provenance:
+    - source_id: hyundai-zeroup-detail
+      locator: "기본 혜택 (요약)"
+      excerpt: "실적·한도 제한 없이 국내외 가맹점 0.8% 청구 할인"
+      status: verified
+    - source_id: hyundai-zeroup-detail
+      locator: "확인해 주세요 (추가 혜택 우선, 중복 불가)"
+      excerpt: "추가 혜택 가맹점 이용 시 추가 혜택 우선 적용되며 기본 혜택과 중복 적용되지 않습니다."
+      status: verified
+    - source_id: hyundai-zeroup-detail
+      locator: "기타 기준 (청구일 할인 적용)"
+      excerpt: "정상 금액 결제 후 회원별 카드 이용 대금 청구일에 할인 적용된 금액으로 청구"
+      status: verified
+
+sources:
+  - id: hyundai-zeroup-detail
+    url: https://www.hyundaicard.com/docfiles/resources/pc/html/carDtl/ZRUP_PC.html
+    fetched_at: 2026-08-21T15:11:24Z
+    content_hash: sha256:56a40e32390397886821daad3740ee1513a607f506685537dc2297a6cae2526a
+    snapshot_path: fixtures/sources/hyundai-zeroup-detail/snapshot.html
+    content_type: text/html
+    note: "Server-rendered card-detail fragment the product page (CPCCR0201_01.hc?cardWcd=ZRUP) loads; carries both benefit rules, the 10만원 single-payment condition and the 할인 제외 기준."
+  - id: hyundai-zeroup-page
+    url: https://www.hyundaicard.com/cpc/cr/CPCCR0201_01.hc?cardWcd=ZRUP
+    fetched_at: 2026-08-21T15:11:26Z
+    content_hash: sha256:ec6cec8bb3bdbc6da89e4a396783468e6997877b1d814245645c28ba3aea6678
+    snapshot_path: fixtures/sources/hyundai-zeroup-page/snapshot.html
+    content_type: text/html
+    note: "Official product/apply page (server-rendered annual fee popup)."
+  - id: hyundai-overseas-guide
+    url: https://img.hyundaicard.com/cms_content/card_benefits/comm/520051_benefit_M.html
+    fetched_at: 2026-08-20T13:42:21Z
+    content_hash: sha256:49b6e2b7c4c2ce79c2b969fffd5c1b428bdf6d648d9622dce6990807d8808045
+    snapshot_path: fixtures/sources/hyundai-overseas-guide/snapshot.html
+    content_type: text/html
+    note: "Hyundai Card overseas payment guide (issuer-wide fee formula: VISA 1.1%, MasterCard 1%, 해외서비스 수수료 0.18%)."
+
+merchant_groups:
+  - id: zeroup-online-malls
+    display_name: 온라인몰 (네이버플러스 스토어, 쿠팡, SSG.COM, G마켓, 옥션)
+    members: [naver-shopping, coupang, ssg, gmarket, auction]
+    provenance:
+      - source_id: hyundai-zeroup-detail
+        locator: "추가 혜택 > 온라인몰 (대상점)"
+        excerpt: "온라인몰 네이버플러스 스토어, 쿠팡, SSG.COM, G마켓, 옥션"
+        status: verified
+  - id: zeroup-marts
+    display_name: 대형마트 (이마트, 농협하나로마트, 롯데마트)
+    members: [emart, nh-hanaro, lotte-mart]
+    provenance:
+      - source_id: hyundai-zeroup-detail
+        locator: "추가 혜택 > 대형마트 (대상점)"
+        excerpt: "대형마트 이마트, 농협하나로마트, 롯데마트"
+        status: verified
+
+benefits:
+  - id: bonus-16
+    display_name: 추가 혜택 1.6% 청구 할인 (10만원 이상 단일 결제)
+    when:
+      all_of:
+        - geography: domestic
+        - amount_at_least: { KRW: 100000 }
+        - any_of:
+            - merchant_group: zeroup-online-malls
+            - merchant_group: zeroup-marts
+            - category: academy
+            - category: kindergarten
+            - category: fuel
+            - category: telecom
+        - not:
+            any_of:
+              - attribute: installment_interest_free
+              - attribute: discount_service_applied
+              - category: gift_card
+              - category: prepaid_card
+    reward:
+      percentage_off: 0.016
+    provenance:
+      - source_id: hyundai-zeroup-detail
+        locator: "추가 혜택 (rate, 대상 영역, 조건)"
+        excerpt: "온라인몰, 대형마트, 교육, 주유, 이동통신 요금 10만원 이상 결제 시 1.6% 청구 할인"
+        status: verified
+      - source_id: hyundai-zeroup-detail
+        locator: "추가 혜택 (교육·주유·통신 대상)"
+        excerpt: "교육 학원/유치원 업종 주유 주유 업종 이동통신 요금 SKT, KT, LG U+"
+        status: verified
+      - source_id: hyundai-zeroup-detail
+        locator: "추가 혜택 (단일 결제 조건)"
+        excerpt: "추가 혜택 적용을 위한 최소 결제 금액은 10만원 이상 단일 결제 건 기준(결제 금액 합산 불가)"
+        status: verified
+      - source_id: hyundai-zeroup-detail
+        locator: "추가 혜택 (국내 가맹점 한정)"
+        excerpt: "추가 혜택은 대상점별 국내 가맹점에 한해 제공(해외 가맹점 이용 시 기본 혜택 대상점으로 구분되어 기본 혜택 적용)"
+        status: verified
+
+  - id: base-08
+    display_name: 기본 혜택 0.8% 청구 할인 (실적·한도 없음)
+    when:
+      not:
+        any_of:
+          - attribute: installment_interest_free
+          - attribute: discount_service_applied
+          - category: cash_advance
+          - category: card_loan
+          - category: annual_fee
+          - category: fees_and_interest
+          - category: taxes
+          - category: water_utility
+          - category: electricity
+          - category: tv_license
+          - category: city_gas
+          - category: apartment_fees
+          - category: rent
+          - category: school_fees
+          - category: university_tuition
+          - category: gift_card
+          - category: prepaid_card
+          - category: national_insurance
+          - category: highway_toll
+          - category: express_bus
+    reward:
+      percentage_off: 0.008
+    provenance:
+      - source_id: hyundai-zeroup-detail
+        locator: "기본 혜택 (rate)"
+        excerpt: "실적·한도 제한 없이 국내외 가맹점 0.8% 청구 할인"
+        status: verified
+      - source_id: hyundai-zeroup-detail
+        locator: "기본 혜택 (해외는 국내외겸용 한정)"
+        excerpt: "해외 이용 금액 할인은 국내외겸용 카드에 한해 적용"
+        status: verified
+      - source_id: hyundai-zeroup-detail
+        locator: "혜택 제공 기준 > 할인 제외 기준 (대출·수수료)"
+        excerpt: "장기카드대출(카드론), 단기카드대출(현금서비스), 연회비, 제수수료, 이자"
+        status: verified
+      - source_id: hyundai-zeroup-detail
+        locator: "할인 제외 기준 (공과금)"
+        excerpt: "공과금 납부액(국세, 관세, 지방세, 지방세외수입, 상하수도 요금, 벌과금, 과태료, 인지세, 송달료, 민원 발급 수수료 등 국가 또는 공공단체가 부과하는 부담금)"
+        status: verified
+      - source_id: hyundai-zeroup-detail
+        locator: "할인 제외 기준 (생활 요금·임대료)"
+        excerpt: "전기 요금, TV 수신료, 도시가스 요금, 아파트 관리비, 부동산 임대료(월세), 자동납부 서비스 이용 수수료"
+        status: verified
+      - source_id: hyundai-zeroup-detail
+        locator: "할인 제외 기준 (학교·상품권·보험·교통)"
+        excerpt: "초·중·고교 학교 납입금, 대학·대학원 등록금 납부 결제 건"
+        status: verified
+      - source_id: hyundai-zeroup-detail
+        locator: "할인 제외 기준 (상품권·선불)"
+        excerpt: "상품권 등 현금성 유가증권 구매 및 선불 카드 구매·충전 금액"
+        status: verified
+      - source_id: hyundai-zeroup-detail
+        locator: "할인 제외 기준 (4대 보험)"
+        excerpt: "건강보험, 국민연금, 고용보험, 산재보험 및 장애인 고용 부담금"
+        status: verified
+      - source_id: hyundai-zeroup-detail
+        locator: "할인 제외 기준 (통행·고속버스)"
+        excerpt: "고속도로 통행 요금, 후불하이패스카드 이용 금액, 고속버스(차내 단말기 및 고속버스 앱 결제 포함)"
+        status: verified
+      - source_id: hyundai-zeroup-detail
+        locator: "할인 제외 기준 (할인·무이자 적용 건)"
+        excerpt: "현대카드의 모든 할인 및 무이자 할부 서비스 적용된 결제 건의 전체 이용 금액"
+        status: verified
+
+fees:
+  - id: annual-fee
+    display_name: 연회비 (국내외겸용 Visa Platinum / Amex Platinum)
+    kind: annual_fee
+    amount: { KRW: 30000 }
+    provenance:
+      - source_id: hyundai-zeroup-page
+        locator: "연회비 (국내외겸용)"
+        excerpt: "국내외겸용(Visa Platinum/Amex Platinum) 30,000원 (기본연회비 10,000원 + 제휴연회비 20,000원)"
+        status: verified
+  - id: foreign-brand-fee
+    display_name: 국제브랜드 수수료 (VISA 1.1%)
+    kind: foreign_brand_fee
+    rate: 0.011
+    provenance:
+      - source_id: hyundai-overseas-guide
+        locator: "해외 결제 이용 안내 (국제브랜드 수수료율)"
+        excerpt: "국제브랜드사가 부과하는 국제브랜드 수수료(VISA 1.1%, MasterCard 1%)와 현대카드가 부과하는 해외서비스 수수료(0.18%)를 포함하여 원화로 청구됩니다."
+        status: verified
+  - id: issuer-foreign-service-fee
+    display_name: 현대카드 해외서비스 수수료 (0.18%)
+    kind: issuer_foreign_service_fee
+    rate: 0.0018
+    provenance:
+      - source_id: hyundai-overseas-guide
+        locator: "해외 결제 이용 안내 (해외서비스 수수료 산출)"
+        excerpt: "해외서비스 수수료=(거래미화금액ⅹ해외서비스 수수료율 0.18%)ⅹ전신환매도율"
+        status: verified
+
+unmodeled_clauses:
+  - id: partial-cancel-reverts-to-base
+    summary: "10만원 이상 결제 후 부분 취소로 최종 금액이 10만원 미만이 되면 기본 혜택으로 재적용 — partial reversals re-classifying a grant across rules are not modeled (full removal-mode reversals are)."
+    provenance:
+      - source_id: hyundai-zeroup-detail
+        locator: "확인해 주세요 (부분 취소 시 기본 혜택)"
+        excerpt: "대상점에서 10만원 이상 결제 후 부분 취소 금액 발생으로 최종 결제 금액이 10만원 미만으로 변경된 경우 기본 혜택 적용됩니다."
+        status: verified
+  - id: emergency-discount-prepay
+    summary: "긴급할인(선지급 포인트 서비스): 최대 50만 캐시를 먼저 받고 할인으로 상환 — a debt-like prepay program outside per-transaction rewards; not modeled."
+    provenance:
+      - source_id: hyundai-zeroup-detail
+        locator: "우대 서비스 (긴급할인)"
+        excerpt: "긴급할인(선지급 포인트 서비스)는 할인이 아닌 상환해야 할 부채이니 이용에 유의"
+        status: verified
+  - id: pg-routing-to-base
+    summary: "간편결제·PG·키오스크 등 별도 가맹점번호 승인 건은 기본 혜택으로 적용 — merchant-registration routing distinctions are not modeled (the 추가 rule assumes direct 가맹점 승인)."
+    provenance:
+      - source_id: hyundai-zeroup-detail
+        locator: "추가 혜택 (별도 가맹점번호 결제 건)"
+        excerpt: "별도 가맹점번호로 승인되는 일부 결제 건(간편결제, PG결제(결제대행), 키오스크 등)은 국내외 가맹점으로 구분되어 기본 혜택 적용"
+        status: verified
+
+notes: "ZERO Edition3 후속 (출시 2025-04-10, 심의필 2026-C1h-08435호). 실적 조건과 할인 한도가 전혀 없는 카드 — 추가 1.6%는 건당 10만원 이상 단일 결제에만 적용되어 amount_at_least 게이트의 대표 사례."

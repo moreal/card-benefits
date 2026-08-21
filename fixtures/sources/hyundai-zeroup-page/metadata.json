@@ -1,0 +1,12 @@
+{
+  "source_id": "hyundai-zeroup-page",
+  "url": "https://www.hyundaicard.com/cpc/cr/CPCCR0201_01.hc?cardWcd=ZRUP",
+  "fetched_at": "2026-08-21T15:09:22Z",
+  "http_status": 200,
+  "content_type": "text/html;charset=UTF-8",
+  "content_hash": "sha256:ec6cec8bb3bdbc6da89e4a396783468e6997877b1d814245645c28ba3aea6678",
+  "bytes": 185923,
+  "snapshot_path": "fixtures/sources/hyundai-zeroup-page/snapshot.html",
+  "user_agent": "card-benefits-snapshot/0.1 (+https://github.com/moreal/card-benefits)",
+  "note": "Official product/apply page for ZERO Up(할인형); server-rendered annual fee popup."
+}

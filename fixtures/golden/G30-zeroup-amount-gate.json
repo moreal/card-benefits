@@ -1,0 +1,67 @@
+{
+  "id": "G30",
+  "title": "현대카드 ZERO Up(할인형): 10만원 단일 결제 게이트와 무실적 0.8%",
+  "description": "The ZERO Edition3 successor has no metric and no caps: a flat 0.8% everywhere, and 1.6% at five 대상 영역 that fires ONLY on a single payment of 100,000원 or more (추가 혜택 우선·기본과 중복 불가 — exclusive_first_rewarded with the bonus declared first, so below-threshold payments fall through to 0.8%). Case 1 walks the threshold: 12만원 쿠팡 → 1.6%, 8만원 쿠팡 → 0.8%, 일반 5만원 → 0.8%, 11만원 통신 → 1.6%. Case 2: 아파트 관리비 is excluded from both rules, and an overseas 온라인몰 payment gets the base rate (추가 is domestic-only) plus the issuer-wide foreign fees.",
+  "card": "cards/hyundai-zero-up-discount.yaml",
+  "expected_program_status": "verified",
+  "cases": [
+    {
+      "id": "threshold-walk",
+      "environment": {
+        "analysis_period": { "from": "2025-03", "to": "2025-03" },
+        "fee_mode": "existing_portfolio"
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          { "type": "purchase", "transaction": { "id": "t1", "occurred_at": "2025-03-03T10:00:00+09:00", "merchant": "coupang", "billed_amount": { "KRW": 120000 } } },
+          { "type": "purchase", "transaction": { "id": "t2", "occurred_at": "2025-03-05T10:00:00+09:00", "merchant": "coupang", "billed_amount": { "KRW": 80000 } } },
+          { "type": "purchase", "transaction": { "id": "t3", "occurred_at": "2025-03-08T12:00:00+09:00", "merchant": "kimbap-heaven", "billed_amount": { "KRW": 50000 } } },
+          { "type": "purchase", "transaction": { "id": "t4", "occurred_at": "2025-03-10T09:00:00+09:00", "merchant": "skt", "category": "telecom", "billed_amount": { "KRW": 110000 } } }
+        ]
+      },
+      "expected": {
+        "gross_rewards": { "KRW": 4720 },
+        "discounts": { "KRW": 4720 },
+        "card_fees": { "KRW": 0 },
+        "net_card_value": { "KRW": 4720 },
+        "rewards": [
+          { "transaction_id": "t1", "rule_id": "bonus-16", "amount": { "KRW": 1920 } },
+          { "transaction_id": "t2", "rule_id": "base-08", "amount": { "KRW": 640 } },
+          { "transaction_id": "t3", "rule_id": "base-08", "amount": { "KRW": 400 } },
+          { "transaction_id": "t4", "rule_id": "bonus-16", "amount": { "KRW": 1760 } }
+        ],
+        "outcomes": [
+          { "transaction_id": "t1", "rule_id": "base-08", "reason": "already_rewarded_by_other_rule" },
+          { "transaction_id": "t2", "rule_id": "bonus-16", "reason": "not_matched" }
+        ]
+      }
+    },
+    {
+      "id": "exclusions-and-overseas",
+      "environment": {
+        "analysis_period": { "from": "2025-03", "to": "2025-03" },
+        "fee_mode": "existing_portfolio"
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          { "type": "purchase", "transaction": { "id": "a1", "occurred_at": "2025-03-04T09:00:00+09:00", "merchant": "apt-mgmt", "category": "apartment_fees", "billed_amount": { "KRW": 250000 } } },
+          { "type": "purchase", "transaction": { "id": "o1", "occurred_at": "2025-03-09T10:00:00+09:00", "merchant": "coupang", "geography": "overseas", "billed_amount": { "KRW": 120000 } } }
+        ]
+      },
+      "expected": {
+        "gross_rewards": { "KRW": 960 },
+        "discounts": { "KRW": 960 },
+        "foreign_fees": { "KRW": 1536 },
+        "rewards": [
+          { "transaction_id": "o1", "rule_id": "base-08", "amount": { "KRW": 960 } }
+        ],
+        "outcomes": [
+          { "transaction_id": "a1", "rule_id": "base-08", "reason": "not_matched" },
+          { "transaction_id": "o1", "rule_id": "bonus-16", "reason": "not_matched" }
+        ]
+      }
+    }
+  ]
+}

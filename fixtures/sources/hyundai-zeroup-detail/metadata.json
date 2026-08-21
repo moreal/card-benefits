@@ -1,0 +1,12 @@
+{
+  "source_id": "hyundai-zeroup-detail",
+  "url": "https://www.hyundaicard.com/docfiles/resources/pc/html/carDtl/ZRUP_PC.html",
+  "fetched_at": "2026-08-21T15:09:22Z",
+  "http_status": 200,
+  "content_type": "text/html",
+  "content_hash": "sha256:56a40e32390397886821daad3740ee1513a607f506685537dc2297a6cae2526a",
+  "bytes": 70858,
+  "snapshot_path": "fixtures/sources/hyundai-zeroup-detail/snapshot.html",
+  "user_agent": "card-benefits-snapshot/0.1 (+https://github.com/moreal/card-benefits)",
+  "note": "Hyundai Card PC card-detail content fragment for ZERO Up(할인형) (server-rendered: 기본 0.8%, 추가 1.6% 대상점·10만원 조건, 할인 제외 기준)."
+}

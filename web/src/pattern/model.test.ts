@@ -87,6 +87,7 @@ describe("pattern → scenario", () => {
       "hyundai-zfamily-edition2",
       "kb-goodday",
       "kb-kpass",
+      "hyundai-zero-up-discount",
     ]);
   });
 

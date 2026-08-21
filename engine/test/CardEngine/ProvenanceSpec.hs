@@ -49,6 +49,7 @@ seedCards =
       ]
     , AssumptionBased
     )
+  , ("cards/hyundai-zero-up-discount.yaml", [], Verified)
   ,
     ( "cards/kb-goodday.yaml"
     ,
