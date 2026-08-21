@@ -1,0 +1,315 @@
+{
+  "id": "G28",
+  "title": "KB국민 K-패스카드: 대중교통 10%, 생활서비스 5% + KB Pay 추가 5% 스택, 건당 1만원 통신 조건",
+  "description": "Case 1 (전월 40만): a bus ride earns 10%; one KB Pay coffee earns the 생활서비스 5% AND the KB Pay 추가 5% on the same transaction (stackable, separate 5,000원 pools); a 9,000원 telecom autopay misses the 건당 1만원 이상 condition entirely while a 55,000원 one earns 5%. Case 2: the 대중교통 pool truncates the crossing ride and starves the next. Case 3 (전월 20만): below the 30만원 gate every pool has zero capacity. The government K-패스 환급 (20~53%, 월 15회 이상) is a state rebate outside the card and deliberately NOT part of the model — the web tool discloses it.",
+  "card": "cards/kb-kpass.yaml",
+  "expected_program_status": "verified",
+  "cases": [
+    {
+      "id": "stack-and-conditions",
+      "environment": {
+        "analysis_period": {
+          "from": "2025-03",
+          "to": "2025-03"
+        },
+        "fee_mode": "existing_portfolio",
+        "metric_overrides": {
+          "previous-month-spend": {
+            "2025-02": {
+              "KRW": 400000
+            }
+          }
+        }
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "k1",
+              "occurred_at": "2025-03-02T08:20:00+09:00",
+              "merchant": "seoul-bus",
+              "category": "public_transport",
+              "billed_amount": {
+                "KRW": 30000
+              }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "k2",
+              "occurred_at": "2025-03-05T10:00:00+09:00",
+              "merchant": "mega-coffee",
+              "category": "coffee_shop",
+              "channel": "kb_pay",
+              "billed_amount": {
+                "KRW": 10000
+              }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "k3",
+              "occurred_at": "2025-03-07T09:00:00+09:00",
+              "merchant": "skt",
+              "category": "telecom",
+              "attributes": [
+                "autopay"
+              ],
+              "billed_amount": {
+                "KRW": 9000
+              }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "k4",
+              "occurred_at": "2025-03-10T09:00:00+09:00",
+              "merchant": "skt",
+              "category": "telecom",
+              "attributes": [
+                "autopay"
+              ],
+              "billed_amount": {
+                "KRW": 55000
+              }
+            }
+          }
+        ]
+      },
+      "expected": {
+        "gross_rewards": {
+          "KRW": 6750
+        },
+        "discounts": {
+          "KRW": 6750
+        },
+        "card_fees": {
+          "KRW": 0
+        },
+        "net_card_value": {
+          "KRW": 6750
+        },
+        "rewards": [
+          {
+            "transaction_id": "k1",
+            "rule_id": "transit-10",
+            "amount": {
+              "KRW": 3000
+            }
+          },
+          {
+            "transaction_id": "k2",
+            "rule_id": "living-service-5",
+            "amount": {
+              "KRW": 500
+            }
+          },
+          {
+            "transaction_id": "k2",
+            "rule_id": "kbpay-extra-5",
+            "amount": {
+              "KRW": 500
+            }
+          },
+          {
+            "transaction_id": "k4",
+            "rule_id": "living-service-5",
+            "amount": {
+              "KRW": 2750
+            }
+          }
+        ],
+        "outcomes": [
+          {
+            "transaction_id": "k3",
+            "rule_id": "living-service-5",
+            "reason": "not_matched"
+          },
+          {
+            "transaction_id": "k4",
+            "rule_id": "kbpay-extra-5",
+            "reason": "not_matched"
+          }
+        ]
+      }
+    },
+    {
+      "id": "transit-pool-cap",
+      "environment": {
+        "analysis_period": {
+          "from": "2025-03",
+          "to": "2025-03"
+        },
+        "fee_mode": "existing_portfolio",
+        "metric_overrides": {
+          "previous-month-spend": {
+            "2025-02": {
+              "KRW": 400000
+            }
+          }
+        }
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t1",
+              "occurred_at": "2025-03-03T08:00:00+09:00",
+              "merchant": "seoul-bus",
+              "category": "public_transport",
+              "billed_amount": {
+                "KRW": 30000
+              }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t2",
+              "occurred_at": "2025-03-11T08:00:00+09:00",
+              "merchant": "seoul-metro",
+              "category": "rail",
+              "billed_amount": {
+                "KRW": 25000
+              }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "t3",
+              "occurred_at": "2025-03-20T08:00:00+09:00",
+              "merchant": "seoul-bus",
+              "category": "public_transport",
+              "billed_amount": {
+                "KRW": 10000
+              }
+            }
+          }
+        ]
+      },
+      "expected": {
+        "gross_rewards": {
+          "KRW": 5000
+        },
+        "rewards": [
+          {
+            "transaction_id": "t1",
+            "rule_id": "transit-10",
+            "amount": {
+              "KRW": 3000
+            }
+          },
+          {
+            "transaction_id": "t2",
+            "rule_id": "transit-10",
+            "amount": {
+              "KRW": 2000
+            },
+            "raw_reward": {
+              "KRW": 2500
+            },
+            "pool_remaining_before": {
+              "KRW": 2000
+            }
+          }
+        ],
+        "outcomes": [
+          {
+            "transaction_id": "t3",
+            "rule_id": "transit-10",
+            "reason": "pool_exhausted"
+          }
+        ],
+        "periods": [
+          {
+            "period": "2025-03",
+            "pools": [
+              {
+                "pool_id": "kbpay-extra-limit",
+                "used": {
+                  "KRW": 0
+                },
+                "capacity": {
+                  "KRW": 5000
+                }
+              },
+              {
+                "pool_id": "living-service-limit",
+                "used": {
+                  "KRW": 0
+                },
+                "capacity": {
+                  "KRW": 5000
+                }
+              },
+              {
+                "pool_id": "transit-limit",
+                "used": {
+                  "KRW": 5000
+                },
+                "capacity": {
+                  "KRW": 5000
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "below-30-gate",
+      "environment": {
+        "analysis_period": {
+          "from": "2025-03",
+          "to": "2025-03"
+        },
+        "fee_mode": "existing_portfolio",
+        "metric_overrides": {
+          "previous-month-spend": {
+            "2025-02": {
+              "KRW": 200000
+            }
+          }
+        }
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "c1",
+              "occurred_at": "2025-03-03T08:00:00+09:00",
+              "merchant": "seoul-bus",
+              "category": "public_transport",
+              "billed_amount": {
+                "KRW": 20000
+              }
+            }
+          }
+        ]
+      },
+      "expected": {
+        "gross_rewards": {
+          "KRW": 0
+        },
+        "rewards": [],
+        "outcomes": [
+          {
+            "transaction_id": "c1",
+            "rule_id": "transit-10",
+            "reason": "pool_exhausted"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -61,6 +61,9 @@ stripHtml = entities . dropTags . dropBlock "script" . dropBlock "style"
         . T.replace "&gt;" ">"
         . T.replace "&quot;" "\""
         . T.replace "&#39;" "'"
+        . T.replace "&middot;" "·"
+        . T.replace "&#40;" "("
+        . T.replace "&#41;" ")"
         . T.replace "&amp;" "&"
 
 -- | Whitespace-insensitive form (Korean text does not depend on spaces for

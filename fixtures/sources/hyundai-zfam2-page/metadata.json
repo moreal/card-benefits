@@ -1,0 +1,12 @@
+{
+  "source_id": "hyundai-zfam2-page",
+  "url": "https://www.hyundaicard.com/cpc/cr/CPCCR0201_01.hc?cardWcd=ZFE2",
+  "fetched_at": "2026-08-21T13:42:45Z",
+  "http_status": 200,
+  "content_type": "text/html;charset=UTF-8",
+  "content_hash": "sha256:35fd80af325269108f8c2ac60b0742056ecee041b36f617995a6c0ef3cd8faac",
+  "bytes": 185174,
+  "snapshot_path": "fixtures/sources/hyundai-zfam2-page/snapshot.html",
+  "user_agent": "card-benefits-snapshot/0.1 (+https://github.com/moreal/card-benefits)",
+  "note": "Official product/apply page for Z family Edition2; server-rendered annual fee block."
+}

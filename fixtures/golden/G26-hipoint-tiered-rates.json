@@ -1,0 +1,169 @@
+{
+  "id": "G26",
+  "title": "신한카드 Hi-Point: 전월실적 구간별 적립률, 통신 결제금액 한도, 주유 월 2회·20만원, 월 5만P 통합한도",
+  "description": "The decision-0024 flagship. Case 1/2: the same March basket earns 1%/0.2% under a 400k February and 3.5%/1.5% under a 1.3m February (points_rate_by_metric picks the month's tier). Case 3: 통신 자동이체 special accrual stops at 100,000원 of eligible spend — the crossing transaction is rewarded on the remaining 30,000원, and the next one falls through to the 0.2~2% general rule (spend_cap_exhausted). Case 4: 주유 60P/ℓ at the assumed 1,700원 기준유가, clamped by the 200,000원 monthly fuel spend cap and the 월 2회 count — the third fill-up falls through to the general rule. Case 5: a 1.2m department-store purchase at 5% would earn 60,000P but the 월 통합 적립한도 grants 50,000P and starves everything after it.",
+  "card": "cards/shinhan-hipoint.yaml",
+  "expected_program_status": "assumption_based",
+  "assumptions": [
+    {
+      "path": "benefits.fuel-soil.reward",
+      "value": { "points_per_unit": { "points": "mysh", "unit": { "KRW": 1700 }, "points_per_unit": 60, "accrual": "per_transaction" } },
+      "note": "assumed: 기준유가 리터당 1,700원 (S-OIL 고시 휘발유가는 시장 가격)"
+    },
+    {
+      "path": "benefits.fuel-soil.limits.eligible_transactions.selection",
+      "value": "chronological",
+      "note": "assumed: 월 2회는 이용 순서대로"
+    },
+    {
+      "path": "benefits.fuel-hd.reward",
+      "value": { "points_per_unit": { "points": "mysh", "unit": { "KRW": 1700 }, "points_per_unit": 60, "accrual": "per_transaction" } },
+      "note": "assumed: 기준유가 리터당 1,700원 (에이치디현대오일뱅크 고시 휘발유가는 시장 가격)"
+    },
+    {
+      "path": "benefits.fuel-hd.limits.eligible_transactions.selection",
+      "value": "chronological",
+      "note": "assumed: 월 2회는 이용 순서대로"
+    }
+  ],
+  "cases": [
+    {
+      "id": "tier1-rates",
+      "environment": {
+        "analysis_period": { "from": "2025-03", "to": "2025-03" },
+        "fee_mode": "existing_portfolio",
+        "metric_overrides": { "previous-month-spend": { "2025-02": { "KRW": 400000 } } }
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          { "type": "purchase", "transaction": { "id": "t1", "occurred_at": "2025-03-05T14:00:00+09:00", "merchant": "emart", "billed_amount": { "KRW": 200000 } } },
+          { "type": "purchase", "transaction": { "id": "t2", "occurred_at": "2025-03-10T19:00:00+09:00", "merchant": "kimbap-heaven", "billed_amount": { "KRW": 100000 } } }
+        ]
+      },
+      "expected": {
+        "points_earned": { "mysh": 2200 },
+        "points_value": { "KRW": 2200 },
+        "gross_rewards": { "KRW": 2200 },
+        "card_fees": { "KRW": 0 },
+        "net_card_value": { "KRW": 2200 },
+        "rewards": [
+          { "transaction_id": "t1", "rule_id": "shopping-special", "amount": { "POINTS:mysh": 2000 } },
+          { "transaction_id": "t2", "rule_id": "general", "amount": { "POINTS:mysh": 200 } }
+        ],
+        "outcomes": [
+          { "transaction_id": "t1", "rule_id": "general", "reason": "already_rewarded_by_other_rule" }
+        ]
+      }
+    },
+    {
+      "id": "tier3-rates",
+      "environment": {
+        "analysis_period": { "from": "2025-03", "to": "2025-03" },
+        "fee_mode": "existing_portfolio",
+        "metric_overrides": { "previous-month-spend": { "2025-02": { "KRW": 1300000 } } }
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          { "type": "purchase", "transaction": { "id": "t1", "occurred_at": "2025-03-05T14:00:00+09:00", "merchant": "emart", "billed_amount": { "KRW": 200000 } } },
+          { "type": "purchase", "transaction": { "id": "t2", "occurred_at": "2025-03-10T19:00:00+09:00", "merchant": "kimbap-heaven", "billed_amount": { "KRW": 100000 } } }
+        ]
+      },
+      "expected": {
+        "points_earned": { "mysh": 8500 },
+        "gross_rewards": { "KRW": 8500 },
+        "rewards": [
+          { "transaction_id": "t1", "rule_id": "shopping-special", "amount": { "POINTS:mysh": 7000 } },
+          { "transaction_id": "t2", "rule_id": "general", "amount": { "POINTS:mysh": 1500 } }
+        ]
+      }
+    },
+    {
+      "id": "telecom-spend-cap",
+      "environment": {
+        "analysis_period": { "from": "2025-03", "to": "2025-03" },
+        "fee_mode": "existing_portfolio",
+        "metric_overrides": { "previous-month-spend": { "2025-02": { "KRW": 1600000 } } }
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          { "type": "purchase", "transaction": { "id": "t1", "occurred_at": "2025-03-05T09:00:00+09:00", "merchant": "skt", "category": "telecom", "attributes": ["autopay"], "billed_amount": { "KRW": 70000 } } },
+          { "type": "purchase", "transaction": { "id": "t2", "occurred_at": "2025-03-12T09:00:00+09:00", "merchant": "kt", "category": "telecom", "attributes": ["autopay"], "billed_amount": { "KRW": 60000 } } },
+          { "type": "purchase", "transaction": { "id": "t3", "occurred_at": "2025-03-20T09:00:00+09:00", "merchant": "lg-uplus", "category": "telecom", "attributes": ["autopay"], "billed_amount": { "KRW": 50000 } } }
+        ]
+      },
+      "expected": {
+        "points_earned": { "mysh": 6000 },
+        "gross_rewards": { "KRW": 6000 },
+        "rewards": [
+          { "transaction_id": "t1", "rule_id": "telecom-special", "amount": { "POINTS:mysh": 3500 } },
+          { "transaction_id": "t2", "rule_id": "telecom-special", "amount": { "POINTS:mysh": 1500 } },
+          { "transaction_id": "t3", "rule_id": "general", "amount": { "POINTS:mysh": 1000 } }
+        ],
+        "outcomes": [
+          { "transaction_id": "t2", "rule_id": "general", "reason": "already_rewarded_by_other_rule" },
+          { "transaction_id": "t3", "rule_id": "telecom-special", "reason": "spend_cap_exhausted" }
+        ]
+      }
+    },
+    {
+      "id": "fuel-count-and-spend-cap",
+      "environment": {
+        "analysis_period": { "from": "2025-03", "to": "2025-03" },
+        "fee_mode": "existing_portfolio",
+        "metric_overrides": { "previous-month-spend": { "2025-02": { "KRW": 600000 } } }
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          { "type": "purchase", "transaction": { "id": "f1", "occurred_at": "2025-03-01T10:00:00+09:00", "merchant": "s-oil", "billed_amount": { "KRW": 150000 } } },
+          { "type": "purchase", "transaction": { "id": "f2", "occurred_at": "2025-03-08T10:00:00+09:00", "merchant": "s-oil", "billed_amount": { "KRW": 80000 } } },
+          { "type": "purchase", "transaction": { "id": "f3", "occurred_at": "2025-03-15T10:00:00+09:00", "merchant": "s-oil", "billed_amount": { "KRW": 50000 } } }
+        ]
+      },
+      "expected": {
+        "points_earned": { "mysh": 7420 },
+        "gross_rewards": { "KRW": 7420 },
+        "rewards": [
+          { "transaction_id": "f1", "rule_id": "fuel-soil", "amount": { "POINTS:mysh": 5280 } },
+          { "transaction_id": "f2", "rule_id": "fuel-soil", "amount": { "POINTS:mysh": 1740 } },
+          { "transaction_id": "f3", "rule_id": "general", "amount": { "POINTS:mysh": 400 } }
+        ],
+        "outcomes": [
+          { "transaction_id": "f3", "rule_id": "fuel-soil", "reason": "eligible_transaction_count_exhausted" }
+        ]
+      }
+    },
+    {
+      "id": "monthly-50k-pool",
+      "environment": {
+        "analysis_period": { "from": "2025-03", "to": "2025-03" },
+        "fee_mode": "existing_portfolio",
+        "metric_overrides": { "previous-month-spend": { "2025-02": { "KRW": 1600000 } } }
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          { "type": "purchase", "transaction": { "id": "p1", "occurred_at": "2025-03-03T13:00:00+09:00", "merchant": "lotte-department", "billed_amount": { "KRW": 1200000 } } },
+          { "type": "purchase", "transaction": { "id": "p2", "occurred_at": "2025-03-14T13:00:00+09:00", "merchant": "emart", "billed_amount": { "KRW": 100000 } } }
+        ]
+      },
+      "expected": {
+        "points_earned": { "mysh": 50000 },
+        "gross_rewards": { "KRW": 50000 },
+        "rewards": [
+          { "transaction_id": "p1", "rule_id": "shopping-special", "amount": { "POINTS:mysh": 50000 }, "raw_reward": { "POINTS:mysh": 60000 }, "pool_remaining_before": { "POINTS:mysh": 50000 } }
+        ],
+        "outcomes": [
+          { "transaction_id": "p2", "rule_id": "shopping-special", "reason": "pool_exhausted" },
+          { "transaction_id": "p2", "rule_id": "general", "reason": "pool_exhausted" }
+        ],
+        "periods": [
+          { "period": "2025-03", "pools": [ { "pool_id": "monthly-accrual-cap", "used": { "POINTS:mysh": 50000 }, "capacity": { "POINTS:mysh": 50000 } } ] }
+        ]
+      }
+    }
+  ]
+}

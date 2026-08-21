@@ -1,0 +1,12 @@
+{
+  "source_id": "kb-kpass-page",
+  "url": "https://card.kbcard.com/CRD/DVIEW/HCAMCXPRICAC0076?mainCC=a&cooperationcode=09321",
+  "fetched_at": "2026-08-21T13:47:17Z",
+  "http_status": 200,
+  "content_type": "text/html; charset=UTF-8",
+  "content_hash": "sha256:c7b3b31ef5b279c5d36bffafc932427ec383e18e3e7650c37f6708893211305c",
+  "bytes": 381390,
+  "snapshot_path": "fixtures/sources/kb-kpass-page/snapshot.html",
+  "user_agent": "card-benefits-snapshot/0.1 (+https://github.com/moreal/card-benefits)",
+  "note": "KB DVIEW product page for KB국민 K-패스카드 (server-rendered): 대중교통 10%, 생활서비스 5%, KB Pay 추가 5%, 연회비, 전월실적 기준·제외."
+}

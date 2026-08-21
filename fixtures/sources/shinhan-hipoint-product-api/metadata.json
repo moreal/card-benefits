@@ -1,0 +1,12 @@
+{
+  "source_id": "shinhan-hipoint-product-api",
+  "url": "https://shapi.shinhancard.com/card-apply/search/v1.0/getCardProductsInformation?entryId=200803120001",
+  "fetched_at": "2026-08-21T13:42:31Z",
+  "http_status": 200,
+  "content_type": "application/json",
+  "content_hash": "sha256:db8fea39742269728c91b257c956dbbf3b3bdb4cd11771142de4b88cf3258381",
+  "bytes": 17460,
+  "snapshot_path": "fixtures/sources/shinhan-hipoint-product-api/snapshot.json",
+  "user_agent": "card-benefits-snapshot/0.1 (+https://github.com/moreal/card-benefits)",
+  "note": "Product information JSON (annual fee per brand)."
+}

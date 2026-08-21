@@ -1,0 +1,12 @@
+{
+  "source_id": "hyundai-zfam2-detail",
+  "url": "https://www.hyundaicard.com/docfiles/resources/pc/html/carDtl/ZFE2_PC.html",
+  "fetched_at": "2026-08-21T13:42:45Z",
+  "http_status": 200,
+  "content_type": "text/html",
+  "content_hash": "sha256:a4cd075c22aa9f7e44a44a4220ab0643dce8fc6b4dc539d4c592bbbdd3c6d444",
+  "bytes": 79303,
+  "snapshot_path": "fixtures/sources/hyundai-zfam2-detail/snapshot.html",
+  "user_agent": "card-benefits-snapshot/0.1 (+https://github.com/moreal/card-benefits)",
+  "note": "Hyundai Card PC card-detail content fragment for Z family Edition2 (server-rendered benefit terms: five 10% areas, per-area tiered monthly caps, 1일 1회 rules)."
+}

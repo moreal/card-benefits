@@ -38,7 +38,41 @@ seedCards =
   , ("cards/kb-my-wesh.yaml", [], Verified)
   , ("cards/hyundai-zwork-edition2.yaml", [Assumption (SpecPath ["spend_metrics", "previous-month-spend", "date_basis"]) (String "occurred_date") Nothing], AssumptionBased)
   , ("cards/shinhan-cheoeum.yaml", [Assumption (SpecPath ["benefits", "telecom-10", "limits", "eligible_transactions", "selection"]) (String "chronological") Nothing], AssumptionBased)
+  , ("cards/kb-kpass.yaml", [], Verified)
+  ,
+    ( "cards/hyundai-zfamily-edition2.yaml"
+    ,
+      [ Assumption (SpecPath ["benefits", "online-mall-10", "limits", "eligible_transactions", "selection"]) (String "chronological") Nothing
+      , Assumption (SpecPath ["benefits", "hospital-pharmacy-10", "limits", "eligible_transactions", "selection"]) (String "chronological") Nothing
+      , Assumption (SpecPath ["benefits", "academy-10", "limits", "eligible_transactions", "selection"]) (String "chronological") Nothing
+      , Assumption (SpecPath ["benefits", "fuel-10", "limits", "eligible_transactions", "selection"]) (String "chronological") Nothing
+      ]
+    , AssumptionBased
+    )
+  ,
+    ( "cards/shinhan-hipoint.yaml"
+    ,
+      [ Assumption (SpecPath ["benefits", "fuel-soil", "reward"]) fuelRewardAssumption (Just "기준유가 리터당 1,700원 가정")
+      , Assumption (SpecPath ["benefits", "fuel-soil", "limits", "eligible_transactions", "selection"]) (String "chronological") Nothing
+      , Assumption (SpecPath ["benefits", "fuel-hd", "reward"]) fuelRewardAssumption (Just "기준유가 리터당 1,700원 가정")
+      , Assumption (SpecPath ["benefits", "fuel-hd", "limits", "eligible_transactions", "selection"]) (String "chronological") Nothing
+      ]
+    , AssumptionBased
+    )
   ]
+
+-- | 주유 적립: 60P per liter at an assumed 기준유가 of 1,700원.
+fuelRewardAssumption :: Value
+fuelRewardAssumption =
+  object
+    [ "points_per_unit"
+        .= object
+          [ "points" .= ("mysh" :: String)
+          , "unit" .= object ["KRW" .= (1700 :: Int)]
+          , "points_per_unit" .= (60 :: Int)
+          , "accrual" .= ("per_transaction" :: String)
+          ]
+    ]
 
 spec :: Spec
 spec = describe "seed fixture provenance" $ mapM_ (\(rel, as, st) -> cardSpec rel as st) seedCards

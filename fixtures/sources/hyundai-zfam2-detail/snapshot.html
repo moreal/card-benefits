@@ -1,0 +1,1113 @@
+<style>
+    .h512 {height: 512px !important;}
+    .box_card_type.z_card .item_wrap .item .svg{opacity: 0.8;}    
+    .box_card_type.z_card .item_wrap.col2 .item{height: 358px!important;}
+    .box_card_type .item .sub_txt.pos_abs { position: absolute; left: 40px; bottom: 40px; }
+    
+    .sub_txt.bottom_about {margin-top:46px;}
+    /* .big_accod {border-top: none;}/ */ /* 2026-01-05 Q11955 삭제 */
+    #tomsachs_info .card_design_wrap_2 {padding-top: 120px;}
+    #tomsachs_info .highlight_half {background: linear-gradient(to bottom, transparent 0 1px, #fbff00 1px calc(100% - 1px)) !important; color: #000;}
+    #tomsachs_info .h4_m_ctr .highlight_half {background: linear-gradient(to bottom, transparent 0 3px, #fbff00 3px calc(100% - 1px), transparent calc(100% - 1px) 100%) !important; color: #000;}
+    #popTomsachsSelect .box_content {padding:0}
+    #popTomsachsSelect .layer_wrap .swiper-button-prev{left:40px;background:url('/docfiles/resources/pc/images/common/icon/w32/ico_arrowB_back.png') no-repeat center center / 32px;top:290px}
+    #popTomsachsSelect .layer_wrap .swiper-button-next{right:40px;background:url('/docfiles/resources/pc/images/common/icon/w32/ico_arrowB_forward.png') no-repeat center center / 32px;top:290px}
+    #popTomsachsSelect .layer_wrap .swiper-pagination{width:100%;left:0;top:453px}
+    #popTomsachsSelect .layer_wrap .swiper-pagination-bullet{width:6px;height:6px;margin:0 3px;}
+    #popTomsachsSelect .layer_wrap .swiper-pagination-bullet-active{background:#000}
+    #popTomsachsSelect .layer_wrap .swiper-pagination + .caution_list {margin-top:40px;padding-top: 28px; border-top: 1px solid #ebebeb;}
+    #popTomsachsSelect .box_content.swiper-wrapper .swiper-slide {padding-bottom:0}
+    #popTomsachsSelect .layer_head {padding:40px 56px 10px}
+    #popTomsachsSelect .card_select {margin-top:26px}
+    #popTomsachsSelect .card_select + .caution_list {margin-top:40px}
+    #popTomsachsSelect .card_select ul + p{margin-top:66px}
+    #popTomsachsSelect .caution_list p + ul {margin-top:4px;}
+</style>
+<!-- 카드 디자인소개 영역 -->
+<div class="card_design_container">
+	<div class="card_design_wrap">
+		<div class="tit">
+			<p class="h0_b_ctr_size40">현대카드Z family Edition2의<br>특별한 디자인을 소개합니다.
+            </p>
+		</div>
+		<ul class="over">
+      <li>
+				<a id="btnCardSelect02" href="javascript:detail.open('popCardSelect', this.id)">
+					<p class="plate_img">
+						<img alt="" src="/img/com/card/card_ZFE2_BY_f.png">
+					</p>
+          <p class="p1_m_ctr_1ln">Z Metal</p>
+				</a>
+			</li>
+      <li>
+				<a id="btnCardSelect01" href="javascript:detail.open('popCardSelect', this.id)">
+					<p class="plate_img">
+						<img alt="" src="/img/com/card/card_ZFE2_G1_f.png">
+					</p>
+					<p class="p1_m_ctr_1ln">Z core</p>
+				</a>
+			</li>
+			<li>
+				<a id="btnCardSelect" href="javascript:detail.open('popCardSelect', this.id)">
+					<p class="plate_img">
+						<img alt="" src="/img/com/card/card_ZFE2_BA_f.png">
+					</p>
+					<p class="p1_m_ctr_1ln">Z family</p>
+				</a>
+			</li>
+		</ul> <!-- 2025-08-19 Q11817 순서변경 -->
+	</div>
+</div>
+<!--// 카드 디자인소개 영역 -->
+<!-- 2025-06-20 Q11791 추가 -->
+<!-- 톰 삭스 디자인 소개 영역 -->
+<div class="card_design_container card_design_container_2" id="tomsachs_info"></div>
+<!-- //톰 삭스 디자인 소개 영역 -->
+<!-- //2025-06-20 Q11791 추가 -->
+<!--  section -->
+<div class="section">
+    <!-- 기본 혜택 -->
+    <!-- <div class="box_card_type z_card">
+        < !-- cate_tit -- >
+        <div class="cate_tit">
+            <p class="h3_b_lt">기본 혜택</p>
+        </div>
+        < !--  item_wrap -- >
+        <div class="item_wrap">
+            <div class="item">
+                <div class="item_tit">
+                    <em class="h3_b_lt">온라인 쇼핑몰</em>
+                    <p class="h0_b_lt_size55">10 <span class="h0_b_lt_size40">% 청구 할인</span></p>
+                </div>
+                <div class="img_area logo type2">
+                    <img class="svg plt_xero_m" src="/docfiles/resources/pc/images/common/svg/ico_shop_002.svg" alt="인터넷쇼핑 아이콘"/>
+                </div>
+                < !-- plus_btn 팝업버튼 -- >
+                <span class="plus_btn"></span>
+                <a class="link" id="btnSale" href="javascript:popup.open('popSale', this.id, '#popSale01');"><span class="a11y">온라인 쇼핑몰 바로가기</span></a>
+            </div>
+        </div>
+        <div class="item_wrap col2">
+            <div class="item">
+                <div class="item_tit">
+                    <em class="h3_b_lt">병원·약국, 학원, 주유</em>
+                    <p class="h0_b_lt_size55">10 <span class="h0_b_lt_size40">% 청구 할인</span></p>
+                </div>
+                <div class="img_area logo ">
+                    <img class="svg plt_xero_m" src="/docfiles/resources/pc/images/common/svg/ico_fin_071.svg" alt="할인 아이콘"/>
+                </div>
+                < !-- plus_btn 팝업버튼 -- >
+                <span class="plus_btn"></span><a class="link" id="btnSale02" href="javascript:popup.open('popSale', this.id, '#popSale02');"><span class="a11y">병원·약국, 학원, 주유 바로가기</span></a>
+            </div>
+            < !-- m~m3,boost 걍으 보너스리워드 적립란 고정 -- >
+            <div class="item">
+                <div class="item_tit">
+                    <em class="h3_b_lt">생활 요금 정기 결제</em> 
+                    <p class="h0_b_lt_size55">10 <span class="h0_b_lt_size40">% 청구 할인</span></p>
+                </div>
+                <div class="img_area logo ">
+                    <img class="svg plt_xero_m" src="/docfiles/resources/pc/images/common/svg/ico_fin_030.svg" alt="생활 요금 정기 결제 아이콘"/>
+                </div>
+                < !-- plus_btn 팝업버튼 -- >
+                <span class="plus_btn"></span><a class="link" id="btnSale05" href="javascript:popup.open('popSale', this.id, '#popSale05');"><span class="a11y">생활 요금 정기 결제 바로가기</span></a>
+            </div>
+        </div>
+    </div> -->
+    <!-- //기본 혜택 -->
+    <div class="box_card_type z_card">
+        <!-- cate_tit -->
+        <div class="cate_tit">
+            <p class="h3_b_lt">기본 혜택</p>
+        </div>
+        <!--  item_wrap -->
+        <div class="item_wrap save_icon">
+            <div class="item h512">
+                <div class="item_tit">
+                    <em class="h3_b_lt">가족 소비 영역</em><!-- 2024-04-08 Q20542 문구수정 --><!-- 2024-04-19 Q20542 추가수정 -->
+                    <p class="h0_b_lt_size55">10<span class="h0_b_lt_size40"> % 청구 할인</span></p>
+                </div>
+                <ul>
+                    <li>
+                        <img class="svg plt_xero_m" alt="온라인 쇼핑몰 아이콘" src="/docfiles/resources/pc/images/common/svg/ico_shop_002.svg">
+                        <p class="h4_b_ctr">온라인 쇼핑몰</p>
+                        <span class="p1_m_ctr">네이버쇼핑, 쿠팡,<br> G마켓, 옥션, 11번가,<br> SSG.COM, 컬리</span>
+                    </li>
+                    <li class="ml40">
+                        <img class="svg plt_xero_m" alt="병원 약국 아이콘" src="/docfiles/resources/pc/images/common/svg/ico_health.svg">
+                        <p class="h4_b_ctr">병원&middot;약국</p>
+                        <span class="p1_m_ctr">종합병원, 한의원, 약국<br> 등 병원·약국 업종</span>
+                    </li>
+                    <li class="ml40">
+                        <img class="svg plt_xero_m" alt="학원 아이콘" src="/docfiles/resources/pc/images/common/svg/ico_edu.svg">
+                        <p class="h4_b_ctr">학원</p>
+                        <span class="p1_m_ctr">입시학원, 예체능학원,<br> 자동차학원 등 학원<br> 업종</span>
+                    </li>
+                    <li class="ml40">
+                        <img class="svg plt_xero_m" alt="주유 아이콘" src="/docfiles/resources/pc/images/common/svg/ico_veh_009.svg">
+                        <p class="h4_b_ctr">주유</p>
+                        <span class="p1_m_ctr">GS칼텍스, SK에너지,<br> HD현대오일뱅크,<br>S-OIL</span>
+                    </li>
+                    <li class="ml40">
+                        <img class="svg plt_xero_m" src="/docfiles/resources/pc/images/common/svg/ico_fin_030.svg" alt="일상생활 아이콘"/>
+                        <p class="h4_b_ctr">생활 요금 정기 결제</p>
+                        <span class="p1_m_ctr">이동통신요금(SKT, KT, LG U+),<br>아파트 관리비,<br>도시가스 요금</span>
+                    </li>
+                </ul>
+                <!-- 2026-03-20 Q12381 추가 -->
+                <div class="sub_txt pos_abs">
+                    <p class="h3_m_lt">전월 이용금액 50만원/100만원 이상 시 월 6천원/1만원 한도</p>
+                </div>
+                <!-- // 2026-03-20 Q12381 추가 -->
+                <!-- plus_btn 팝업버튼 -->
+                <span class="plus_btn"></span>
+                <a class="link" id="btnSale01" href="javascript:popup.open('popSale', this.id, '#popSale01');"><span class="a11y">기본 혜택 바로가기</span></a>
+            </div>
+        </div>
+    </div>
+    <!-- s: box_card_type -->
+    <div class="box_card_type">
+        <div class="cate_tit">
+            <p class="h3_b_lt">메탈 플레이트</p>
+        </div>
+        <!--  item_wrap -->
+        <div class="item_wrap">
+            <div class="item">
+                <div class="item_tit">
+                    <em class="h3_b_lt">Z Metal</em>
+                </div>
+                <div>
+                    <p class="h0_b_lt_size40">차별화된 가치를 느낄 수 있는<br>메탈 플레이트 제공</p>
+                    <p class="h4 mt8">(2026. 1. 1 ~ 12. 31)</p> <!-- 2025-12-18 Q11817 날짜수정 -->
+                </div>
+                <div class="img_area logo type2">
+                    <img class="svg" src="/docfiles/resources/pc/images/common/svg/ico_cp_017.svg" alt="">
+                </div>
+                <span class="plus_btn"></span>
+                <a class="link" href="javascript:popup.open('popMetalPlate', this.id, '#popAffiService01');">
+                    <span class="a11y">메탈플레이트 바로가기</span>
+                </a>
+            </div>
+        </div>
+        <!--  //item_wrap -->
+    </div>
+    <!-- e: box_card_type -->
+    <!-- 2025-02-19 Q11793 추가 -->
+    <!-- s: Visa/Amex 플래티넘 서비스  -->
+    <div class="ect_wrap">
+        <div class="ect_service mt160">
+            <h3 class="h3_b_ctr">Visa/Amex 플래티넘서비스</h3>
+            <p class="p1_m_ctr">Visa/Amex 브랜드 플래티넘 기본서비스 제공</p>
+            <p class="p1_b_ctr">
+                <a id="btnPlatinum" href="javascript:popup.open('popPlatinumService', this.id);"><span class="textbico_small">Visa/Amex 플래티넘서비스 자세히 보기</span></a>
+            </p>
+        </div>
+    </div>
+    <!-- e: Visa/Amex 플래티넘 서비스 -->
+    <!-- // 2025-02-19 Q11793 추가 -->
+    
+    <!-- 애플페이 -->
+    <div class="pay3_area">
+        <p class="img"><img class="svg w250" alt="Apple Pay" src="/docfiles/resources/pc/images/pay/ico_applepay_nfc.svg"></p>
+        <p class="h3_b_ctr_2ln mt24">국내, 해외 어디서든 쉽고 안전하고 재빠르게 Apple Pay</p>
+        <p class="p1_m_ctr_2ln mt8">위 마크가 있는 곳이라면, Apple Pay를 이용할 수 있습니다.</p>
+        <p class="p1_b_1 mt24"><a href="/cpu/ug/CPUUG4001_01.hc"><span class="textbico_small">Apple Pay 이용 안내 바로가기</span></a></p>
+    </div>
+    <!-- //애플페이 --> <!-- 2026-01-02 Q11955 수정 -->
+
+    <!-- 3층 구독 -->
+    <div class="card_mount">
+        <i class="ico_onoff3 w86"></i>
+        <h3 class="h3_b_ctr">해당 상품은 현대카드 3층 시스템이 탑재된 카드입니다.</h3>
+        <p class="p1_m_ctr_1ln">아직도 카드의 기본 혜택만 받고 계신가요?<br>
+            이제 3층 시스템을 통해 원하는 혜택 패키지를 구독하고,<br>
+            나에게 꼭 맞춘 무료 혜택을 선물 받아보세요!
+        </p>
+        <p class="p1_b_ctr_1ln">
+            <a href="/cpc/on/CPCON0101_01.hc"><span class="textbico_small">자세히 보기</span></a>
+        </p>
+    </div>
+    <!-- //3층 구독 -->
+    <!-- 금융서비스 -->
+    <div class="finance_service"><!-- nodejs comment : card_detail.js 공통영역 --></div>
+    <!--// 금융서비스 -->
+    <!-- 카드 이용 유의사항 -->
+    <div class="ect_service">
+        <h3 class="h3_b_ctr">카드 이용 유의사항</h3>
+        <p class="p1_b_ctr">
+            <a id="btnCardUse" href="javascript:popup.open('popCardUse', this.id, '#popCardUse01');"><span class="textbico_small">카드 이용 유의사항 자세히 보기</span></a>
+        </p>
+    </div>
+    <!-- //카드 이용 유의사항 -->
+    <ul class="terms_wrap">
+        <li>
+            <p class="p1_m_lt_1ln">시각장애인 및 고령자를 위한 상품요약 안내 음성지원서비스</p>
+            <a class="p1_b_1" href="/doc/ZfamilyEd2_VOICE_GUIDE.mp3" target="_blank"><span class="ico_speaker">안내듣기</span></a>
+        </li>
+        <li>
+            <p class="p1_m_lt_1ln">카드 안내를 위한 상품설명서(약관) 다운로드 서비스</p>
+            <a class="p1_b_1" href="/cpu/ug/CPUUG2001_0405.hc?cDS=00&c=03169" target="_blank"><span class="ico_download">다운로드</span></a>
+        </li>
+    </ul>
+    <!-- s: 이용안내 -->
+    <div class="useinfo">
+        <p class="h4_b_lt">확인해 주세요</p>
+        <div class="box_bul">
+            <ul class="bul_list">
+                <li>모든 가맹점은 현대카드 가맹점 등록 및 업종 분류 기준입니다.</li>
+                <li>당사는 상품설명서의 내용을 준수합니다.</li>
+                <li>동일 기간 내 다수의 신용카드를 신청할 경우 개인신용평점, 이용 한도 등에 영향을 미칠 수 있습니다.</li>
+                <li>카드 이용 시 제공되는 포인트 및 할인 혜택 등의 부가서비스는 카드 신규 출시(2024년 1월 19일) 이후 3년 이상 축소&middot;폐지 없이 유지됩니다.<br>
+                    상기에도 불구하고 다음과 같은 사유가 발생한 경우 카드사는 부가서비스를 변경할 수 있습니다.
+                    <ul class="dash_list">
+                        <li>카드사의 휴업&middot;파산&middot;경영상의 위기 등에 따른 불가피한 경우</li>
+                        <li>제휴업체의 휴업&middot;파산&middot;경영상의 위기로 인해 불가피하게 부가서비스를 축소&middot;변경하는 경우로서 다른 제휴업체를 통해 동종의 유사한 부가서비스 제공이 불가한 경우</li>
+                        <li>제휴업체가 카드사의 의사에 반하여 해당 부가서비스를 축소하거나 변경 시, 당초 부가서비스에 상응하는 다른 부가서비스를 제공하는 경우</li>
+                        <li>부가서비스를 3년 이상 제공한 상태에서 해당 부가서비스로 인해 상품의 수익성이 현저히 낮아진 경우</li>
+                    </ul>
+                </li>
+                <li>카드사가 부가서비스를 변경하는 경우에는 부가서비스 변경 사유, 변경 내용 등 사유 발생 즉시 홈페이지에 게시하고 개별 고지 방법 중 2가지 이상의 방법으로 고지하여 드립니다. 특히 카드 신규 출시 이후 3년 이상 경과했고, 해당 카드의 수익성 유지가 어려워져 부가서비스를 변경하는 경우에는 변경일 6개월 전부터 2가지 이상의 방법으로 매월 개별 고지해 드립니다.
+                    <ul class="dash_list">
+                        <li>개별 고지 방법 : 서면 교부, 우편 또는 이메일, 전화 또는 팩스, 휴대폰 메시지 또는 이에 준하는 전자적 의사표시</li>
+                    </ul>
+                </li>
+                <li>연회비는 카드 발급 시 선청구됩니다.</li>
+                <li>카드 연회비(기본연회비 + 제휴연회비)는 보유 카드별로 청구됩니다 </li>
+            </ul>
+            <ul class="bul_list line_top">
+                <li class="fw_bold">카드 이용 대금 연체 시 약정 금리 + 연체 가산 금리 3%의 연체 금리가 적용됩니다.(회원별, 이용 상품별 차등 적용/법정 최고 금리 20% 이내)<br>단, 연체 발생 시점에 약정 금리가 없는 경우 아래와 같이 적용  
+                    <ul class="dash_list">
+                        <li>일시불 : 거래 발생 시점 기준 최소 기간(2개월)의 유이자 할부 약정 금리 + 연체 가산 금리 3%</li>
+                        <li>무이자 할부 : 거래 발생 시점 기준 동일한 할부 계약 기간의 유이자 할부 약정 금리 + 연체 가산 금리 3%</li>
+                    </ul>
+                </li>
+                <li class="fw_bold">상환 능력에 비해 신용카드 이용금액이 과도할 경우, 귀하의 개인신용평점이 하락할 수 있습니다.</li>
+                <li class="fw_bold">개인신용평점 하락 시 금융거래와 관련된 불이익이 발생할 수 있습니다.</li>
+                <li class="fw_bold">일정 기간 원리금을 연체할 경우, 모든 원리금을 변제할 의무가 발생할 수 있습니다.</li>
+                <li>신용카드 발급이 부적정한 경우(연체금 보유, 개인신용평점 낮음 등) 카드 발급이 제한될 수 있습니다.</li>
+                <li>카드 이용대금과 이에 수반되는 모든 수수료를 지정된 대금 결제일에 상환합니다.</li>
+                <li>금융소비자는 금융소비자보호법 제19조 제1항에 따라 해당 상품 또는 서비스에 대하여 설명을 받을 권리가 있습니다.</li>
+                <li>자세한 내용 및 이용 조건은 카드 신청 전 현대카드 홈페이지 및 상품설명서, 약관 참고</li>
+                <li>준법감시심의필 제 260324-005호 (2026.03.24 ~ 2027.03.23)</li> <!-- 2026-04-09 Q12381 수정 -->
+                <li>여신금융협회 심의필 제 2026-C1h-04547호 (2026.04.01 ~ 2027.03.31)</li> <!-- 2026-04-09 Q12381 수정 -->
+            </ul>
+        </div>
+    </div>
+    <!-- e: 이용안내 -->
+</div>
+<!-- // section -->
+<!-- 기본 혜택 팝업 -->
+<div class="modal_pop static scrBarWrap modal_card_view " id="popSale" data-pop-type="static" data-type="scrSel">
+    <!-- 타입 확장을 위한 클래스 추가는 modal_pop에  -->
+    <div class="modal_wrap">
+        <div class="modal_container">
+            <div class="layer_wrap w996">
+                <div class="layer_head">
+                    <h1 class="h2_b_lt">기본 혜택</h1>
+                </div>
+                <div class="layer_body">
+                    <div class="box_content">
+                        <!-- box_top_tit -->
+                        <!-- <div class="box_top_tit">
+                            <h3 class="h3_b_lt">5개 영역 청구 할인</h3>
+                        </div> -->
+                        <!-- //box_top_tit -->
+                        <!-- 온라인 쇼핑몰 -->
+                        <!-- big_accod -->
+                        <div class="big_accod accodWrap">
+                            <div class="box_tit">
+                                <a title="온라인 쇼핑몰 열기" class="h3_b_lt accodBtn" id="popSale01"  href="javascript:;" data-title="온라인 쇼핑몰">온라인 쇼핑몰</a>
+                            </div>
+                            <div class="accodSlide">
+                                <!-- box_line -->
+                                <div class="box_line" >
+                                    <ul class="list_line">
+                                        <li>
+                                            <div class="tit">
+                                                <p class="p1_b_lt_1ln">혜택</p>
+                                            </div>
+                                            <div class="con">
+                                                <p class="p1_b_lt_1ln">온라인 쇼핑몰 이용 금액의 10% 청구 할인</p>
+                                            </div>
+                                        </li>
+                                        <li>
+                                            <div class="tit">
+                                                <p class="p1_b_lt_1ln">대상점</p>
+                                            </div>
+                                            <div class="con">
+                                                <p class="p1_m_lt_1ln">네이버쇼핑, 쿠팡, G마켓, 옥션, 11번가, SSG.COM, 컬리</p>
+                                            </div>
+                                        </li>
+                                        <li>
+                                            <div class="tit">
+                                                <p class="p1_b_lt_1ln">할인 한도</p>
+                                            </div>
+                                            <div class="con">
+                                                <ul class="bul_list">
+                                                    <li>전월 이용 금액 50만원 이상 시 월 6천원 할인</li>
+                                                    <li>전월 이용 금액 100만원 이상 시 월 1만원 할인</li>
+                                                </ul>
+                                            </div>
+                                        </li>
+                                        <li>
+                                            <div class="tit">
+                                                <p class="p1_b_lt_1ln">유의사항</p>
+                                            </div>
+                                            <div class="con">
+                                                <ul class="bul_list">
+                                                    <li class="fw_bold">전월 이용 금액 50만원 미만 시 혜택 제외</li>
+                                                    <li class="fw_bold">대상 온라인 쇼핑몰 통합 1일 1회 할인 적용(본인 + 가족 카드 합산)</li>
+                                                    <li>네이버쇼핑의 경우 네이버 도메인(naver.com)으로 확인되는 가맹점에 한해 할인 적용</li>
+                                                    <li class="fw_bold">쿠팡의 경우 쿠팡이츠 결제 건은 혜택 제외</li>
+                                                    <li class="fw_bold">대상 온라인 쇼핑몰의 공식 홈페이지 및 앱 내 결제 건에 한해 할인 적용되며, 상품 선택 시 연결된 다른 사이트 및 앱에서 결제한 경우 혜택 제외</li>
+                                                </ul>
+                                            </div>
+                                        </li>
+                                    </ul>
+                                </div>
+                                <!-- //box_line -->
+                            </div>
+                        </div>
+                        <!-- //big_accod -->
+                        <!-- 병원 약국 -->
+                        <!-- big_accod -->
+                        <div class="big_accod accodWrap">
+                            <div class="box_tit">
+                                <a title="병원 약국 열기" class="h3_b_lt accodBtn" id="popSale02"  href="javascript:;" data-title="병원 약국">병원&middot;약국</a>
+                            </div>
+                            <div class="accodSlide">
+                                <!-- box_line -->
+                                <div class="box_line">
+                                    <ul class="list_line">
+                                        <li>
+                                            <div class="tit">
+                                                <p class="p1_b_lt_1ln">혜택</p>
+                                            </div>
+                                            <div class="con">
+                                                <p class="p1_b_lt_1ln">병원&middot;약국 업종 이용 금액의 10% 청구 할인</p>
+                                            </div>
+                                        </li>
+                                        <li>
+                                            <div class="tit">
+                                                <p class="p1_b_lt_1ln">대상점</p>
+                                            </div>
+                                            <div class="con">
+                                                <p class="p1_m_lt_1ln">종합병원, 한의원, 약국 등 병원&middot;약국 업종</p>
+                                            </div>
+                                        </li>
+                                        <li>
+                                            <div class="tit">
+                                                <p class="p1_b_lt_1ln">할인 한도</p>
+                                            </div>
+                                            <div class="con">
+                                                <ul class="bul_list">
+                                                    <li>전월 이용 금액 50만원 이상 시 월 6천원 할인</li>
+                                                    <li>전월 이용 금액 100만원 이상 시 월 1만원 할인</li>
+                                                </ul>
+                                            </div>
+                                        </li>
+                                        <li>
+                                            <div class="tit">
+                                                <p class="p1_b_lt_1ln">유의사항</p>
+                                            </div>
+                                            <div class="con">
+                                                <ul class="bul_list fw_bold">
+                                                    <li>전월 이용 금액 50만원 미만 시 혜택 제외</li>
+                                                    <li>대상 병원&middot;약국 업종 통합 1일 1회 할인 적용(본인 + 가족 카드 합산)</li>
+                                                    <li>동물병원, 의료기기 및 요양병원 업종 혜택 제외</li>
+                                                </ul>
+                                            </div>
+                                        </li>
+                                    </ul>
+                                </div>
+                                <!-- //box_line -->    
+                            </div>
+                        </div>
+                        <!-- //big_accod -->
+                        <!-- 학원 -->
+                        <!-- big_accod -->
+                        <div class="big_accod accodWrap">
+                            <div class="box_tit">
+                                <a title="학원 열기" class="h3_b_lt accodBtn" id="popSale03"  href="javascript:;" data-title="학원">학원</a>
+                            </div>
+                            <div class="accodSlide">
+                                <!-- box_line -->
+                                <div class="box_line">
+                                    <ul class="list_line">
+                                        <li>
+                                            <div class="tit">
+                                                <p class="p1_b_lt_1ln">혜택</p>
+                                            </div>
+                                            <div class="con">
+                                                <p class="p1_b_lt_1ln">학원 이용 금액의 10% 청구 할인</p>
+                                            </div>
+                                        </li>
+                                        <li>
+                                            <div class="tit">
+                                                <p class="p1_b_lt_1ln">대상점</p>
+                                            </div>
+                                            <div class="con">
+                                                <p class="p1_m_lt_1ln">입시학원, 예체능학원, 자동차학원 등 학원 업종</p>
+                                            </div>
+                                        </li>
+                                        <li>
+                                            <div class="tit">
+                                                <p class="p1_b_lt_1ln">할인 한도</p>
+                                            </div>
+                                            <div class="con">
+                                                <ul class="bul_list">
+                                                    <li>전월 이용 금액 50만원 이상 시 월 6천원 할인</li>
+                                                    <li>전월 이용 금액 100만원 이상 시 월 1만원 할인</li>
+                                                </ul>
+                                            </div>
+                                        </li>
+                                        <li>
+                                            <div class="tit">
+                                                <p class="p1_b_lt_1ln">유의사항</p>
+                                            </div>
+                                            <div class="con">
+                                                <ul class="bul_list fw_bold">
+                                                    <li>전월 이용 금액 50만원 미만 시 혜택 제외</li>
+                                                    <li>대상 학원 업종 통합 1일 1회 할인 적용(본인 + 가족 카드 합산)</li>
+                                                </ul>
+                                            </div>
+                                        </li>
+                                    </ul>
+                                </div>
+                                <!-- //box_line -->       
+                            </div>
+                        </div>
+                        <!-- //big_accod -->
+                        <!-- 주유 -->
+                        <!-- big_accod -->
+                        <div class="big_accod accodWrap">
+                            <div class="box_tit">
+                                <a title="주유 열기" class="h3_b_lt accodBtn" id="popSale04"  href="javascript:;" data-title="주유">주유</a>
+                            </div>
+                            <div class="accodSlide">
+                                <!-- box_line -->
+                                <div class="box_line">
+                                    <ul class="list_line">
+                                        <li>
+                                            <div class="tit">
+                                                <p class="p1_b_lt_1ln">혜택</p>
+                                            </div>
+                                            <div class="con">
+                                                <p class="p1_b_lt_1ln">대상점 주유 금액의 10% 청구 할인</p>
+                                            </div>
+                                        </li>
+                                        <li>
+                                            <div class="tit">
+                                                <p class="p1_b_lt_1ln">대상점</p>
+                                            </div>
+                                            <div class="con">
+                                                <p class="p1_m_lt_1ln">GS칼텍스, SK에너지, HD현대오일뱅크, S-OIL</p>
+                                            </div>
+                                        </li>
+                                        <li>
+                                            <div class="tit">
+                                                <p class="p1_b_lt_1ln">할인 한도</p>
+                                            </div>
+                                            <div class="con">
+                                                <ul class="bul_list">
+                                                    <li>전월 이용 금액 50만원 이상 시 월 6천원 할인 </li>
+                                                    <li>전월 이용 금액 100만원 이상 시 월 1만원 할인</li>                   
+                                                </ul>
+                                            </div>
+                                        </li>
+                                        <li>
+                                            <div class="tit">
+                                                <p class="p1_b_lt_1ln">유의사항</p>
+                                            </div>
+                                            <div class="con">
+                                                <ul class="bul_list fw_bold">
+                                                    <li>전월 이용 금액 50만원 미만 시 혜택 제외</li>
+                                                    <li>대상 주유소 통합 1일 1회 할인 적용(본인 + 가족 카드 합산)</li>
+                                                </ul>
+                                            </div>
+                                        </li>
+                                    </ul>
+                                </div>
+                                <!-- //box_line -->       
+                            </div>
+                        </div>
+                        <!-- //big_accod -->
+                        <!-- 생활 요금 정기 결제 -->
+                        <!-- big_accod -->
+                        <div class="big_accod accodWrap">
+                            <div class="box_tit">
+                                <a title="생활 요금 정기 결제 열기" class="h3_b_lt accodBtn" id="popSale05"  href="javascript:;" data-title="생활 요금 정기 결제">생활 요금 정기 결제</a>
+                            </div>
+                            <div class="accodSlide">
+                                <!-- box_line -->
+                                <div class="box_line">
+                                    <ul class="list_line">
+                                        <li>
+                                            <div class="tit">
+                                                <p class="p1_b_lt_1ln">혜택</p>
+                                            </div>
+                                            <div class="con">
+                                                <p class="p1_b_lt_1ln">생활 요금 정기 결제 금액의 10% 청구 할인</p>
+                                            </div>
+                                        </li>
+                                        <li>
+                                            <div class="tit">
+                                                <p class="p1_b_lt_1ln">대상 생활 요금</p>
+                                            </div>
+                                            <div class="con">
+                                                <p class="p1_m_lt_1ln">이동통신 요금, 아파트 관리비, 도시가스 요금</p>
+                                            </div>
+                                        </li>
+                                        <li>
+                                            <div class="tit">
+                                                <p class="p1_b_lt_1ln">할인 한도</p>
+                                            </div>
+                                            <div class="con">
+                                                <ul class="bul_list">
+                                                    <li>전월 이용 금액 50만원 이상 시 월 6천원 할인</li>
+                                                    <li>전월 이용 금액 100만원 이상 시 월 1만원 할인 </li>
+                                                </ul>
+                                            </div>
+                                        </li>
+                                        <li>
+                                            <div class="tit">
+                                                <p class="p1_b_lt_1ln">유의사항</p>
+                                            </div>
+                                            <div class="con">
+                                                <ul class="bul_list">
+                                                    <li class="fw_bold">전월 이용 금액 50만원 미만 시 혜택 제외</li>
+                                                    <li>대상 생활 요금 통합 할인 적용(본인 + 가족 카드 합산)</li>
+                                                    <li>대상 생활 요금 정기 결제를 신청하여 매달 결제 발생 시 할인 적용</li>
+                                                    <li class="fw_bold">휴대폰 요금은 비정기 결제 건 및 알뜰폰·선불폰·결합상품(인터넷, TV, 유선전화 등) 요금 제외</li>
+                                                    <li class="fw_bold">아파트 관리비는 현대카드로 정기 결제 신청이 가능한 아파트에 한하며, 납부대행사와 계약되지 않은 일부 아파트는 혜택 제공 불가</li>
+                                                    <li class="fw_bold">도시가스 요금은 가정용(주택용)·일부 영업용 대상이며 관리사무소 일괄 납부 건 제외</li>
+                                                    <li>일부 도시가스사의 경우 정기 결제가 제한될 수 있으니, 신청 전 해당 도시가스사 확인 필수</li>
+                                                    <li>아파트 관리비, 도시가스 요금 정기 결제 관련 자세한 내용은 ‘홈페이지 &gt; My Account &gt; 생활요금 납부서비스 &gt; 정기결제’ 참고</li>
+                                                </ul>
+                                            </div>
+                                        </li>
+                                    </ul>
+                                </div>
+                                <!-- //box_line -->
+                            </div>
+                        </div>
+                        <!-- //big_accod -->
+                        <!-- infocontWrap -->
+                        <div class="accodWrap infocontWrap">
+                            <p class="p1_b_lt_1ln title"><a title="혜택 제공 기준 상세 " class="accodBtn" href="javascript:;" data-title="혜택 제공 기준 상세 ">혜택 제공 기준</a> </p>
+                            <div class="accodSlide">
+                                <ul class="box_infocont">
+                                    <li class="list_item">
+                                        <div class="box_title">
+                                            <p class="p1_b_lt_1ln">전월 이용 금액 산정 기준</p>
+                                        </div><!-- sub_item -->
+                                        <div class="sub_item">
+                                            <ul class="bul_list">
+                                                <li class="fw_bold">전월 이용 금액은 전월 1일 ~ 말일까지 현대카드Z family Edition2(본인+가족 카드) 일시불 및 할부 이용 금액임</li>
+                                                <li>전월 이용 금액 50만원 이상 시, 당월 1일부터 말일까지 정상 금액 결제 후 할인 적용된 금액으로 회원별 카드 이용 대금 결제일에 청구</li>
+                                                <li class="fw_bold">전월 이용 금액 50만원 미만 시 할인 제외</li>
+                                                <li class="fw_bold">신규 발급 시 카드 발급월로부터 다음 달 이용건까지는 전월 이용 금액 50만원 미만일 경우에도 50만원 이상 구간 할인 혜택 제공 </li>
+                                                <li class="fw_bold">영역별 및 전월 이용 금액 실적 기준별 월 할인 한도 내에서 할인 적용</li>
+                                                <li>할부, 일부결제금액이월약정(리볼빙) 이용 시 최초 승인일 기준으로 해당월의 이용 금액에 포함</li>
+                                                <li>전표매입 지연, 매출 취소의 경우 이용 금액 합산이 달라질 수 있음</li>
+                                                <li class="fw_bold">매출 취소 시 취소 발생월이 아닌 승인월 이용 금액에서 제외되며, 취소 금액으로 전월 이용 금액 미충족 시 당월 할인 혜택 미제공</li>
+                                                <li class="fw_bold">대중교통, 월정기 결제 등 사후 승인 가맹점 이용 금액과 해외 이용 금액은 매출일자 기준으로 해당월의 이용 금액에 포함</li>
+                                            </ul>
+                                        </div>
+                                    </li>
+                                    <li class="list_item">
+                                        <div class="box_title">
+                                            <p class="p1_b_lt_1ln">전월 이용 금액 합산 제외 기준</p>
+                                        </div>
+                                        <div class="sub_item">
+                                            <ul class="bul_list fw_bold">
+                                                <li>장기카드대출(카드론), 단기카드대출(현금서비스), 연회비, 제수수료, 이자</li>
+                                                <li>국제브랜드 수수료 및 해외서비스 수수료</li>
+                                                <li>공과금 납부액(국세, 관세, 지방세, 지방세외수입, 상하수도 요금, 벌과금, 과태료, 인지세, 송달료, 민원 발급 수수료 등 국가 또는 공공단체가 부과하는 부담금)</li>
+                                                <li>전기 요금, 도시가스 요금, 아파트 관리비, 자동납부서비스 이용 수수료</li>
+                                                <li>초·중·고교 학교납입금, 사립유치원 교육비, 대학·대학원 등록금 납부 결제건</li>
+                                                <li>상품권 등 현금성 유가증권 구매 및 선불 카드 구매·충전 금액</li>
+                                                <li>건강보험, 국민연금, 고용보험, 산재보험 및 장애인 고용 부담금</li>
+                                                <li>고속도로 통행 요금, 후불하이패스 카드 이용 금액, 고속버스(차내 단말기 및 고속버스 앱 결제 포함)</li>
+                                                <li>무이자 할부 이용 금액</li>
+                                                <li>현대카드Z family Edition2 이용 금액에서 할인 혜택이 적용된 결제 건의 전체 이용 금액</li>
+                                            </ul>
+                                        </div><!-- // sub_item -->
+                                    </li>
+                                    <li class="list_item">
+                                        <div class="box_title">
+                                            <p class="p1_b_lt_1ln">할인 제외 기준</p>
+                                        </div>
+                                        <div class="sub_item">
+                                            <ul class="bul_list fw_bold">
+                                                <li>장기카드대출(카드론), 단기카드대출(현금서비스), 연회비, 제수수료, 이자</li>
+                                                <li>국제브랜드 수수료 및 해외서비스 수수료</li>
+                                                <li>상품권 등 현금성 유가증권 구매 및 선불 카드 구매·충전 금액</li>
+                                                <li>현대카드의 모든 할인 서비스 및 무이자 할부 이용 금액</li>
+                                            </ul>
+                                        </div>
+                                    </li>
+                                    <li class="list_item">
+                                        <div class="box_title">
+                                            <p class="p1_b_lt_1ln">할인 한도</p>
+                                        </div>
+                                        <div class="sub_item">
+                                            <ul class="bul_list">
+                                                <li>할인 한도 산정 기간 : 매달 1일 ~ 말일</li>
+                                                <li>영역별 본인 + 가족 카드 이용 금액 통합하여 적용</li>
+                                                <li>영역별 월 6천원(전월 이용 금액 50만원 이상 시), 월 1만원(전월 이용금액 100만원 이상 시) 한도<li>할인 영역별 대상점/업종 1일 한도와 횟수가 다르므로 영역별 ‘유의사항’ 참고</li>
+                                                <li class="fw_bold">혜택 적용된 결제 건을 월 할인 한도 초과 후 취소할 경우, 한도 초과로 혜택이 적용되지 않은 이전 결제 건에 대해 다음 달 15일경 혜택 적용(월 할인 한도 이내)</li> <!-- 2024-10-10 Q20662 수정 -->
+                                            </ul>
+                                        </div>
+                                    </li>
+                                    <li class="list_item">
+                                        <div class="box_title">
+                                            <p class="p1_b_lt_1ln">기타 기준</p>
+                                        </div>
+                                        <div class="sub_item">
+                                            <ul class="bul_list">
+                                                <li>모든 가맹점은 현대카드에 등록된 업종 및 가맹점 기준</li>
+                                                <li class="fw_bold">할인 적용 대상점을 이용하더라도 간편결제 서비스 이용 또는 온라인 결제 시 해당 가맹점이 현대카드의 분류 기준상 확인되지 않을 경우 할인 적용 불가</li>
+                                                <li>신규 가맹점은 현대카드에 등록 시점의 차이로 할인 미적용될 수 있으므로 현대카드 고객센터(1577-6000)로 문의</li>
+                                                <li>영역별 할인 한도 및 1일 1회 할인은 결제 순서가 아닌 현대카드 매출전표 접수 순서를 기준으로 적용</li>
+                                                <li>현대카드의 다른 할인(청구 할인) 혜택과 중복될 경우 할인 금액이 큰 혜택 적용</li>
+                                            </ul>
+                                        </div>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div><!-- // infocontWrap -->
+                    </div>
+                </div>
+                <div class="layer_close"><a title="현재 팝업 닫기" href="javascript:popup.close('popSale', 'btnSale');"><span class="blind">닫기</span></a></div>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- //기본 혜택 팝업 -->
+<!-- 2025-01-14 Q11817 메탈 플레이트 팝업 추가 -->
+<!-- 메탈 플레이트 팝업 -->
+<div class="modal_pop static scrBarWrap modal_card_view " id="popMetalPlate" data-pop-type="static" data-type="scrSel">
+    <!-- 타입 확장을 위한 클래스 추가는 modal_pop에  -->
+    <div class="modal_wrap">
+        <div class="modal_container">
+            <div class="layer_wrap w996">
+                <div class="layer_head">
+                    <h1 class="h2_b_lt">메탈 플레이트</h1>
+                </div>
+                <div class="layer_body">
+                    <div class="box_content">
+                        <!-- 메탈 플레이트 제공 (2026. 1. 1 ~ 12. 31) -->
+                        <!-- big_accod -->
+                        <div class="big_accod accodWrap">
+                                <div class="box_top_tit">
+                                        <h3 class="h3_b_lt">메탈 플레이트 제공 (2026. 1. 1 ~ 12. 31)</h3> <!-- 2025-12-18 Q11817 날짜수정 -->
+                                    </div>
+                            <!-- <div class="box_tit">
+                                <a title="상세 열기 버튼" class="h3_b_lt accodBtn" id="popAffiService02" href="javascript:;" data-title="메탈 플레이트 제공 (2026. 1. 1 ~ 12. 31)" aria-label="메탈 플레이트 제공 (2026. 1. 1 ~ 12. 31)" role="button">메탈 플레이트 제공 (2026. 1. 1 ~ 12. 31)</a>
+                            </div> -->
+                            <div class="accodSlide" style="display: block;">
+                                <div class="card_bundle">
+                                    <div class="card_bundle">
+                                        <div class="box_title">
+                                            <div class="tc"><img alt="메탈플레이트" src="/docfiles/resources/pc/images/card/pc_img_premium_ZFE2.png" class="mCS_img_loaded"></div>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="box_bg_gray">
+                                    <div class="card_bundle">
+                                        <div class="box_title">
+                                            <p class="p1_b_lt_1ln">유의사항</p>
+                                        </div>
+                                        <ul class="bul_list">
+                                            <li class="fw_bold">Visa 브랜드 현대카드Z family Edition2를 보유한 본인 회원에 한해 발급 가능</li><!-- 2025-02-19 Q11793 수정 -->
+                                            <li class="fw_bold">발급 수수료 10만원 별도 부과(재발급 및 갱신 시 동일 적용)</li>
+                                            <li class="fw_bold">일부 ATM 기기에서 이용 불가</li>
+                                            <li>메탈 플레이트 특성상 수작업으로 제작되어 신청일로부터 발급까지 평균 3주 내외 소요<br/>(플레이트 수급 상황에 따라 소요 기간은 달라질 수 있음)</li>
+                                            <li>기본 플레이트 해지 시 메탈 플레이트도 동시 해지
+                                                <ul class="dash_list mt8">
+                                                    <li>기본 플레이트에 대한 연회비는 일할 환불</li>
+                                                    <li>메탈 플레이트 발급 수수료는 환불 불가</li>
+                                                </ul>
+                                            </li>
+                                            <li>메탈 플레이트의 유효 기간은 기본 플레이트와 동일하게 발급되며, 유효 기간 종료 후 재발급 시 발급 수수료 10만원 별도 부과</li>
+                                            <li class="fw_bold">소재 특성상 교통카드 단말기 인식률이 낮을 수 있음</li>
+                                            <li>플레이트 표면의 세로줄 및 굴곡 현상은 수작업 제작 공정 특성상 발생할 수 있음</li>
+                                            <li>카드 브랜드 변경 및 다른 상품으로 교체 발급 시 메탈 플레이트 해지 후 신청 가능</li>
+                                            <li>신청 이후 단순 변심에 따른 취소 불가</li>
+                                            <li>메탈 플레이트 추가·교체 발급 신청은 현대카드 홈페이지/앱에서 가능
+                                                <ul class="dash_list mt8">
+                                                    <li>홈페이지 : Account > 카드 관리 > 보유 카드 목록</li>
+                                                    <li>앱 : 메뉴(좌측 상단) > 카드 관리 > 보유 카드 목록</li>
+                                                </ul>
+                                            </li>
+                                        </ul>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                        <!-- //big_accod -->
+                        <!-- 2025-01-13 Q11817 메탈플레이트 영역 추가 -->
+                    </div>
+                </div>
+                <div class="layer_close"><a title="레이어 닫기" href="javascript:popup.close('popMetalPlate', 'btnMetalPlate');"><span class="blind">닫기</span></a></div>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- //메탈 플레이트 팝업 -->
+<!-- //2025-01-14 Q11817 메탈 플레이트 팝업 추가 -->
+<!-- 2025-02-19 Q11793 추가 -->
+<!-- 플래티넘 서비스 팝업 -->
+<div class="modal_pop static scrBarWrap modal_card_view " id="popPlatinumService" data-type="scrSel" data-pop-type="static">
+    <!-- 타입 확장을 위한 클래스 추가는 modal_pop에  -->
+    <div class="modal_wrap">
+        <div class="modal_container">
+            <div class="layer_wrap w996">
+                <div class="layer_head">
+                    <h1 class="h2_b_lt">Visa/Amex 플래티넘서비스</h1>
+                </div>
+                <div class="layer_body">
+                    <div class="box_content">
+                        <div class="box_line">
+                            <ul class="list_line">
+                                <li>
+                                    <div class="tit">
+                                        <p class="p1_b_lt_1ln">혜택</p>
+                                    </div>
+                                    <div class="con">
+                                        <ul class="bul_list">
+                                            <li>Visa/Amex 브랜드 플래티넘 기본서비스 제공</li>
+                                        </ul>
+                                    </div>
+                                </li>
+                                <li>
+                                    <div class="tit">
+                                        <p class="p1_b_lt_1ln">이용 안내</p>
+                                    </div>
+                                    <div class="con">
+                                        <ul class="bul_list">
+                                            <li class="fw_bold">Visa/Amex 브랜드 플래티넘서비스 중 기본제공서비스에 한해 이용 가능</li>
+                                            <li class="fw_bold">Visa/Amex 브랜드사에서 제공하는 서비스로 서비스 내용은 매년 업데이트 되며,<br>서비스 이용 기간, 방법, 조건 등이 다를 수 있으니 반드시 Visa/Amex 홈페이지 참고 후 이용</li>
+                                        </ul>
+                                    </div>
+                                </li>
+                            </ul>
+                            <div class="box_btn alR mt12">
+                                <a title="새창열림" class="p2_m_lt_1ln" href="https://www.visakorea.com/pay-with-visa/find-a-card/visa-platinum.html" target="_blank"><span class="textbico_small">Visa 바로가기</span></a> 
+                                <a title="새창열림" class="p2_m_lt_1ln" href="https://www.americanexpress.com/ko-kr/network/benefits/?inav=kr_menu_cards_benefits" target="_blank"><span class="textbico_small">Amex 바로가기</span></a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="layer_close"><a title="현재 팝업 닫기" href="javascript:popup.close('popPlatinumService', 'btnPlatinumService');"><span
+                            class="blind">닫기</span></a></div>
+            </div>
+        </div>
+    </div>
+</div><!-- //플래티넘 서비스 팝업 -->
+<!-- // 2025-02-19 Q11793 추가 -->
+<!-- 카드 이용 유의사항 팝업 -->
+<div class="modal_pop static scrBarWrap modal_card_view " id="popCardUse" data-pop-type="static" data-type="scrSel">
+    <!-- 타입 확장을 위한 클래스 추가는 modal_pop에  -->
+    <div class="modal_wrap">
+        <div class="modal_container">
+            <div class="layer_wrap w996">
+                <div class="layer_head">
+                    <h1 class="h2_b_lt">카드 이용 유의사항</h1>
+                </div>
+                <div class="layer_body">
+                    <div class="box_content">
+                        <!-- 해외 결제 이용 안내 -->
+                        <!-- big_accod -->
+                        <div class="big_accod accodWrap">
+                            <div class="box_tit">
+                                <a title="해외 결제 이용 안내 열기" class="h3_b_lt accodBtn" id="popCardUse01" href="javascript:;" data-title="해외 결제 이용 안내">해외 결제 이용 안내</a>
+                            </div>
+                            <div class="accodSlide">
+                                <!-- card_bundle -->
+                                <div class="card_bundle">
+                                    <p class="p1_m_lt_2ln">국내외겸용 카드로 해외 이용 시(해외사이트 거래 포함) 미화(USD) 기준 거래미화금액에 접수일의 (대외결제대행은행) 최초 고시 전신환매도율을 적용한 후, 국제브랜드사가 부과하는 국제브랜드 수수료(Visa 1.1%/Amex 1.4%)와 현대카드가 부과하는 해외서비스 수수료(0.2%)를 포함하여 원화로 청구됩니다. 국제브랜드 수수료 및 대외결제대행은행 관련 자세한 내용은 현대카드 홈페이지를 참고해 주세요.</p> <!-- 2026-03-20 Q12381 수정 -->
+                                </div>
+                                <!-- //card_bundle -->
+                                <!-- card_bundle -->
+                                <div class="card_bundle">
+                                    <div class="box_title">
+                                        <p class="p1_b_lt_1ln">해외 이용 시 청구 금액 산출 방법</p>
+                                    </div>
+                                    <p class="p1_m_lt_2ln">
+                                        * 해외 이용 시 청구 금액=(거래미화금액ⅹ전신환매도율¹)+국제브랜드 수수료²+해외서비스 수수료³<br>
+                                        1. 전신환매도율 : 접수일의 대외결제대행은행 최초 고시 전신환매도율<br>
+                                        2. 국제브랜드 수수료=(거래 미화 금액 x 국제브랜드 수수료율 1.1%/1.4%) x 전신환매도율<br>
+                                        3. 해외서비스 수수료=(거래 미화 금액 x 해외서비스 수수료율 0.2%) x 전신환매도율
+                                    </p> <!-- 2026-03-20 Q12381 수정 -->
+                                </div>
+                                <!-- //card_bundle -->
+                                <!-- card_bundle -->
+                                <div class="card_bundle">
+                                    <div class="box_title">
+                                        <p class="p1_b_lt_1ln">해외원화결제차단서비스 신청 방법</p>
+                                    </div>
+                                    <p class="p1_m_lt_2ln">해외 가맹점에서 원화거래(DCC) 시 추가 수수료가 부과되므로 현지통화 또는 미화로 거래하시기 바랍니다.</p>
+                                    <ul class="bul_list mt8">
+                                        <li>홈페이지 &gt; Account &gt; 카드 관리 &gt; 해외원화결제차단서비스</li> <!-- 2026-03-20 Q12381 수정 -->
+                                        <li>앱 &gt; 메뉴(좌측 상단) &gt; 카드 관리 &gt; 해외원화결제차단 신청 </li>
+                                    </ul> <!-- 2026-01-02 Q11955 수정 -->
+                                </div>
+                                <!-- //card_bundle -->
+                            </div>
+                        </div>
+                        <!-- //big_accod -->
+                        <!-- 기타 안내 -->
+                        <div class="big_accod accodWrap">
+                            <div class="box_tit">
+                                <a title="기타 안내 열기" class="h3_b_lt accodBtn" id="popCardUse02" href="javascript:;" data-title="기타 안내">기타 안내</a>
+                            </div>
+                            <div class="accodSlide">
+                                <!-- card_bundle -->
+                                <div class="card_bundle">
+                                    <p class="p1_m_lt_2ln">결제 계좌 개설기관의 영업 마감 시간(오후 4시) 이후 결제 계좌에 입금된 금액에 대해서는 결제 계좌 개설기관의 사정에 따라 당일 출금되지 못하여 연체로 처리될 수 있으니 유의하시기 바랍니다.<br>자동납부 업무 마감 시간 이후 현대카드 홈페이지 및 앱에서 즉시결제 또는 입금전용(가상)계좌 입금(송금납부)을 통해 당일 결제가 가능합니다.<br>(카드 대금 납부 자세한 내용은 홈페이지 &gt; Account &gt; 카드 이용 내역 &gt; 이용 대금 명세서 또는 앱 &gt; 메뉴(좌측 상단) &gt; 카드 이용 내역 &gt; 이용 대금 명세서 참고)</p> <!-- 2026-01-02 Q11955 수정 -->
+                                    <p>&nbsp;</p>
+                                </div>
+                                <!-- //card_bundle -->
+                            </div>
+                        </div>
+                        <!-- 민원 접수 안내 -->
+                        <!-- big_accod -->
+                        <div class="big_accod accodWrap">
+                            <div class="box_tit">
+                                <a title="민원 접수 안내 열기" class="h3_b_lt accodBtn" id="popCardUse03" href="javascript:;" data-title="민원 접수 안내">민원 접수 안내</a>
+                            </div>
+                            <div class="accodSlide">
+                                <!-- card_bundle -->
+                                <div class="card_bundle">
+                                    <p class="p1_m_lt_2ln">현대카드 홈페이지, 고객센터, 팩스, 이메일 또는 방문, 우편을 통해 가능</p>
+                                </div>
+                                <!-- //card_bundle -->
+                                <!-- card_bundle -->
+                                <div class="card_bundle">
+                                    <ul class="bul_list">
+                                        <li><span class="fw_bold">홈페이지</span> &gt; 고객지원 &gt; 소비자보호 &gt; 전자민원 접수 </li>
+                                        <li><span class="fw_bold dpib w70">고객센터 </span> 1577-6000(해외 82-2-3015-9000)</li>
+                                        <li><span class="fw_bold dpib w70">팩스 </span> 02-2165-9454</li>
+                                        <li><span class="fw_bold dpib w70">이메일 </span> <a href="mailto:hc_VOC@hyundaicard.com">hc_VOC@hyundaicard.com</a></li>
+                                        <li><span class="fw_bold dpib w70">방문/우편</span> 서울시 영등포구 의사당대로 3 현대카드빌딩 카드소비자보호팀 담당자 </li>
+                                    </ul>
+                                </div>
+                                <!-- //card_bundle -->
+                            </div>
+                        </div>
+                        <!-- //big_accod -->
+                        <!-- 가족 카드 이용 안내 -->
+                        <div class="big_accod accodWrap">
+                            <div class="box_tit">
+                                <a title="가족 카드 이용 안내 열기" class="h3_b_lt accodBtn" id="popCardUse04" href="javascript:;" data-title="가족 카드 이용 안내">가족 카드 이용 안내</a>
+                            </div>
+                            <div class="accodSlide">
+                                <!-- card_bundle -->
+                                <div class="card_bundle">
+                                    <ul class="bul_list">
+                                        <li>가족 카드 연회비는 각 상품별 연회비 부과 기준을 따름</li>
+                                        <li>가족 회원 기준 5매까지 발급 가능하며 본인 카드 국제브랜드와 동일하게 발급</li>
+                                        <li>부가 서비스별 이용 실적 및 이용 한도는 본인+가족 카드 합산 적용되며, 그 외 이용 기준은 본인 카드와 동일</li>
+                                        <li>연말정산 시 가족 카드 이용 금액은 가족 회원(카드 플레이트에 표기된 명의자)의 이용 금액에 포함되며, 연간 소득 금액은 국세청 기준에 따름</li>
+                                        <li>본인 회원이 가족 카드 이용 내역에 대한 알림을 받고자 하는 경우 고객센터(1577-6000)를 통해 별도 신청 필요</li>
+                                        <li>가족 카드 이용대금명세서는 본인 카드 신청 시 지정한 주소 및 방법과 동일 적용</li>
+                                        <li>가족관계 변동(이혼, 사망, 파양 등) 시 현대카드 홈페이지 및 앱, 고객센터를 통해 가족 카드 정지 및 해지 가능</li>
+                                        <li>단, 해지의 경우 홈페이지 및 앱은 본인 회원만 가능하며, 정지는 고객센터를 통해서만 가능
+                                            <ul class="dash_list mt8">
+                                                <li>홈페이지 &gt; Account &gt; 카드 관리 &gt; 보유  카드 목록 &gt; 해지</li> <!-- 2026-01-02 Q11955 수정 -->
+                                                <li>앱 &gt; 메뉴(좌측 상단) &gt; 카드 관리 &gt; 보유 카드 목록 &gt; 해지</li> <!-- 2026-01-02 Q11955 수정 -->
+                                                <li>고객센터 : 1577-6000</li>
+                                            </ul>
+                                        </li>
+                                        <li>본인 회원이 요청할 경우 가족 회원 동의 없이 가족 카드의 한도가 변경되거나 정지/해지될 수 있음</li>
+                                        <li>가족관계 변동이 되었음에도 가족 카드 정지 및 해지를 하지 않은 경우 본인 회원에게 의도하지 않은 카드 이용 및 책임이 발생할 수 있음</li>
+                                        <li>본인 카드 해지 시 가족 카드도 약 7영업일 후 자동 해지 </li>
+                                    </ul>
+                                </div>
+                                <!-- //card_bundle -->
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <div class="layer_close"><a title="현재 팝업 닫기" href="javascript:popup.close('popCardUse', 'btnCardUse');"><span class="blind">닫기</span></a></div>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- //카드 이용 유의사항 팝업 -->
+<!-- 카드디자인선택 팝업 -->
+<div class="modal_pop static scrBarWrap modal_card_view  modal_card_select" id="popCardSelect" data-pop-type="static" data-type="scrSel">
+    <!-- 타입 확장을 위한 클래스 추가는 modal_pop에  -->
+    <div class="modal_wrap">
+        <div class="modal_container">
+            <div class="layer_wrap w588">
+                <div class="layer_head">
+                    <h3 class="h3_b_ctr">Z family</h3>
+                    <p class="p2_m_ctr">플라스틱 플레이트</p>
+                </div>
+                <div class="layer_body">
+                    <div class="swiper-container c_detail">
+                        <div class="box_content swiper-wrapper">
+                          <div class="swiper-slide" data-type="scrSel" data-header-title="Z Metal" data-header-con="메탈 플레이트 (2026. 1. 1 ~ 12. 31)"> <!-- 2025-12-18 Q11817 날짜수정 -->
+                            <div class="card_select">
+                                <ul>
+                                    <li>
+                                        <div class="img">
+                                            <img alt="" src="/img/com/card/card_ZFE2_BY_f.png">
+                                        </div>
+                                        <p class="p1_m_ctr">앞면</p>
+                                    </li>
+                                    <li>
+                                        <div class="img">
+                                            <img alt="" src="/img/com/card/card_ZFE2_BY_b.png">
+                                        </div>
+                                        <p class="p1_m_ctr">뒷면</p>
+                                    </li>
+                                </ul>
+                                <p class="p1_m_ctr">구간 반복을 직관적으로 나타내는 ∞ 기호에 실버<br/>특수 가공하여 Z 자체를 강조한 메탈 디자인입니다.</p> <!-- 2025-01-14 Q11817 문구수정 -->
+                            </div>
+                            <div class="caution_list">
+                                <p class="p2_b_lt">유의사항</p>
+                                <ul class="bul_list02"> 
+                                    <li class="fw_bold">Visa 브랜드 현대카드Z family Edition2를 보유한 본인 회원에 한해 발급 가능</li><!-- 2025-02-19 Q11793 수정 -->
+                                    <li class="fw_bold">발급 수수료 10만원 별도 부과(재발급 및 갱신 시 동일 적용)</li>
+                                    <li class="fw_bold">일부 ATM 기기에서 이용 불가</li>
+                                    <li>메탈 플레이트 특성상 수작업으로 제작되어 신청일로부터 발급까지 평균 3주 내외 소요(플레이트 수급 상황에 따라 소요 기간은 달라질 수 있음)</li>
+                                    <li>기본 플레이트 해지 시 메탈 플레이트도 동시 해지
+                                        <ul class="dash_list02 mt8"> 
+                                            <li>기본 플레이트에 대한 연회비는 일할 환불</li>
+                                            <li>메탈 플레이트 발급 수수료는 환불 불가</li>
+                                        </ul>
+                                    </li>
+                                    <li>메탈 플레이트의 유효 기간은 기본 플레이트와 동일하게 발급되며, 유효 기간 종료 후 재발급 시 발급 수수료 10만원 별도 부과</li>
+                                    <li class="fw_bold">소재 특성상 교통카드 단말기 인식률이 낮을 수 있음</li>
+                                    <li>플레이트 표면의 세로줄 및 굴곡 현상은 수작업 제작 공정 특성상 발생할 수 있음</li>
+                                    <li>카드 브랜드 변경 및 다른 상품으로 교체 발급 시 메탈 플레이트 해지 후 신청 가능</li>
+                                    <li>신청 이후 단순 변심에 따른 취소 불가</li>
+                                    <li>메탈 플레이트 추가·교체 발급 신청은 현대카드 홈페이지/앱에서 가능
+                                        <ul class="dash_list02 mt8"> 
+                                            <li>홈페이지 : Account > 카드 관리 > 보유 카드 목록</li>
+                                            <li>앱 : 메뉴(좌측 상단) > 카드 관리 > 보유 카드 목록</li>
+                                        </ul>
+                                    </li>
+                                </ul>
+                            </div>
+                        </div>
+                        <div class="swiper-slide" data-type="scrSel" data-header-title="Z core" data-header-con="플라스틱 플레이트">
+                            <div class="card_select">
+                                <ul>
+                                    <li>
+                                        <div class="img">
+                                            <img alt="" src="/img/com/card/card_ZFE2_G1_f.png">
+                                        </div>
+                                        <p class="p1_m_ctr">앞면</p>
+                                    </li>
+                                    <li>
+                                        <div class="img">
+                                            <img alt="" src="/img/com/card/card_ZFE2_G1_b.png">
+                                        </div>
+                                        <p class="p1_m_ctr">뒷면</p>
+                                    </li>
+                                </ul>
+                                <p class="p1_m_ctr">구간반복을 직관적으로 나타내는 ∞ 기호를 통해<br> Z 자체를 Core로 강조한 디자인입니다.</p>
+                            </div>
+                        </div>
+                        <div class="swiper-slide" data-header-title="Z family" data-header-con="플라스틱 플레이트">
+                            <div class="card_select">
+                                <ul>
+                                    <li>
+                                        <div class="img">
+                                            <img alt="" src="/img/com/card/card_ZFE2_BA_f.png">
+                                        </div>
+                                        <p class="p1_m_ctr">앞면</p>
+                                    </li>
+                                    <li>
+                                        <div class="img">
+                                            <img alt="" src="/img/com/card/card_ZFE2_BA_b.png">
+                                        </div>
+                                        <p class="p1_m_ctr">뒷면</p>
+                                    </li>
+                                </ul>
+                                <p class="p1_m_ctr">구간반복을 나타내는 ∞ 기호로 Z를 표현하고,<br> 입체감 있는 패턴으로 시각화한 디자인입니다.</p>
+                            </div>
+                        </div>
+                            <!-- 2025-01-14 Q11817 내용수정 -->
+                        </div>
+                    </div>
+                    <div class="swiper-button-prev"></div>
+                    <div class="swiper-button-next"></div>
+                    <div class="swiper-pagination"></div>
+                </div>
+                <div class="layer_close">
+                    <a title="현재 팝업 닫기" href="javascript:popup.close('popCardSelect', 'btnCardSelect');"><span class="blind">닫기</span></a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+<!-- //카드디자인선택 팝업 -->
+<script>
+    //유의사항 공통일 경우 아래
+    var html =  '';
+</script>
+<input id="apply_message" type="hidden" value="">
+<input id="3floorSystem" type="hidden" value="Y">
+<script>
+    /* s : 2023 접근성 추가 */
+    $('#btnSale01').on('click', function() {
+        $("#popSale").find('.layer_close a').attr('href','javascript:popup.close("popSale", "btnSale01");');
+    });
+    $(".layer_close a").hcOn("focus focusin", function(){
+        $(".scrBarWrap").mCustomScrollbar('scrollTo', '0');
+    });
+    /* e : 2023 접근성 추가 */
+    if($('.ie').length === 1){
+        var evtLen = $('.card_design_wrap ul li').length;
+        var evtWidth = $('.card_design_wrap ul li').width() + 80;
+        var winWidth = $(window).width();
+        evtWidth = evtWidth * evtLen
+        if(evtWidth > winWidth){
+            $('.card_design_wrap ul').css({'transform':'scale(.52) translate('+(winWidth - evtWidth) / 2 +'px , -200px) '});
+        }
+        $(window).resize(function(){
+            var evtLen = $('.card_design_wrap ul li').length;
+            var evtWidth = $('.card_design_wrap ul li').width() + 80;
+            var winWidth = $(window).width();
+            evtWidth = evtWidth * evtLen
+            if(evtWidth > winWidth){
+                $('.card_design_wrap ul').css({'transform':'scale(.52) translate('+(winWidth - evtWidth) / 2 +'px , -200px) '});
+            }
+        });
+    }
+</script>
+<!-- 2025-06-20 Q11791 추가 -->
+<script>
+    $("#tomsachs_info").load('/docfiles/resources/pc/html/carDtl/TomSachs_PC.html .tss_type2', function() {
+        var cardWcd = ((location.search).split('='))[1].split('&')[0];
+        changeCardId(cardWcd);
+        chkData(cardWcd);
+    });
+    function changeCardId(id) {
+        setTimeout(function() {
+            var imgs = $(".tss_type2").find('img');
+            imgs.each(function() {
+                var src = $(this).attr('src');
+                var chgSrc = src.replace('CARDWCD', id);
+                $(this).attr('src', chgSrc);
+            });
+        }, 10);
+    }
+    function chkData(cardWcd) {
+        var typeM = $("#popTomsachsSelect").find("[data-type='typeM']");
+        // M계열 아닐 때
+        if(cardWcd === 'TRE6' || cardWcd === 'XPE4' || cardWcd === 'XCUT' || cardWcd === 'XSAV' || cardWcd === 'ZFE2' || cardWcd === 'ZWE2' || cardWcd === 'ZOE2' || cardWcd === 'ZRUP' || cardWcd === 'ZROE3') {
+            $(typeM).remove();
+        }
+        // Z Work Ed2(ZW2)가 아닐 때
+        if(cardWcd !== 'ZWE2') {
+            $("#popTomsachsSelect").find("[data-wcd='ZWE2']").remove();
+        } 
+    }
+</script>
+<!-- //2025-06-20 Q11791 추가 -->

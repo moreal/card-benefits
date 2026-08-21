@@ -1,0 +1,12 @@
+{
+  "source_id": "shinhan-hipoint-page",
+  "url": "https://www.shinhancard.com/pconts/html/card/apply/credit/1187943_2207.html",
+  "fetched_at": "2026-08-21T13:42:31Z",
+  "http_status": 200,
+  "content_type": "text/html",
+  "content_hash": "sha256:4248cb1f2bddb20f7add3e867c636ba45a8956e98d82e6da56b4bdaa239e56f2",
+  "bytes": 61079,
+  "snapshot_path": "fixtures/sources/shinhan-hipoint-page/snapshot.html",
+  "user_agent": "card-benefits-snapshot/0.1 (+https://github.com/moreal/card-benefits)",
+  "note": "Official product page (신한카드 Hi-Point). 카드 발급 유의사항 states 신규발급 중단; the product-information API still reports applyEnableFlag=true — the CMS text is taken as authoritative."
+}

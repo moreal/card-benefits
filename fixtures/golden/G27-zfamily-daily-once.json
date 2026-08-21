@@ -1,0 +1,405 @@
+{
+  "id": "G27",
+  "title": "현대카드Z family Edition2: 영역별 독립 한도와 1일 1회 할인",
+  "description": "Five family-spend areas, each 10% under its OWN 전월-이용금액-tiered monthly pool (50만→6천, 100만→1만). Case 1 (전월 70만): the second same-day online-mall purchase is refused by the daily once-per-day count, and the pool truncates then starves later days. Case 2 (전월 120만): four areas reward independently — including 생활 요금 정기 결제, which has no daily count. Case 3 (전월 40만): zero capacity everywhere. The 1일 1회 selection is 매출전표 접수 순서 in the source, unobservable in a ledger, so the card compiles only with a chronological assumption per area.",
+  "card": "cards/hyundai-zfamily-edition2.yaml",
+  "expected_program_status": "assumption_based",
+  "assumptions": [
+    {
+      "path": "benefits.online-mall-10.limits.eligible_transactions.selection",
+      "value": "chronological",
+      "note": "assumed: 접수 순서 대신 승인 순서"
+    },
+    {
+      "path": "benefits.hospital-pharmacy-10.limits.eligible_transactions.selection",
+      "value": "chronological",
+      "note": "assumed: 접수 순서 대신 승인 순서"
+    },
+    {
+      "path": "benefits.academy-10.limits.eligible_transactions.selection",
+      "value": "chronological",
+      "note": "assumed: 접수 순서 대신 승인 순서"
+    },
+    {
+      "path": "benefits.fuel-10.limits.eligible_transactions.selection",
+      "value": "chronological",
+      "note": "assumed: 접수 순서 대신 승인 순서"
+    }
+  ],
+  "cases": [
+    {
+      "id": "daily-once-then-pool",
+      "environment": {
+        "analysis_period": {
+          "from": "2025-03",
+          "to": "2025-03"
+        },
+        "fee_mode": "existing_portfolio",
+        "metric_overrides": {
+          "previous-month-spend": {
+            "2025-02": {
+              "KRW": 700000
+            }
+          }
+        }
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "d1",
+              "occurred_at": "2025-03-03T10:00:00+09:00",
+              "merchant": "coupang",
+              "billed_amount": {
+                "KRW": 30000
+              }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "d2",
+              "occurred_at": "2025-03-03T15:00:00+09:00",
+              "merchant": "coupang",
+              "billed_amount": {
+                "KRW": 20000
+              }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "d3",
+              "occurred_at": "2025-03-04T11:00:00+09:00",
+              "merchant": "naver-shopping",
+              "billed_amount": {
+                "KRW": 40000
+              }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "d4",
+              "occurred_at": "2025-03-05T11:00:00+09:00",
+              "merchant": "gmarket",
+              "billed_amount": {
+                "KRW": 10000
+              }
+            }
+          }
+        ]
+      },
+      "expected": {
+        "gross_rewards": {
+          "KRW": 6000
+        },
+        "discounts": {
+          "KRW": 6000
+        },
+        "card_fees": {
+          "KRW": 0
+        },
+        "net_card_value": {
+          "KRW": 6000
+        },
+        "rewards": [
+          {
+            "transaction_id": "d1",
+            "rule_id": "online-mall-10",
+            "amount": {
+              "KRW": 3000
+            }
+          },
+          {
+            "transaction_id": "d3",
+            "rule_id": "online-mall-10",
+            "amount": {
+              "KRW": 3000
+            },
+            "raw_reward": {
+              "KRW": 4000
+            },
+            "pool_remaining_before": {
+              "KRW": 3000
+            }
+          }
+        ],
+        "outcomes": [
+          {
+            "transaction_id": "d2",
+            "rule_id": "online-mall-10",
+            "reason": "eligible_transaction_count_exhausted"
+          },
+          {
+            "transaction_id": "d4",
+            "rule_id": "online-mall-10",
+            "reason": "pool_exhausted"
+          }
+        ],
+        "periods": [
+          {
+            "period": "2025-03",
+            "pools": [
+              {
+                "pool_id": "academy-limit",
+                "used": {
+                  "KRW": 0
+                },
+                "capacity": {
+                  "KRW": 6000
+                }
+              },
+              {
+                "pool_id": "fuel-limit",
+                "used": {
+                  "KRW": 0
+                },
+                "capacity": {
+                  "KRW": 6000
+                }
+              },
+              {
+                "pool_id": "hospital-pharmacy-limit",
+                "used": {
+                  "KRW": 0
+                },
+                "capacity": {
+                  "KRW": 6000
+                }
+              },
+              {
+                "pool_id": "living-fees-limit",
+                "used": {
+                  "KRW": 0
+                },
+                "capacity": {
+                  "KRW": 6000
+                }
+              },
+              {
+                "pool_id": "online-mall-limit",
+                "used": {
+                  "KRW": 6000
+                },
+                "capacity": {
+                  "KRW": 6000
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "areas-independent",
+      "environment": {
+        "analysis_period": {
+          "from": "2025-03",
+          "to": "2025-03"
+        },
+        "fee_mode": "existing_portfolio",
+        "metric_overrides": {
+          "previous-month-spend": {
+            "2025-02": {
+              "KRW": 1200000
+            }
+          }
+        }
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "a1",
+              "occurred_at": "2025-03-04T09:30:00+09:00",
+              "merchant": "severance",
+              "category": "hospital",
+              "billed_amount": {
+                "KRW": 80000
+              }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "a2",
+              "occurred_at": "2025-03-06T16:00:00+09:00",
+              "merchant": "math-academy",
+              "category": "academy",
+              "billed_amount": {
+                "KRW": 50000
+              }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "a3",
+              "occurred_at": "2025-03-09T08:00:00+09:00",
+              "merchant": "gs-caltex",
+              "billed_amount": {
+                "KRW": 70000
+              }
+            }
+          },
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "a4",
+              "occurred_at": "2025-03-15T09:00:00+09:00",
+              "merchant": "skt",
+              "category": "telecom",
+              "attributes": [
+                "autopay"
+              ],
+              "billed_amount": {
+                "KRW": 100000
+              }
+            }
+          }
+        ]
+      },
+      "expected": {
+        "gross_rewards": {
+          "KRW": 30000
+        },
+        "discounts": {
+          "KRW": 30000
+        },
+        "rewards": [
+          {
+            "transaction_id": "a1",
+            "rule_id": "hospital-pharmacy-10",
+            "amount": {
+              "KRW": 8000
+            }
+          },
+          {
+            "transaction_id": "a2",
+            "rule_id": "academy-10",
+            "amount": {
+              "KRW": 5000
+            }
+          },
+          {
+            "transaction_id": "a3",
+            "rule_id": "fuel-10",
+            "amount": {
+              "KRW": 7000
+            }
+          },
+          {
+            "transaction_id": "a4",
+            "rule_id": "living-fees-10",
+            "amount": {
+              "KRW": 10000
+            }
+          }
+        ],
+        "periods": [
+          {
+            "period": "2025-03",
+            "pools": [
+              {
+                "pool_id": "academy-limit",
+                "used": {
+                  "KRW": 5000
+                },
+                "capacity": {
+                  "KRW": 10000
+                }
+              },
+              {
+                "pool_id": "fuel-limit",
+                "used": {
+                  "KRW": 7000
+                },
+                "capacity": {
+                  "KRW": 10000
+                }
+              },
+              {
+                "pool_id": "hospital-pharmacy-limit",
+                "used": {
+                  "KRW": 8000
+                },
+                "capacity": {
+                  "KRW": 10000
+                }
+              },
+              {
+                "pool_id": "living-fees-limit",
+                "used": {
+                  "KRW": 10000
+                },
+                "capacity": {
+                  "KRW": 10000
+                }
+              },
+              {
+                "pool_id": "online-mall-limit",
+                "used": {
+                  "KRW": 0
+                },
+                "capacity": {
+                  "KRW": 10000
+                }
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "below-first-tier",
+      "environment": {
+        "analysis_period": {
+          "from": "2025-03",
+          "to": "2025-03"
+        },
+        "fee_mode": "existing_portfolio",
+        "metric_overrides": {
+          "previous-month-spend": {
+            "2025-02": {
+              "KRW": 400000
+            }
+          }
+        }
+      },
+      "ledger": {
+        "ledger_version": 1,
+        "events": [
+          {
+            "type": "purchase",
+            "transaction": {
+              "id": "b1",
+              "occurred_at": "2025-03-03T10:00:00+09:00",
+              "merchant": "coupang",
+              "billed_amount": {
+                "KRW": 30000
+              }
+            }
+          }
+        ]
+      },
+      "expected": {
+        "gross_rewards": {
+          "KRW": 0
+        },
+        "rewards": [],
+        "outcomes": [
+          {
+            "transaction_id": "b1",
+            "rule_id": "online-mall-10",
+            "reason": "pool_exhausted"
+          }
+        ]
+      }
+    }
+  ]
+}

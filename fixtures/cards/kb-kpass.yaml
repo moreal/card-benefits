@@ -1,0 +1,306 @@
+# KB국민 K-패스카드 (국내전용 Local/국내외겸용 VISA, 연회비 8,000)
+# — hand-authored Surface DSL.
+#
+# STATUS: verified against the source snapshot (fixtures/sources/kb-kpass-page,
+# content hash below) on 2026-08-21. Every material element carries a verbatim
+# `excerpt` checked against the snapshot by CardEngine.Provenance.Verify.
+# Interpretations beyond the literal text are recorded in docs/decisions/0025.
+#
+# Structural notes: three services — 대중교통 10%, 생활서비스 5%, and a KB Pay
+# 추가 5% that STACKS on the 생활서비스 area (추가할인) — each under its own
+# 5,000원 monthly limit gated at 전월 30만원 (single-tier tiered capacity, the
+# My WE:SH convention). The 생활서비스 세부 영역 (통신 자동납부 건당 1만원+,
+# 커피, 약국, 편의점, 영화, 패스트푸드) share ONE rowspan 한도. The card
+# earns no 포인트리 at all — its value is the discounts (and the government
+# K-패스 환급, which is a state rebate outside the card and NOT modeled).
+dsl_version: 1
+
+card:
+  id: kb-kpass
+  display_name: KB국민 K-패스카드
+  issuer: KB국민카드
+  billing_currency: KRW
+  timezone: "+09:00"
+  # 실적은 승인 금액 기준, 취소는 접수월 차감; 할인은 전표 매입 순서 적용이나
+  # 원장에서는 승인(이용) 시점만 관측 가능 → occurred_date (0025).
+  date_basis: occurred_date
+  # 추가할인 (KB Pay stacks on 생활서비스), no 중복 불가 clause → stackable.
+  benefit_stacking: stackable
+  reversal_policy:
+    same_period: restore_original_period
+  provenance:
+    - source_id: kb-kpass-page
+      locator: "확인사항 > 기타 (매입 순서, 이월 없음)"
+      excerpt: "전표 매입 순서대로 월간 할인한도내 서비스가 적용되며, 잔여 할인한도는 이월되지 않습니다."
+      status: verified
+    - source_id: kb-kpass-page
+      locator: "확인사항 > 기타 (취소 시 한도 복원)"
+      excerpt: "할인 받은 이용 건을 취소할 경우 취소전표가 실시간 접수되지 않아 할인 한도가 즉시 복원되지 않을 수 있습니다."
+      status: verified
+
+sources:
+  - id: kb-kpass-page
+    url: https://card.kbcard.com/CRD/DVIEW/HCAMCXPRICAC0076?mainCC=a&cooperationcode=09321
+    fetched_at: 2026-08-21T13:43:56Z
+    content_hash: sha256:c7b3b31ef5b279c5d36bffafc932427ec383e18e3e7650c37f6708893211305c
+    snapshot_path: fixtures/sources/kb-kpass-page/snapshot.html
+    content_type: text/html
+    note: "Official product detail page (server-rendered benefit table, 연회비, 확인사항; the cooperationcode parameter selects the product view)."
+
+merchant_groups:
+  - id: kpass-cinema
+    display_name: 영화 (CGV, 롯데시네마)
+    members: [cgv, lotte-cinema]
+    provenance:
+      - source_id: kb-kpass-page
+        locator: "상세혜택 > 생활서비스 할인 (영화 대상)"
+        excerpt: "영화(CGV, 롯데시네마)"
+        status: verified
+
+spend_metrics:
+  - id: previous-month-spend
+    display_name: 전월 이용실적
+    window: previous_calendar_month
+    domestic_date_basis: occurred_date
+    overseas_date_basis: settled_date
+    refund_policy: remove_from_original_period
+    exclude:
+      any_of:
+        - attribute: discount_service_applied
+        - category: cash_advance
+        - category: card_loan
+        - category: apartment_fees
+        - category: school_fees
+        - category: university_tuition
+        - category: childcare_support
+        - category: taxes
+        - category: electricity
+        - category: water_utility
+        - category: national_insurance
+        - category: fees_and_interest
+        - category: annual_fee
+        - category: gift_card
+        - category: prepaid_card
+        - category: public_transport
+        - category: express_bus
+    provenance:
+      - source_id: kb-kpass-page
+        locator: "확인사항 > 전월 이용 실적 기준 (basis)"
+        excerpt: "전월 1일 ~ 말일까지 KB국민 K-패스카드의 일시불 및 할부 승인 금액 기준"
+        status: verified
+      - source_id: kb-kpass-page
+        locator: "확인사항 > 전월 이용 실적 기준 (해외는 매입 완료)"
+        excerpt: "해외 이용금액은 전월 1일 ~ 말일까지 일시불 매입 완료 기준"
+        status: verified
+      - source_id: kb-kpass-page
+        locator: "확인사항 > 전월 이용 실적 기준 (취소 차감)"
+        excerpt: "취소 금액은 취소 전표가 당사에 접수된 월의 실적에서 차감"
+        status: verified
+      - source_id: kb-kpass-page
+        locator: "확인사항 > 전월 이용 실적 제외 대상"
+        excerpt: "KB국민 K-패스카드로 청구할인 서비스를 적용 받은 이용건(해당 매출 전체), 단기카드대출(현금서비스), 장기카드대출(카드론), 아파트관리비, 초/중/고 학교납입금 전체(수업료/교육비/현장학습비/급식비 등), 대학(원)등록금, 정부지원금(보육료/유치원보조비/바우처 이용금액 등), 각종 세금, 공과금(전기/수도 등), 4대 사회보험료(건강/연금/고용/산재), 각종 수수료 및 이자, 연체료, 연회비, 상품권 및 선불카드(선불전자지급수단 포함) 구입/충전금액, 무승인전표(대중교통, 공항버스, 자판기, 터널통행료, 항공기내 이용 등), 취소금액"
+        status: verified
+
+benefit_pools:
+  - id: transit-limit
+    display_name: 대중교통 월 할인한도
+    period: calendar_month
+    capacity:
+      tiered:
+        metric: previous-month-spend
+        tiers:
+          - { min_inclusive: { KRW: 300000 }, value: { KRW: 5000 } }
+    allocation: by_transaction_chronology
+    provenance:
+      - source_id: kb-kpass-page
+        locator: "상세혜택 > 청구 할인 서비스 표 (대중교통 행)"
+        excerpt: "대중교통 할인 버스, 지하철 10% 5천원 30만원"
+        status: verified
+  - id: living-service-limit
+    display_name: 생활서비스 월 할인한도 (통합)
+    period: calendar_month
+    capacity:
+      tiered:
+        metric: previous-month-spend
+        tiers:
+          - { min_inclusive: { KRW: 300000 }, value: { KRW: 5000 } }
+    allocation: by_transaction_chronology
+    provenance:
+      - source_id: kb-kpass-page
+        locator: "상세혜택 > 청구 할인 서비스 표 (생활서비스 행, rowspan 한도)"
+        excerpt: "생활서비스 할인 이동통신요금 자동납부 (SK, KT, LG, LiivM) 건당 1만원 이상 이용 시 5% 5천원 커피 업종 약국 업종 편의점 업종 영화(CGV, 롯데시네마) 패스트푸드 업종"
+        status: verified
+  - id: kbpay-extra-limit
+    display_name: KB Pay 추가할인 월 할인한도
+    period: calendar_month
+    capacity:
+      tiered:
+        metric: previous-month-spend
+        tiers:
+          - { min_inclusive: { KRW: 300000 }, value: { KRW: 5000 } }
+    allocation: by_transaction_chronology
+    provenance:
+      - source_id: kb-kpass-page
+        locator: "상세혜택 > 청구 할인 서비스 표 (KB Pay 추가할인 행)"
+        excerpt: "KB Pay 추가할인 '생활서비스 할인' 영역에서 KB Pay 이용 시 추가할인 5% 5천원"
+        status: verified
+
+benefits:
+  - id: transit-10
+    display_name: 대중교통 10% 할인 (버스, 지하철)
+    when:
+      all_of:
+        - any_of:
+            - category: public_transport
+            - category: rail
+        - not:
+            any_of:
+              - category: taxi
+              - category: express_bus
+              - attribute: installment_interest_free
+    reward:
+      percentage_off: 0.10
+    consumes_pool: transit-limit
+    provenance:
+      - source_id: kb-kpass-page
+        locator: "주요혜택 > 대중교통 할인"
+        excerpt: "대중교통 버스, 지하철 이용시 10% 할인"
+        status: verified
+      - source_id: kb-kpass-page
+        locator: "상세혜택 > 청구 할인 서비스 (대중교통 제외 대상)"
+        excerpt: "대중교통 : 택시, 시외버스, 고속버스, 공항버스 제외"
+        status: verified
+      - source_id: kb-kpass-page
+        locator: "상세혜택 > 청구 할인 서비스 (명세서 이용일 기준)"
+        excerpt: "버스/지하철 요금할인은 실제 카드 사용일이 아닌 이용대금명세서 상 기재된 이용일을 기준으로 서비스 제공"
+        status: verified
+
+  - id: living-service-5
+    display_name: 생활서비스 5% 할인
+    when:
+      all_of:
+        - any_of:
+            - all_of:
+                - category: telecom
+                - attribute: autopay
+                - amount_at_least: { KRW: 10000 }
+            - category: coffee_shop
+            - category: pharmacy
+            - category: convenience_store
+            - merchant_group: kpass-cinema
+            - category: fast_food
+        - not:
+            any_of:
+              - attribute: installment_interest_free
+              - category: gift_card
+              - category: prepaid_card
+    reward:
+      percentage_off: 0.05
+    consumes_pool: living-service-limit
+    provenance:
+      - source_id: kb-kpass-page
+        locator: "주요혜택 > 생활서비스 할인"
+        excerpt: "생활서비스 5% 할인 * 이동통신요금 자동납부 * 커피 업종 * 편의점 업종 * 영화(CGV, 롯데시네마) * 패스트푸드 업종"
+        status: verified
+      - source_id: kb-kpass-page
+        locator: "상세혜택 > 생활서비스 할인 (통신 자동납부 건당 조건)"
+        excerpt: "이동통신요금 자동납부 (SK, KT, LG, LiivM) 건당 1만원 이상 이용 시"
+        status: verified
+      - source_id: kb-kpass-page
+        locator: "확인사항 > 할인 제외 대상"
+        excerpt: "무이자할부, 상품권 및 선불카드(선불전자지급수단 포함) 구입/충전금액, 연체료, 취소금액"
+        status: verified
+
+  - id: kbpay-extra-5
+    display_name: KB Pay 추가 5% 할인 (생활서비스 영역)
+    when:
+      all_of:
+        - channel: kb_pay
+        - any_of:
+            - all_of:
+                - category: telecom
+                - attribute: autopay
+                - amount_at_least: { KRW: 10000 }
+            - category: coffee_shop
+            - category: pharmacy
+            - category: convenience_store
+            - merchant_group: kpass-cinema
+            - category: fast_food
+        - not:
+            any_of:
+              - attribute: installment_interest_free
+              - category: gift_card
+              - category: prepaid_card
+    reward:
+      percentage_off: 0.05
+    consumes_pool: kbpay-extra-limit
+    provenance:
+      - source_id: kb-kpass-page
+        locator: "주요혜택 > KB Pay 이용시 추가할인"
+        excerpt: "‘생활서비스 할인‘ 영역에서 KB Pay 이용시 추가 5% 할인"
+        status: verified
+      - source_id: kb-kpass-page
+        locator: "상세혜택 > 청구 할인 서비스 표 (KB Pay 추가할인 행)"
+        excerpt: "KB Pay 추가할인 '생활서비스 할인' 영역에서 KB Pay 이용 시 추가할인 5% 5천원"
+        status: verified
+
+fees:
+  - id: annual-fee
+    display_name: 연회비 (국내전용 Local / 국내외겸용 VISA)
+    kind: annual_fee
+    amount: { KRW: 8000 }
+    provenance:
+      - source_id: kb-kpass-page
+        locator: "연회비"
+        excerpt: "국내전용(Local) / 국내외겸용 (VISA) 8,000원 (기본연회비 [회원별] : 7,000원, 제휴연회비 [카드별] : 1,000원)"
+        status: verified
+  - id: foreign-brand-fee
+    display_name: 국제브랜드 수수료 (VISA 1.1%)
+    kind: foreign_brand_fee
+    rate: 0.011
+    provenance:
+      - source_id: kb-kpass-page
+        locator: "확인사항 > 해외 이용 확인사항 (수수료율)"
+        excerpt: "국제브랜드사가 부과하는 국제브랜드 수수료(VISA 1.1%) 와 KB국민카드 가 부과하는 해외서비스 수수료 (0.25%) 를 포함하여 원화로 청구됩니다."
+        status: verified
+  - id: issuer-foreign-service-fee
+    display_name: KB국민카드 해외서비스 수수료 (0.25%)
+    kind: issuer_foreign_service_fee
+    rate: 0.0025
+    provenance:
+      - source_id: kb-kpass-page
+        locator: "확인사항 > 해외 이용 확인사항 (해외서비스 수수료 산출)"
+        excerpt: "해외서비스 수수료 = (거래미화금액 X 해외서비스 수수료율) X 전신환매도율"
+        status: verified
+
+unmodeled_clauses:
+  - id: kpass-government-rebate
+    summary: "K-패스 환급 (국토교통부 대중교통비 환급 지원: 이용 계층에 따라 20~53%)은 카드 혜택이 아니라 정부 사업이며 K-패스 앱/누리집 회원 가입과 월 15회 이상 이용을 요구한다 — 카드 밖의 환급이므로 모델링하지 않는다 (the tool undervalues this card for heavy transit users by design; the pattern page discloses it)."
+    provenance:
+      - source_id: kb-kpass-page
+        locator: "페이지 내 K-패스카드 분류 (신용)"
+        excerpt: "K-패스카드"
+        status: verified
+  - id: performance-grace
+    summary: "실적 유예: 최초 카드 사용 등록 후 다음 달 말일까지 전월 실적 조건 미달 시에도 서비스 제공 — grace periods are not modeled."
+    provenance:
+      - source_id: kb-kpass-page
+        locator: "상세혜택 > 청구 할인 서비스 (실적 유예)"
+        excerpt: "실적 유예 제공 : 최초 카드 사용 등록 후 다음 달 말일까지 전월 실적 조건 미달 시에도 서비스 제공"
+        status: verified
+  - id: no-pointree
+    summary: "기본 포인트리 미적립 (스타샵 가맹점 제공 포인트만 적립) — the card has no points programme to model."
+    provenance:
+      - source_id: kb-kpass-page
+        locator: "확인사항 > 기타 (포인트리 미적립)"
+        excerpt: "KB국민 K-패스카드는 기본 포인트리가 적립되지 않습니다."
+        status: verified
+  - id: pg-simple-pay-exclusion
+    summary: "별도 가맹점번호로 승인되는 PG/일부 간편결제 이용 시 할인 제외 가능 — merchant-registration routing is not modeled."
+    provenance:
+      - source_id: kb-kpass-page
+        locator: "확인사항 > 기타 (PG·간편결제 제외 가능)"
+        excerpt: "별도 전용 가맹점번호로 승인되는 PG(결제대행)업체 또는 일부 간편결제(Pay) 이용 시 할인대상에서 제외될 수 있습니다."
+        status: verified
+
+notes: "발급 중인 카드 (2023.04.26 출시). 가족카드 발급 불가. K-패스 정부 환급(월 15회 이상, 20~53%)은 카드 외부 혜택 — 패턴 도구에서 별도 고지."
