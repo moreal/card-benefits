@@ -11,6 +11,9 @@ const apiProxy = {
 };
 
 export default defineConfig({
+  // Default base is "/" (local dev/preview). GitHub Pages project sites
+  // serve from /<repo>/ instead; deploy-web.yml builds with `--base` to
+  // override this without needing Node types here.
   plugins: [solid()],
   resolve: {
     // Mirrors tsconfig `paths`: `~/x` → `src/x`.

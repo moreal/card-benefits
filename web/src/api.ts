@@ -12,7 +12,10 @@ import type {
   VersionInfo,
 } from "./types";
 
-const BASE = "/api";
+// Local dev/preview proxies `/api` to the Haskell server (vite.config.ts).
+// A static deployment (e.g. GitHub Pages) has no proxy, so it must be built
+// with VITE_API_BASE_URL pointing at the deployed card-api's origin.
+const BASE = import.meta.env.VITE_API_BASE_URL ?? "/api";
 
 async function get<T>(path: string): Promise<T> {
   const res = await fetch(`${BASE}${path}`);

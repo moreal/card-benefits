@@ -1,0 +1,12 @@
+/.git
+/dist-newstyle
+/web
+/extractor
+/docs
+/fixtures/sources
+/fixtures/golden
+/fixtures/ledgers
+/ARCHITECTURE.md
+/README.md
+/bing.html
+/ddg4.html

@@ -44,8 +44,8 @@ import Data.Map.Strict qualified as Map
 import Data.Text (Text)
 import Data.Text qualified as T
 import Data.Text.Encoding (encodeUtf8)
-import Network.HTTP.Types (Method, Status, methodGet, methodPost, status200, status400, status404, status405, status422)
-import Network.Wai (Application, Response, pathInfo, requestMethod, responseLBS, strictRequestBody)
+import Network.HTTP.Types (Method, Status, methodGet, methodOptions, methodPost, status200, status400, status404, status405, status422)
+import Network.Wai (Application, Response, mapResponseHeaders, pathInfo, requestMethod, responseLBS, strictRequestBody)
 
 -- | Version metadata returned by @GET /version@ and embedded in every result.
 data VersionInfo = VersionInfo
@@ -225,10 +225,27 @@ instance FromJSON RangeRequest where
 app :: Application
 app = appWithCatalog emptyCatalog emptyScenarioCatalog Nothing
 
+-- | The web client is a static build (e.g. GitHub Pages) served from a
+-- different origin than card-api, so every response carries permissive CORS
+-- headers; the API has no cookie-based auth for @Allow-Origin: *@ to weaken.
 appWithCatalog :: Catalog -> ScenarioCatalog -> Maybe Store -> Application
-appWithCatalog catalog scenarios store req respond = do
-  body <- strictRequestBody req
-  respond =<< route catalog scenarios store (requestMethod req) (pathInfo req) body
+appWithCatalog catalog scenarios store req respond
+  | requestMethod req == methodOptions = respond preflightResponse
+  | otherwise = do
+      body <- strictRequestBody req
+      resp <- route catalog scenarios store (requestMethod req) (pathInfo req) body
+      respond (mapResponseHeaders (<> corsHeaders) resp)
+  where
+    corsHeaders = [("Access-Control-Allow-Origin", "*")]
+    preflightResponse =
+      responseLBS
+        status200
+        ( corsHeaders
+            <> [ ("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+               , ("Access-Control-Allow-Headers", "Content-Type")
+               ]
+        )
+        BL.empty
 
 -- | Record a run when a store is configured; the response is unchanged
 -- except for a @run_id@ field.

@@ -115,4 +115,30 @@ http://localhost:5173/#/pattern.
 | POST | `/compare` | several cards × a scenario or ledger |
 | POST | `/optimize` | finite plan search over a scenario (never invents spend) |
 | POST | `/analyze/range` | 1D/2D break-even analysis |
+
+## Deployment
+
+`web` is a static SPA (hash routing, no server-side rendering) and `api` is a
+self-contained binary; they deploy and scale independently.
+
+- **web** — `.github/workflows/deploy-web.yml` builds `web/` and publishes it
+  to GitHub Pages on every push to `main`. Because Pages serves static files
+  only, the build needs `card-api`'s public origin at build time: set it as
+  the `VITE_API_BASE_URL` repository variable (Settings → Secrets and
+  variables → Actions → Variables), no `/api` suffix — `card-api` mounts its
+  routes at the root, and `web/src/api.ts` only rewrites `/api` locally where
+  Vite's dev/preview proxy strips it (`vite.config.ts`). Until that variable
+  is set, the deployed page falls back to `/api` on its own origin and every
+  API call 404s.
+- **api** — `Containerfile` builds `card-api` (GHC 9.12.2, matching
+  `ci.yml`'s matrix) into a minimal Debian runtime image with the
+  `fixtures/cards`/`fixtures/scenarios` catalog baked in.
+  `.github/workflows/deploy-api.yml` builds it and pushes to
+  `ghcr.io/moreal/card-benefits` on every push to `main` (tag `latest`) and
+  on `v*` tags (semver tag); pull requests build but don't push. Run it with
+  `docker run -p 8080:8080 ghcr.io/moreal/card-benefits:latest`; `CARD_DB_PATH`
+  defaults to `:memory:` — mount a volume and set it to a file path to keep
+  run history across restarts. `card-api` responds with permissive CORS
+  headers (no cookie auth to protect) so the Pages-hosted `web` can call it
+  cross-origin.
 | GET | `/runs`, `/runs/:id` | persisted runs (when a store is configured) |
